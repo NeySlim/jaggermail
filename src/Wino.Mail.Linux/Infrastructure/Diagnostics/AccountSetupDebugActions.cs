@@ -98,6 +98,9 @@ internal static class AccountSetupDebugActions
     private static async Task OpenAsync(Func<IServiceProvider?> services, string host)
     {
         var provider = services() ?? throw new InvalidOperationException("The app has not started.");
+        // The Welcome button creates the protection key before it opens this page; without the key no account can be saved.
+        if (!await provider.GetRequiredService<Wino.Platform.Linux.Security.LinuxProtectionKeySetup>().EnsureKeyAsync())
+            throw new InvalidOperationException("The keyring did not store the protection key.");
         var context = host == "settings" ? ProviderSelectionNavigationContext.CreateForSettingsAddAccount() : ProviderSelectionNavigationContext.CreateForWizard();
         await provider.GetRequiredService<IDispatcher>().ExecuteOnUIThread(() =>
             provider.GetRequiredService<INavigationService>().Navigate(WinoPage.AccountSetupPage, context));
