@@ -26,7 +26,7 @@ internal sealed class WelcomeView : WinoView<WelcomePageV2ViewModel>
         // Every way out of this page stores credentials, so each first creates the keyring key (and may prompt).
         ICommand Gated(ICommand command) => new KeyringGatedCommand(command, keySetup);
 
-        var mark = Gtk.Image.NewFromIconName(Program.ApplicationId);
+        var mark = Gtk.Image.NewFromIconName(Program.IconName);
         mark.SetPixelSize(96);
         mark.SetHalign(Gtk.Align.Center);
 

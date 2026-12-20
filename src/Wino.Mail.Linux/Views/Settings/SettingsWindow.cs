@@ -42,6 +42,7 @@ internal sealed class SettingsWindow : IDialogSurface
 
         Window = Adw.Window.New();
         Window.SetTitle(Translator.MenuSettings);
+        if (Wino.Platform.Linux.LinuxAppIdentity.IsDevel) Window.AddCssClass("devel");
         Window.SetDefaultSize(DefaultWidth, DefaultHeight);
         Window.SetSizeRequest(MinimumWidth, MinimumHeight);
         Window.SetHideOnClose(true);

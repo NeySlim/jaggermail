@@ -151,7 +151,7 @@ internal static class VoiceBubbleDebugActions
     {
         if (_bubble is not null) return _bubble;
 
-        var bubble = new WinoVoiceBubble(Program.ApplicationId)
+        var bubble = new WinoVoiceBubble(Program.IconName)
         {
             ListeningText = Translator.VoiceBubble_Listening,
             ConfirmText = Translator.Buttons_Yes,

@@ -43,7 +43,7 @@ internal sealed class LinuxVoiceBubbleHost : IVoiceBubbleHost, IDisposable
     {
         _shortcuts = shortcuts;
         _shortcutsChanged = shortcutsChanged;
-        _bubble = new WinoVoiceBubble(Program.ApplicationId);
+        _bubble = new WinoVoiceBubble(Program.IconName);
 
         // The bubble ends itself (Escape, Cancel, the dismiss countdown); the window refuses a compositor close, which
         // would leave the controller in a state no window shows.

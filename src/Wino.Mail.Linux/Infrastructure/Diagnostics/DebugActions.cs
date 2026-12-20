@@ -6,7 +6,7 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 /// <summary>
 /// Debug-only application actions for checks without screen access, registered only when the app starts with
 /// <c>--debug-actions</c>. GApplication exports them on D-Bus:
-/// <c>gdbus call --session --dest app.winomail.Mail --object-path /app/winomail/Mail --method org.freedesktop.Application.ActivateAction debug-resize "[&lt;(1008, 700)&gt;]" "{}"</c>.
+/// <c>gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail --method org.freedesktop.Application.ActivateAction debug-resize "[&lt;(1008, 700)&gt;]" "{}"</c>.
 /// <list type="bullet">
 /// <item><c>debug-screenshot</c> <c>as</c>: a PNG path, optionally the accessible label of the widget to capture instead of the main window.</item>
 /// <item><c>debug-resize</c> <c>(ii)</c>: the default size of the main window.</item>

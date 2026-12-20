@@ -30,6 +30,7 @@ internal sealed class SecondaryWindow
 
         Window = Adw.Window.New();
         Window.SetApplication(application);
+        if (Wino.Platform.Linux.LinuxAppIdentity.IsDevel) Window.AddCssClass("devel");
         var placement = sizes?.ReadKind(kind);
         Window.SetDefaultSize(Math.Max(placement?.Width ?? defaultWidth, minimumWidth), Math.Max(placement?.Height ?? defaultHeight, minimumHeight));
         if (placement is { IsMaximized: true }) Window.Maximize();

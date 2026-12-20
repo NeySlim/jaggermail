@@ -132,7 +132,7 @@ public sealed class LinuxNotificationBuilder : INotificationBuilder
     private static Gio.Icon Icon(string? path)
     {
         if (path is not null && File.Exists(path)) return Gio.FileIcon.New(Gio.FileHelper.NewForPath(path));
-        return Gio.ThemedIcon.New(ForkBranding.LinuxApplicationId);
+        return Gio.ThemedIcon.New(LinuxAppIdentity.IconName);
     }
 
     private void Withdraw(string id) => _ = _dispatcher.ExecuteOnUIThread(() =>

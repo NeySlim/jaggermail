@@ -14,7 +14,7 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
 {
     public const string BackgroundOption = "--background";
 
-    private const string EntryName = ForkBranding.LinuxApplicationId + ".desktop";
+    private static string EntryName => LinuxAppIdentity.DesktopEntryName;
 
     public static string AutostartFolder
     {
@@ -93,8 +93,8 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
         "Type=Application",
         "Name=" + ForkBranding.Mail,
         "Comment=Mail, calendar, contacts and To Do",
-        $"Exec={command} {BackgroundOption}",
-        "Icon=" + ForkBranding.LinuxApplicationId,
+        $"Exec={command}{(LinuxAppIdentity.IsDevel ? " " + LinuxAppIdentity.DevelOption : string.Empty)} {BackgroundOption}",
+        "Icon=" + LinuxAppIdentity.IconName,
         "Terminal=false",
         "NoDisplay=true",
         "X-GNOME-Autostart-enabled=true",
@@ -158,7 +158,7 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
 
     private async Task<StartupBehaviorResult> SetThroughPortalAsync(bool isEnabled, CancellationToken cancellationToken)
     {
-        var answer = await BackgroundPortal.RequestAsync(dispatcher, isEnabled, [ForkBranding.LinuxCommand, BackgroundOption], cancellationToken);
+        var answer = await BackgroundPortal.RequestAsync(dispatcher, isEnabled, LinuxAppIdentity.IsDevel ? [ForkBranding.LinuxCommand, LinuxAppIdentity.DevelOption, BackgroundOption] : [ForkBranding.LinuxCommand, BackgroundOption], cancellationToken);
         if (answer is not { } autostart) return StartupBehaviorResult.Fatal;
         try
         {

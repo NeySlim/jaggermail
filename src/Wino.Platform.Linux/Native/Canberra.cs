@@ -99,8 +99,8 @@ internal static unsafe partial class Canberra
         if (ca_proplist_create(out properties) == Success)
         {
             ca_proplist_sets(properties, "application.name", ForkBranding.Mail);
-            ca_proplist_sets(properties, "application.id", ForkBranding.LinuxApplicationId);
-            ca_proplist_sets(properties, "application.icon_name", ForkBranding.LinuxApplicationId);
+            ca_proplist_sets(properties, "application.id", LinuxAppIdentity.ApplicationId);
+            ca_proplist_sets(properties, "application.icon_name", LinuxAppIdentity.IconName);
             ca_context_change_props_full(context, properties);
             ca_proplist_destroy(properties);
         }

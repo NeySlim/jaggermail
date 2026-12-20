@@ -15,7 +15,6 @@ public sealed unsafe partial class LibsecretSecureItemStore : ISecureItemStore
 {
     private const string Secret = "libsecret-1.so.0";
     private const string GLib = "libglib-2.0.so.0";
-    private const string SchemaName = ForkBranding.LinuxApplicationId + ".SecureItem";
 
     private readonly string _applicationId;
     private readonly nint _schema;
@@ -27,7 +26,7 @@ public sealed unsafe partial class LibsecretSecureItemStore : ISecureItemStore
 
         // SECRET_SCHEMA_ATTRIBUTE_STRING is 0, so every attribute maps to a null pointer value.
         using var types = new StringTable(("application", null), ("scope", null), ("account", null));
-        _schema = secret_schema_newv(SchemaName, 0, types.Handle);
+        _schema = secret_schema_newv(applicationId + ".SecureItem", 0, types.Handle);
     }
 
     public byte[]? Read(string scope, string account)

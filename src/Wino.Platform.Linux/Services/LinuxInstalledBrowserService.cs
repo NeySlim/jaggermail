@@ -11,7 +11,7 @@ namespace Wino.Platform.Linux.Services;
 public sealed partial class LinuxInstalledBrowserService(IDispatcher dispatcher) : IInstalledBrowserService
 {
     private const string HttpsHandler = "x-scheme-handler/https";
-    private const string OwnDesktopId = ForkBranding.LinuxApplicationId + ".desktop";
+    private static string OwnDesktopId => LinuxAppIdentity.DesktopEntryName;
     private const string GLibLibrary = "libglib-2.0.so.0";
     private const string GioLibrary = "libgio-2.0.so.0";
 

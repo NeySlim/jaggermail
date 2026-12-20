@@ -193,7 +193,7 @@ internal sealed class LinuxApplication
         Wino.Presentation.Linux.WinoIcons.Install();
         // The icon is found without an installed desktop entry too (window, About, notifications).
         if (Gdk.Display.GetDefault() is { } display) Gtk.IconTheme.GetForDisplay(display).AddSearchPath(Path.Combine(AppContext.BaseDirectory, "icons"));
-        Gtk.Window.SetDefaultIconName(Program.ApplicationId);
+        Gtk.Window.SetDefaultIconName(Program.IconName);
         var dataRoot = LinuxPaths.FromEnvironment().ApplicationDataRoot;
         WindowChrome.Apply(LinuxDesktopProfile.LoadEffectiveStyle(dataRoot));
         _window = new MainWindow(_application, WindowStateStore.LoadPlacement(dataRoot));

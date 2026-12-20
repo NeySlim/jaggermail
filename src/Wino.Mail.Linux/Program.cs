@@ -3,11 +3,14 @@ namespace Wino.Mail.Linux;
 internal static class Program
 {
     /// <summary>The GApplication id, the name of the .desktop file and the application attribute of Secret Service items. Never change it.</summary>
-    public const string ApplicationId = ForkBranding.LinuxApplicationId;
+    public static string ApplicationId => Wino.Platform.Linux.LinuxAppIdentity.ApplicationId;
+
+    public const string IconName = Wino.Platform.Linux.LinuxAppIdentity.IconName;
 
     public static int Main(string[] args)
     {
         var options = LaunchOptions.Parse(args, out var forwarded);
+        if (options.Devel) Wino.Platform.Linux.LinuxAppIdentity.UseDevelProfile();
         Infrastructure.LinuxLanguage.Prepare();
         Wino.Presentation.Linux.WinoIcons.Register(Path.Combine(AppContext.BaseDirectory, "Fonts"));
         Wino.Presentation.Linux.WinoPresentation.Initialize();
@@ -27,7 +30,7 @@ internal static class Program
 /// Options of this head. GApplication rejects options it does not know, so they are taken out before it runs; the ones a
 /// running instance must act on become head-local addresses that it forwards (<see cref="Infrastructure.LinuxActivation.CommandPrefix"/>).
 /// </summary>
-internal sealed record LaunchOptions(string? LabLeasePath, string? LabServer, bool DebugActions, bool LabEnableDav = false, bool Background = false)
+internal sealed record LaunchOptions(string? LabLeasePath, string? LabServer, bool DebugActions, bool LabEnableDav = false, bool Background = false, bool Devel = false)
 {
     public static LaunchOptions Parse(string[] args, out string[] forwarded)
     {
@@ -35,6 +38,7 @@ internal sealed record LaunchOptions(string? LabLeasePath, string? LabServer, bo
         var debugActions = false;
         var enableDav = false;
         var background = false;
+        var devel = false;
         var rest = new List<string>();
         for (var index = 0; index < args.Length; index++)
         {
@@ -43,12 +47,13 @@ internal sealed record LaunchOptions(string? LabLeasePath, string? LabServer, bo
             else if (args[index] == "--debug-actions") debugActions = true;
             else if (args[index] == "--lab-enable-dav") enableDav = true;
             else if (args[index] == Wino.Platform.Linux.Services.LinuxStartupIntegrationService.BackgroundOption) background = true;
+            else if (args[index] == Wino.Platform.Linux.LinuxAppIdentity.DevelOption) devel = true;
             else if (args[index] == "--mode" && index + 1 < args.Length) rest.Add(Infrastructure.LinuxActivation.ModeCommand(args[++index]));
             else if (args[index] == "--compose") rest.Add(Infrastructure.LinuxActivation.ComposeCommand);
             else if (args[index] == "--new-event") rest.Add(Infrastructure.LinuxActivation.NewEventCommand);
             else rest.Add(args[index]);
         }
         forwarded = [.. rest];
-        return new LaunchOptions(lease, server, debugActions, enableDav, background);
+        return new LaunchOptions(lease, server, debugActions, enableDav, background, devel);
     }
 }

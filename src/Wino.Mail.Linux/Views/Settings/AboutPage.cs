@@ -46,7 +46,7 @@ internal sealed class AboutPage(AboutPageViewModel viewModel, WinoViewServices s
 
     private static Adw.PreferencesRow Hero(AboutPageViewModel vm)
     {
-        var icon = Gtk.Image.NewFromIconName(Program.ApplicationId);
+        var icon = Gtk.Image.NewFromIconName(Program.IconName);
         icon.SetPixelSize(64);
         icon.SetValign(Gtk.Align.Center);
 

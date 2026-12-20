@@ -28,6 +28,7 @@ The port's status, the skipped features, the open handoffs to shared code and it
 - For Native AOT: `clang` (or `gcc`) and `zlib` development files, as for any Native AOT build on Linux.
 
 Last verified combination (2026-11-20, Ubuntu 26.04 under WSL2): .NET SDK 10.0.404, Gir.Core 0.8.1, GTK 4.22.4, libadwaita 1.9.1, WebKitGTK 2.52.6, libsecret 0.21.7, GNOME Shell 50.1, clang 21.1.8.
+Debug build, Native AOT publish, Arch package and a first start of the development profile also ran on an Arch-based system with KDE Plasma 6.8 on Wayland (2026-12-20): .NET SDK 11.0.101, GTK 4.24.2, libadwaita 1.10.0, libsecret 0.21.8, KWallet 6.33, clang 23.1.7.
 
 ## Platform selection
 
@@ -56,6 +57,18 @@ src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail
 ```
 
 In a GNOME session the login keyring is already unlocked, and in a KDE Plasma session KWallet serves the same interface, so the command above is all that is needed. Only one instance runs per session bus: quit an installed Jaggermail first, or use the private session below. Data goes to `$XDG_DATA_HOME/jaggermail` (`~/.local/share/jaggermail`) and temporary files to `$XDG_CACHE_HOME/jaggermail`.
+
+### The development profile
+
+`--devel` starts any build in the development profile (`LinuxAppIdentity` in `Wino.Platform.Linux`): the application id is `app.jaggermail.Mail.Devel`, the data is in `$XDG_DATA_HOME/jaggermail-devel` and `$XDG_CACHE_HOME/jaggermail-devel`, the keyring item and the S/MIME stores carry the same suffix, and the windows have libadwaita's striped `devel` header. It runs beside an installed Jaggermail on the same session bus and never opens its data, so it sees the real desktop (portals, the keyring, the theme). Use it for every development run on a machine where Jaggermail is installed:
+
+```sh
+scripts/development/linux/install-desktop-entry.sh --devel src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail   # once: "Jaggermail (Devel)"
+src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail --devel --debug-actions
+act() { gdbus call --session --dest app.jaggermail.Mail.Devel --object-path /app/jaggermail/Mail/Devel --method org.freedesktop.Application.ActivateAction "$1" "${2:-[]}" "{}"; }
+```
+
+The development entry handles no address and no file type, so `wino://`, `mailto:` and files stay with the installed app; a sign-in that returns through `wino://auth-complete` is checked in the private session below. The commands of this guide name the normal profile: with `--devel`, add `.Devel` to the bus name and `/Devel` to the object path.
 
 ### A development session with its own keyring
 
