@@ -5720,6 +5720,8 @@
   "Linux_WindowStyle_Tiling": "Tiling",
   "Linux_FollowOmarchyTheme_Title": "Follow the Omarchy theme",
   "Linux_FollowOmarchyTheme_Description": "Use the colors of the active Omarchy theme while the Default theme is selected.",
+  "Linux_FollowPlasmaColors_Title": "Follow the Plasma colors",
+  "Linux_FollowPlasmaColors_Description": "Use the accent of the Plasma color scheme, and its colors while the Default theme is selected.",
   "Linux_Shortcuts_NextPane": "Move to the next pane",
   "Linux_Shortcuts_PreviousPane": "Move to the previous pane",
   "Linux_Shortcuts_PaneBack": "Back to the list",

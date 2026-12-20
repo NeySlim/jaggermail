@@ -86,7 +86,13 @@ internal sealed class PersonalizationPage : SettingsPageView<PersonalizationPage
         var windowStyle = Settings.Choice(desktop, Translator.Linux_WindowStyle_Title, Translator.Linux_WindowStyle_Description, WinoIconGlyph.Window,
             [Translator.Linux_WindowStyle_Automatic, Translator.Linux_WindowStyle_Standard, Translator.Linux_WindowStyle_Tiling],
             nameof(desktop.WindowStyleIndex), static s => s.WindowStyleIndex, static (s, v) => s.WindowStyleIndex = v);
-        if (desktop.Environment.IsOmarchy)
+        if (!desktop.Environment.IsOmarchy && desktop.Environment.IsPlasma)
+        {
+            AddGroup(null, windowStyle,
+                Settings.Switch(desktop, Translator.Linux_FollowPlasmaColors_Title, Translator.Linux_FollowPlasmaColors_Description, WinoIconGlyph.PaintBrush,
+                    nameof(desktop.FollowPlasmaColors), static s => s.FollowPlasmaColors, static (s, v) => s.FollowPlasmaColors = v));
+        }
+        else if (desktop.Environment.IsOmarchy)
         {
             AddGroup(null, windowStyle,
                 Settings.Switch(desktop, Translator.Linux_FollowOmarchyTheme_Title, Translator.Linux_FollowOmarchyTheme_Description, WinoIconGlyph.PaintBrush,

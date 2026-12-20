@@ -122,13 +122,16 @@ public sealed class LinuxNotificationSounds(IConfigurationService configuration,
         return Canberra.TryPlay(eventId, Translator.NotificationSound_Title);
     }
 
-    /// <summary>The sound of a notification that is being shown; several notifications of one batch sound once.</summary>
+    /// <summary>
+    /// The sound of a notification that is being shown; several notifications of one batch sound once, and none sounds
+    /// while the desktop is in Do Not Disturb.
+    /// </summary>
     public void PlayForNotification(string id, NotificationSoundKind? kind)
     {
         var now = Environment.TickCount64;
         if (now - Interlocked.Read(ref _lastNotificationSound) < NotificationGap.TotalMilliseconds) return;
         Interlocked.Exchange(ref _lastNotificationSound, now);
-        _ = Task.Run(() => Play(id, kind));
+        _ = Task.Run(() => !LinuxDoNotDisturb.IsActive() && Play(id, kind));
     }
 
     private static string AccountKey(Guid accountId) => AccountKeyPrefix + accountId.ToString("N");

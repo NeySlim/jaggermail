@@ -12,7 +12,8 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 /// <summary>
 /// Debug actions of the desktop profile, each with a string parameter: <c>debug-desktop-style</c> (<c>auto</c>,
 /// <c>standard</c>, <c>tiling</c>: a runtime override that is not stored), <c>debug-omarchy-source</c> (a folder treated
-/// as Omarchy's <c>current</c> folder; empty restores detection) and <c>debug-desktop-report</c> (an output path for the
+/// as Omarchy's <c>current</c> folder; empty restores detection), <c>debug-plasma-source</c> (a file treated as Plasma's
+/// <c>kdeglobals</c>; empty restores detection) and <c>debug-desktop-report</c> (an output path for the
 /// environment, the settings, the palette and why it applies or not, the decoration layout, every window's size against
 /// its content's minimum with OVERFLOW where it does not fit, and the theme CSS).
 /// </summary>
@@ -33,6 +34,8 @@ internal static class DesktopProfileDebugActions
         });
         Add(application, services, "debug-omarchy-source", (provider, value)
             => provider.GetRequiredService<LinuxDesktopProfile>().DebugSetOmarchySource(value));
+        Add(application, services, "debug-plasma-source", (provider, value)
+            => provider.GetRequiredService<LinuxDesktopProfile>().DebugSetPlasmaSource(value));
         Add(application, services, "debug-desktop-report", (provider, path) => DebugActions.WriteText(path, Report(provider)));
     }
 
@@ -56,6 +59,9 @@ internal static class DesktopProfileDebugActions
             .Append("DebugStyleOverride ").Append(profile.DebugStyleOverride?.ToString() ?? "(none)").AppendLine()
             .Append("EffectiveStyle ").Append(profile.EffectiveStyle).AppendLine()
             .Append("FollowOmarchyTheme ").Append(profile.FollowOmarchyTheme).AppendLine()
+            .Append("PlasmaSource ").Append(environment.PlasmaColorsPath ?? "(none)")
+            .Append(profile.DebugPlasmaSource is null ? string.Empty : " (debug override)").AppendLine()
+            .Append("FollowPlasmaColors ").Append(profile.FollowPlasmaColors).AppendLine()
             .Append("WinoTheme ").Append(WinoThemeCatalog.Find(themes?.CurrentApplicationThemeId ?? WinoThemeCatalog.DefaultThemeId)?.Name ?? "(custom)").AppendLine()
             .Append("StyleManager.Dark ").Append(Adw.StyleManager.GetDefault().Dark).AppendLine()
             .Append("DecorationLayout '").Append(WindowChrome.DecorationLayout).Append('\'').AppendLine()
@@ -72,6 +78,11 @@ internal static class DesktopProfileDebugActions
         {
             text.AppendLine("OmarchyTheme (none)");
         }
+        if (themes?.LoadedPlasmaScheme is { } scheme)
+            text.Append("PlasmaScheme ").Append(scheme.Name).Append(scheme.IsDark ? " (dark)" : " (light)").Append(" accent=").Append(scheme.Accent ?? "(scheme)")
+                .Append(' ').Append(scheme.Colors.Count).AppendLine(" colours");
+        else
+            text.AppendLine("PlasmaScheme (none)");
         text.Append("Palette ").Append(themes?.DesktopStatus ?? "(no theme service)").AppendLine();
 
         text.AppendLine("Windows:");

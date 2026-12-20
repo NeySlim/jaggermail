@@ -8,22 +8,30 @@ public enum LinuxWindowStyle
 
 /// <summary>
 /// What the session's environment variables and state files say about the desktop: whether a tiling compositor runs
-/// it and whether Omarchy manages its theme. Read once at start; no GTK and no D-Bus.
+/// it, whether Omarchy manages its theme and whether it is KDE Plasma. Read once at start; no GTK and no D-Bus.
 /// </summary>
 /// <param name="OmarchyCurrentFolder">Omarchy's <c>current</c> folder (it holds <c>theme/</c> and <c>theme.name</c>), or null.</param>
 public sealed record LinuxDesktopEnvironment(LinuxWindowStyle DetectedStyle, bool IsOmarchy, string? OmarchyCurrentFolder, string Desktop)
 {
+    /// <summary>Plasma's <c>kdeglobals</c> when the session is KDE Plasma, else null. The file may not exist.</summary>
+    public string? PlasmaColorsPath { get; init; }
+
+    public bool IsPlasma => PlasmaColorsPath is not null;
+
     private static readonly string[] TilingDesktops = ["hyprland", "sway", "niri", "river", "i3"];
     private static readonly string[] TilingSockets = ["HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIRI_SOCKET"];
 
     public static LinuxDesktopEnvironment Detect()
     {
         var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? string.Empty;
-        var tiling = desktop.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Any(name => TilingDesktops.Contains(name, StringComparer.OrdinalIgnoreCase))
+        var names = desktop.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var tiling = names.Any(name => TilingDesktops.Contains(name, StringComparer.OrdinalIgnoreCase))
             || TilingSockets.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name)));
         var omarchy = FindOmarchyCurrentFolder();
-        return new LinuxDesktopEnvironment(tiling ? LinuxWindowStyle.Tiling : LinuxWindowStyle.Standard, omarchy is not null, omarchy, desktop);
+        return new LinuxDesktopEnvironment(tiling ? LinuxWindowStyle.Tiling : LinuxWindowStyle.Standard, omarchy is not null, omarchy, desktop)
+        {
+            PlasmaColorsPath = names.Contains("KDE", StringComparer.OrdinalIgnoreCase) ? PlasmaColorScheme.DefaultPath() : null,
+        };
     }
 
     private static string? FindOmarchyCurrentFolder()

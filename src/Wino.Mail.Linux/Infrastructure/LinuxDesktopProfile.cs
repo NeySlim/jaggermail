@@ -8,13 +8,14 @@ namespace Wino.Mail.Linux.Infrastructure;
 
 /// <summary>
 /// The desktop profile: what the session is (<see cref="LinuxDesktopEnvironment"/>), the window style the user chose
-/// (Automatic, Standard, Tiling) and whether the Omarchy theme is followed. Both settings are head-local keys of
+/// (Automatic, Standard, Tiling) and whether the Omarchy theme or the Plasma colours are followed. The settings are head-local keys of
 /// <see cref="IConfigurationService"/>. Main thread only; <see cref="Changed"/> fires after any of them changed.
 /// </summary>
 internal sealed class LinuxDesktopProfile : INotifyPropertyChanged
 {
     public const string WindowStyleKey = "LinuxWindowStyle";
     public const string FollowOmarchyThemeKey = "LinuxFollowOmarchyTheme";
+    public const string FollowPlasmaColorsKey = "LinuxFollowPlasmaColors";
     public const int AutomaticIndex = 0;
     public const int StandardIndex = 1;
     public const int TilingIndex = 2;
@@ -53,6 +54,17 @@ internal sealed class LinuxDesktopProfile : INotifyPropertyChanged
             if (value == FollowOmarchyTheme && _configuration.Contains(FollowOmarchyThemeKey)) return;
             _configuration.Set(FollowOmarchyThemeKey, value);
             Raise(nameof(FollowOmarchyTheme));
+        }
+    }
+
+    public bool FollowPlasmaColors
+    {
+        get => _configuration.Get(FollowPlasmaColorsKey, true);
+        set
+        {
+            if (value == FollowPlasmaColors && _configuration.Contains(FollowPlasmaColorsKey)) return;
+            _configuration.Set(FollowPlasmaColorsKey, value);
+            Raise(nameof(FollowPlasmaColors));
         }
     }
 
@@ -116,6 +128,17 @@ internal sealed class LinuxDesktopProfile : INotifyPropertyChanged
         _environment = DebugOmarchySource is { } folder
             ? _detected with { IsOmarchy = true, OmarchyCurrentFolder = folder }
             : _detected;
+        Raise(nameof(Environment));
+    }
+
+    public string? DebugPlasmaSource { get; private set; }
+
+    /// <summary>Treats <paramref name="kdeGlobalsPath"/> as Plasma's <c>kdeglobals</c>; null or empty restores detection.</summary>
+    public void DebugSetPlasmaSource(string? kdeGlobalsPath)
+    {
+        _detected ??= _environment;
+        DebugPlasmaSource = string.IsNullOrEmpty(kdeGlobalsPath) ? null : kdeGlobalsPath;
+        _environment = DebugPlasmaSource is { } path ? _detected with { PlasmaColorsPath = path } : _detected;
         Raise(nameof(Environment));
     }
 #endif

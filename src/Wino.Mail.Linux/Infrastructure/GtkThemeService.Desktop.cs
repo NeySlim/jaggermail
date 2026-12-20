@@ -7,16 +7,20 @@ using Wino.Presentation.Linux.Style;
 namespace Wino.Mail.Linux.Infrastructure;
 
 /// <summary>
-/// The desktop profile's part of the theme: window buttons and the flat look of the Tiling style, and the Omarchy
-/// palette. The palette replaces libadwaita's colours only while Omarchy is detected, the user follows it, the Default
-/// Wino theme is selected without an editor preview, and the palette's light or dark mode is the applied one; an
-/// accent the user picked in Wino still wins over the palette's.
+/// The desktop profile's part of the theme: window buttons and the flat look of the Tiling style, and the palette of
+/// the desktop, Omarchy's theme or Plasma's colour scheme. The palette replaces libadwaita's colours only while that
+/// desktop is detected, the user follows it, the Default Wino theme is selected without an editor preview, and the
+/// palette's light or dark mode is the applied one; an accent the user picked in Wino still wins over the palette's.
+/// Plasma's accent applies with any Wino theme, because libadwaita rounds the desktop accent to its own nine colours.
 /// </summary>
 internal sealed partial class GtkThemeService
 {
     private OmarchyThemeWatcher? _omarchyWatcher;
     private OmarchyPalette? _omarchyPalette;
     private ThemePalette? _themePalette;
+    private FileChangeWatcher? _plasmaWatcher;
+    private PlasmaColorScheme? _plasmaScheme;
+    private ThemePalette? _plasmaPalette;
     private int _paletteRevision;
     private bool _desktopHooked;
 
@@ -24,6 +28,8 @@ internal sealed partial class GtkThemeService
     public ThemePalette? AppliedPalette { get; private set; }
 
     public OmarchyPalette? LoadedOmarchyPalette => _omarchyPalette;
+
+    public PlasmaColorScheme? LoadedPlasmaScheme => _plasmaScheme;
 
     public string DesktopStatus { get; private set; } = string.Empty;
 
@@ -35,12 +41,44 @@ internal sealed partial class GtkThemeService
         // Both live as long as the process.
         profile.Changed += () => _ = ObserveAsync(dispatcher.ExecuteOnUIThread(DesktopProfileChanged));
         WatchOmarchy();
+        WatchPlasma();
     }
 
     private void DesktopProfileChanged()
     {
         WatchOmarchy();
+        WatchPlasma();
         Apply();
+    }
+
+    // Omarchy themes its own desktop, so its palette wins when both are found.
+    private string? PlasmaColorsPath => profile.Environment.IsOmarchy ? null : profile.Environment.PlasmaColorsPath;
+
+    private void WatchPlasma()
+    {
+        var path = PlasmaColorsPath;
+        if (_plasmaWatcher?.Path == path && (path is null || _plasmaScheme is not null)) return;
+        _plasmaWatcher?.Dispose();
+        _plasmaWatcher = path is null ? null : new FileChangeWatcher(path, PlasmaColorsChanged);
+        ReloadPlasmaScheme();
+    }
+
+    // Plasma rewrites kdeglobals for many settings; only a change of the colours applies again.
+    private void PlasmaColorsChanged()
+    {
+        if (ReloadPlasmaScheme()) Apply();
+    }
+
+    private bool ReloadPlasmaScheme()
+    {
+        var path = PlasmaColorsPath;
+        var scheme = path is null ? null : PlasmaColorScheme.TryLoad(path);
+        if (Equals(scheme, _plasmaScheme)) return false;
+        _plasmaScheme = scheme;
+        _plasmaPalette = scheme is null ? null : ToThemePalette(scheme);
+        _paletteRevision++;
+        if (scheme is not null) Serilog.Log.Information("Plasma colour scheme {Name} loaded ({Mode}).", scheme.Name, scheme.IsDark ? "dark" : "light");
+        return true;
     }
 
     private void WatchOmarchy()
@@ -76,6 +114,7 @@ internal sealed partial class GtkThemeService
         var style = profile.EffectiveStyle;
         WindowChrome.Apply(style);
         input = input with { Tiling = style == LinuxWindowStyle.Tiling };
+        if (PlasmaColorsPath is not null) return ApplyPlasma(input, isDefaultTheme, previewing, dark, out paletteRevision);
 
         string? skipped = !profile.Environment.IsOmarchy ? "Omarchy is not detected"
             : !profile.FollowOmarchyTheme ? "Follow the Omarchy theme is off"
@@ -90,6 +129,54 @@ internal sealed partial class GtkThemeService
         if (AppliedPalette is not { } palette) return input;
         _systemAccentHex = ThemeCss.Hex(palette.Accent);
         return input with { Palette = palette, Accent = input.Accent ?? palette.Accent };
+    }
+
+    private ThemeCssInput ApplyPlasma(ThemeCssInput input, bool isDefaultTheme, bool previewing, bool dark, out int paletteRevision)
+    {
+        string? skipped = !profile.FollowPlasmaColors ? "Follow the Plasma colors is off"
+            : _plasmaPalette is null || _plasmaScheme is null ? "kdeglobals has no readable colours"
+            : null;
+        string? surfacesSkipped = skipped
+            ?? (!isDefaultTheme ? "a Wino theme other than Default is selected"
+            : previewing ? "the theme editor shows a preview"
+            : _plasmaScheme!.IsDark != dark ? $"the colour scheme is {(_plasmaScheme.IsDark ? "dark" : "light")} but the app is {(dark ? "dark" : "light")}"
+            : null);
+        AppliedPalette = surfacesSkipped is null ? _plasmaPalette : null;
+        paletteRevision = AppliedPalette is null ? 0 : _paletteRevision;
+        if (skipped is not null || _plasmaPalette is not { } palette)
+        {
+            DesktopStatus = "palette skipped: " + skipped;
+            return input;
+        }
+        DesktopStatus = surfacesSkipped is null ? "palette applied" : "accent applied, palette skipped: " + surfacesSkipped;
+        _systemAccentHex = ThemeCss.Hex(palette.Accent);
+        input = input with { Accent = input.Accent ?? palette.Accent, PlasmaWindowButtons = true };
+        return AppliedPalette is null ? input : input with { Palette = palette };
+    }
+
+    // Breeze's roles: Window is the frame, View the lists, Header the tool bars, Button the raised surfaces, and
+    // Selection the highlight, which an accent the user picked replaces.
+    private static ThemePalette ToThemePalette(PlasmaColorScheme scheme)
+    {
+        WinoRgba? Read(string set, string role) => scheme.Color(set, role) is { } hex ? WinoRgba.FromHexString(hex) : null;
+
+        var window = Read("Window", "BackgroundNormal") ?? new WinoRgba(0, 0, 0);
+        var foreground = Read("Window", "ForegroundNormal") ?? new WinoRgba(255, 255, 255);
+        var raised = Read("Button", "BackgroundNormal") ?? Mix(foreground, window, 0.06);
+        return new ThemePalette(
+            Window: window,
+            WindowFg: foreground,
+            View: Read("View", "BackgroundNormal") ?? window,
+            Headerbar: Read("Header", "BackgroundNormal") ?? window,
+            Sidebar: window,
+            Card: raised,
+            Popover: raised,
+            Dialog: window,
+            Accent: WinoRgba.FromHexString(scheme.Accent) ?? Read("Selection", "BackgroundNormal") ?? new WinoRgba(0x3d, 0xae, 0xe9),
+            Destructive: Read("Window", "ForegroundNegative"),
+            Success: Read("Window", "ForegroundPositive"),
+            Warning: Read("Window", "ForegroundNeutral"),
+            HeaderbarBackdrop: Read("Header.Inactive", "BackgroundNormal"));
     }
 
     private static ThemePalette ToThemePalette(OmarchyPalette palette)

@@ -2,7 +2,7 @@
 
 This is the guide for the Linux app in `src/Wino.Mail.Linux` and its solution `WinoMail.Linux.slnx` (issue #1216).
 The app is a native GTK 4 and libadwaita application written in C# through Gir.Core. It reads, composes and prints mail with the native mail renderer (`Wino.Tuval`), as the other apps do. WebKitGTK 6.0 shows only one real web page: the Exchange organisation sign-in. It does not use Uno, Avalonia or MAUI.
-It targets GNOME on Wayland on Fedora and Ubuntu, and adapts to tiling compositors and Omarchy (see Tiling desktops and Omarchy below). It has every mode of the other desktop apps (Mail, Calendar, Contacts, To Do, Settings, account setup and sign-in, app lock, notifications, What's New); the features Linux skips are listed in the [port plan](../linux-port-plan.md#status). It is released as a beta Debian package for amd64; packaging is in the [Linux release guide](../releases-linux.md). Development builds have no `distribution` file, so About shows no "(Beta)".
+It targets GNOME on Wayland on Fedora and Ubuntu and KDE Plasma on Wayland, and adapts to tiling compositors and Omarchy (see Tiling desktops and Omarchy below). It has every mode of the other desktop apps (Mail, Calendar, Contacts, To Do, Settings, account setup and sign-in, app lock, notifications, What's New); the features Linux skips are listed in the [port plan](../linux-port-plan.md#status). It is released as a beta Debian package for amd64; packaging is in the [Linux release guide](../releases-linux.md). Development builds have no `distribution` file, so About shows no "(Beta)".
 
 Shared rules for every platform are in [AGENTS.md](../../AGENTS.md) and the [implementation rules](implementation-rules.md). The project rules are in [src/Wino.Mail.Linux/AGENTS.md](../../src/Wino.Mail.Linux/AGENTS.md), [src/Wino.Platform.Linux/AGENTS.md](../../src/Wino.Platform.Linux/AGENTS.md), [controls/Wino.Presentation.Linux/AGENTS.md](../../controls/Wino.Presentation.Linux/AGENTS.md) and [controls/Wino.Mail.Controls.Linux/AGENTS.md](../../controls/Wino.Mail.Controls.Linux/AGENTS.md).
 The port's status, the skipped features, the open handoffs to shared code and its work packages are in the [Linux port plan](../linux-port-plan.md).
@@ -116,7 +116,7 @@ The lab rules are in the [root guidance](../../AGENTS.md); the manifest `~/.wino
 | Dialogs and pickers | `debug-dialog`, `debug-account-dialog`, `debug-category-dialog`, `debug-cert-dialog`, `debug-picker-*`, `debug-reminder-editor` |
 | Sign-in | `debug-signin-*`, `debug-outlook-*`, `debug-gmail-*`, `debug-embedded-signin` |
 | Platform | `debug-applock`, `debug-notify`, `debug-shortcut` (keys and panes, below) |
-| Desktop profile | `debug-desktop-style`, `debug-omarchy-source`, `debug-desktop-report` |
+| Desktop profile | `debug-desktop-style`, `debug-omarchy-source`, `debug-plasma-source`, `debug-desktop-report` |
 | Wino Assistant | `debug-intelligence` (`assistant` verbs: provider, agreement, state), `debug-voice` (the running assistant, below), `debug-voice-demo <state>` (the bubble with sample content in its own window), `debug-mic` (devices, level, capture to WAV, portal state, bind) |
 | Leaks and performance | `debug-live-objects` (live views and cells per type), `debug-perf-apply`, `debug-perf-scroll`, `debug-perf-folder-switch` |
 
@@ -223,6 +223,18 @@ Settings › General › Start minimized when you sign in writes `$XDG_CONFIG_HO
 The script also writes the scheme default to `$XDG_CONFIG_HOME/mimeapps.list`. Set both `XDG_DATA_HOME` and `XDG_CONFIG_HOME` to try it without touching your profile.
 The file is installed as `app.jaggermail.Mail.desktop`, the application id. GNOME Shell shows notifications under the app's name and icon only when that file exists.
 
+### KDE Plasma
+
+On Plasma the app takes the colours and the accent of the colour scheme from `kdeglobals` and follows its changes ([design decisions](../linux-design-decisions.md#plasma-profile-20-december-2026)). Check a change against a copy, never against your own settings:
+
+```sh
+cp ~/.config/kdeglobals /tmp/kdeglobals && act debug-plasma-source "[<'/tmp/kdeglobals'>]"   # '' restores detection
+sed 's/^\[General\]$/[General]\nAccentColor=233,61,130/' /tmp/kdeglobals > /tmp/new && mv /tmp/new /tmp/kdeglobals
+act debug-desktop-report "[<'/tmp/desktop.txt'>]"       # PlasmaScheme, the Palette line and the stylesheet
+```
+
+A file with only `[General]` and `ColorScheme=BreezeLight` takes the colours from the installed scheme; when the app is dark the report then says that the accent applies and the palette is skipped. Do Not Disturb is checked with `debug-notify people` and `debug-sound state`: `started` must not grow while the notification server's `Inhibited` property is true.
+
 ### Tray icon and task bar number
 
 `debug-tray` checks both without an account: `state` prints the tray host, the icon, its description, the number and the close behaviour; `badge <n>` shows n unread from a made-up account until the next real update; `refresh` shows the real totals; `mode tray|background|quit` sets the close behaviour.
@@ -263,7 +275,7 @@ Gmail uses the shared loopback receiver (`http://127.0.0.1:<port>/authorize/`, P
 | Activation | `GApplication` with `HANDLES_OPEN`, one instance per session | `x-scheme-handler/wino` and `mailto`, `.eml`, `.ics`, `.vcf` in the `.desktop` file; desktop actions as head-local `wino://linux/` addresses |
 | Launch at sign-in | freedesktop autostart entry; the Background portal in a sandbox | `--background` starts without a window |
 | S/MIME certificates | The per-user .NET certificate store, in stores named `jaggermail-personal` and `jaggermail-recipient` (Linux has no certificate friendly names to mark Wino's own) | **Private keys are protected by file permissions only:** .NET keeps each store as files under `~/.dotnet/corefx/cryptography/x509stores` (mode 0600), not in the keyring, so anyone who can read the user's files can read the keys. Each signing or decryption copies the certificates into an in-memory MimeKit context; the system CA bundle (the machine Root store) is the trust anchor set. Start a development run with `HOME` set to a scratch folder to keep test certificates out of your real store |
-| Notification sounds | Freedesktop sound-theme events through libcanberra (`libcanberra.so.0`, non-variadic calls only) | Played when a notification is shown and for a completed task; without the library or a sound server they are silent. GNOME's do-not-disturb is not readable over a freedesktop interface, so it does not silence them |
+| Notification sounds | Freedesktop sound-theme events through libcanberra (`libcanberra.so.0`, non-variadic calls only) | Played when a notification is shown and for a completed task; without the library or a sound server they are silent. Silent while Plasma's notification server is in Do Not Disturb (its `Inhibited` property). GNOME's do-not-disturb is not readable over a freedesktop interface, so it does not silence them |
 | Printing and PDF | The native renderer lays the message out for the GTK print dialog's paper and draws it with Cairo; Save as PDF writes the pages with Cairo's PDF surface, without a dialog | Part of GTK 4, no CUPS needed. The reader sets its own `LinuxMailPrintPresenter`; calendars print through `LinuxHtmlPrintPresenter` |
 | Microphone | libpulse-simple (`LinuxMicrophoneService`), on PulseAudio or PipeWire through pipewire-pulse | Wino Assistant's dictation only, which does not exist yet: the app never opens it now (`debug-mic` does) |
 | Global shortcuts | `org.freedesktop.portal.GlobalShortcuts` (`LinuxGlobalShortcuts`) | Wino Assistant's typing shortcut (the voice shortcut is bound only once dictation exists); the desktop owns the key. Without the portal it works as an application key while Wino is in front |
@@ -311,7 +323,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 ## Known limitations
 
 - Beta only: unsigned amd64 packages (`.deb`, Arch, RPM) with no update check, no APT repository, no Flatpak and no arm64 build yet ([Linux release guide](../releases-linux.md#later)); all APIs chosen are portal-aware.
-- GNOME on Wayland is the reference desktop; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. The tray icon needs a desktop with a StatusNotifierItem tray and the unread number one that reads LauncherEntry; stock GNOME Shell has neither. A tray that sends no activation token with a click cannot give the window the focus on Wayland. No do-not-disturb detection.
+- GNOME on Wayland and KDE Plasma on Wayland are the reference desktops; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. The tray icon needs a desktop with a StatusNotifierItem tray and the unread number one that reads LauncherEntry; stock GNOME Shell has neither. A tray that sends no activation token with a click cannot give the window the focus on Wayland. Do Not Disturb silences the app's sounds on Plasma only. Printing shows GTK's print dialog on every desktop.
 - Private keys of S/MIME certificates are protected by file permissions only (see System services).
 - Linux skips the features listed under "Skipped on Linux" in the [port plan](../linux-port-plan.md#4-skipped-on-linux); bugs found on Linux that live in shared code are open handoffs there.
 - Calendar glide in Week view drops frames on software rendering (no GPU); the mail list drops frames while a very large synchronization runs.

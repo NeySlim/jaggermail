@@ -19,7 +19,8 @@ public sealed record ThemeCssInput(
     Dictionary<WinoThemeSurface, WinoRgba>? Surfaces = null,
     bool IsDark = false,
     ThemePalette? Palette = null,
-    bool Tiling = false);
+    bool Tiling = false,
+    bool PlasmaWindowButtons = false);
 
 /// <summary>
 /// Builds the theme stylesheet the theme service loads at <see cref="WinoStyle.ThemePriority"/>. No GTK call. It is the
@@ -72,6 +73,9 @@ public static class ThemeCss
         }
 
         if (input.Tiling) AppendTiling(css);
+        // Breeze draws the minimize and maximize buttons as bare glyphs and keeps the disc for close; hovering shows it.
+        if (input.PlasmaWindowButtons)
+            css.AppendLine("windowcontrols > button.minimize:not(:hover):not(:active) > image, windowcontrols > button.maximize:not(:hover):not(:active) > image { background-color: transparent; }");
         return css.ToString();
     }
 
@@ -85,11 +89,11 @@ public static class ThemeCss
             variables.Append(" --").Append(name.Replace('_', '-')).Append(": ").Append(value).Append(';');
             names.Append("@define-color ").Append(name).Append(' ').Append(value).AppendLine(";");
         }
-        void Surface(string prefix, WinoRgba background, bool backdrop = false)
+        void Surface(string prefix, WinoRgba background, bool backdrop = false, WinoRgba? inactive = null)
         {
             Color(prefix + "_bg_color", Hex(background));
             Color(prefix + "_fg_color", foreground);
-            if (backdrop) Color(prefix + "_backdrop_color", Hex(background));
+            if (backdrop) Color(prefix + "_backdrop_color", Hex(inactive ?? background));
         }
         void Role(string prefix, WinoRgba color)
         {
@@ -101,7 +105,7 @@ public static class ThemeCss
 
         Surface("window", palette.Window);
         Surface("view", palette.View);
-        Surface("headerbar", palette.Headerbar, backdrop: true);
+        Surface("headerbar", palette.Headerbar, backdrop: true, palette.HeaderbarBackdrop);
         Surface("sidebar", palette.Sidebar, backdrop: true);
         Surface("secondary_sidebar", palette.Sidebar, backdrop: true);
         Surface("card", palette.Card);

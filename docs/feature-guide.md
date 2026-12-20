@@ -1215,11 +1215,12 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - "Icon style" (colorful or monochrome).
   - "App switcher style".
   - "Window Backdrop" (Windows).
+  - "Follow the Plasma colors" (Linux on KDE Plasma): the app takes the accent of Plasma's color scheme, and its colors while the Default theme is selected, and follows their changes.
   - "Folder navigation": "One account at a time" (the default) or "All accounts as a tree". Windows and macOS (an expandable card holding the choice and "Compact account menu"), Linux (two choice cards above "Compact account menu"), Android (a "Folder navigation" row opening the two choices and "Compact account menu"), iPhone and iPad (a choice row directly above it).
   - "Compact account menu": account rows show only the name, in both folder navigation layouts. It sits with the Folder navigation choice on every platform.
-- **Where:** All platforms: Settings > General > Personalization. Backdrop is Windows only.
+- **Where:** All platforms: Settings > General > Personalization. Backdrop is Windows only; "Follow the Plasma colors" shows on KDE Plasma only.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/PersonalizationPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/ApplicationThemeGalleryPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/ApplicationThemeEditorPage.xaml`
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/PersonalizationPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/ApplicationThemeGalleryPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/ApplicationThemeEditorPage.xaml`, `src/Wino.Mail.Linux/Infrastructure/GtkThemeService.Desktop.cs`
 
 ### Settings search
 - **What:** Search all settings pages by name and keyword.

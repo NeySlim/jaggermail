@@ -13,6 +13,22 @@ Decisions for the GTK 4 and libadwaita app in `src/Wino.Mail.Linux` and the Linu
 | Number | The total of the accounts whose "Taskbar badge" switch is on, as on the other platforms, sent again when Plasma's shell restarts. Zero hides it. |
 | Settings | Settings › General › App close behavior gains the tray option where a tray exists. Settings › Mail › Unread badges shows each account's share of the number, and an account's page the "Taskbar badge" switch and, where a tray exists, the "Tray icon" switch. |
 
+## Plasma profile (20 December 2026)
+
+On KDE Plasma (`XDG_CURRENT_DESKTOP` names `KDE`) the app keeps its libadwaita layout and takes Plasma's colours, accent and habits. It reads Plasma's files and never writes them.
+
+| Topic | Decision |
+| --- | --- |
+| Colours | The `[Colors:…]` groups of `kdeglobals`, or the scheme file named by `ColorScheme` when `kdeglobals` holds none. Applied under the same rule as the Omarchy palette: Follow the Plasma colors is on (Settings › Personalization, default on, key `LinuxFollowPlasmaColors`), the Default Wino theme is selected, no theme-editor preview is shown, and the scheme's light or dark mode is the applied one. |
+| Mapping | Window, sidebars and dialogs ← `Window/BackgroundNormal`; every foreground ← `Window/ForegroundNormal`; lists and text ← `View/BackgroundNormal`; header bars ← `Header/BackgroundNormal`, and `Header][Inactive` while the window is not active; cards and popovers ← `Button/BackgroundNormal`; destructive and error, success, warning ← the window's negative, positive and neutral foregrounds. |
+| Accent | `AccentColor` when the user picked one, else `Selection/BackgroundNormal`. It applies with any Wino theme while Follow the Plasma colors is on, because libadwaita rounds the desktop's accent to one of its own nine colours. An accent picked in the app still wins. |
+| Live changes | A file monitor on `kdeglobals`, settled for 250 ms. Plasma rewrites the file for unrelated settings, so the app applies again only when the colours or the accent differ. Light and dark follow the desktop through libadwaita as before. |
+| Window buttons | Their place and order come from the desktop's `gtk-decoration-layout`, as everywhere. Minimize and maximize are bare glyphs and close keeps its disc, as Breeze draws them; hovering shows the disc. The windows keep libadwaita's header bars: an `Adw.ApplicationWindow` has no server-side title bar. |
+| Do Not Disturb | Plasma's notification server holds the banners back itself. The app reads its `Inhibited` property before it plays a notification sound and stays silent while it is true. Notifications are still sent, so they reach the history. |
+| Dialogs | Files open and save through `Gtk.FileDialog`, which uses the file chooser portal, so Plasma shows its own dialog. Printing uses the renderer's GTK print dialog. |
+| Keyring, tray, number | KWallet serves the Secret Service; the tray icon and the task bar number are in the section above. |
+| Out of scope | Fonts and icons already follow Plasma through GTK's settings. The reader and composer (the native mail renderer) are not themed from the palette. No Kvantum or Breeze widget style: the controls stay libadwaita's. |
+
 ## Tiling profile and Omarchy theme (22 November 2026)
 
 The app targets GNOME on Wayland, and the same binary runs on tiling compositors (Hyprland, Sway, Niri, river, i3) and on Omarchy, an Arch and Hyprland desktop that themes the whole system from one palette. On those desktops the compositor owns window placement, size and closing, and GNOME's window chrome looks out of place.

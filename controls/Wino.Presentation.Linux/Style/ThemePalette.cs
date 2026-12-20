@@ -1,7 +1,7 @@
 namespace Wino.Presentation.Linux.Style;
 
 /// <summary>
-/// Surface colours that replace libadwaita's named colours, taken from a desktop theme (Omarchy). <see cref="Accent"/>
+/// Surface colours that replace libadwaita's named colours, taken from a desktop theme (Omarchy, Plasma). <see cref="Accent"/>
 /// is the palette's accent; the theme service decides whether it becomes <see cref="ThemeCssInput.Accent"/>.
 /// </summary>
 public sealed record ThemePalette(
@@ -16,4 +16,5 @@ public sealed record ThemePalette(
     WinoRgba Accent,
     WinoRgba? Destructive = null,
     WinoRgba? Success = null,
-    WinoRgba? Warning = null);
+    WinoRgba? Warning = null,
+    WinoRgba? HeaderbarBackdrop = null);
