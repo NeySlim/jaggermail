@@ -11,6 +11,31 @@ internal interface IDBusObject
     GLib.Variant? Get(string property);
 }
 
+/// <summary>An exported interface without properties whose methods answer later, for work that must not hold the main loop.</summary>
+internal interface IDBusDeferredObject
+{
+    /// <summary>Runs on the main context. Every call must end in one <see cref="DBusReply"/> answer; an exception becomes a D-Bus error.</summary>
+    void Call(string method, GLib.Variant parameters, DBusReply reply);
+}
+
+/// <summary>The answer to one method call. It may be given from any thread; only the first answer is sent.</summary>
+internal sealed class DBusReply
+{
+    private nint _invocation;
+
+    internal DBusReply(nint invocation) => _invocation = invocation;
+
+    public void Return(GLib.Variant? value)
+    {
+        if (Interlocked.Exchange(ref _invocation, 0) is var invocation and not 0) DBusObjects.Return(invocation, value);
+    }
+
+    public void Fail(string message)
+    {
+        if (Interlocked.Exchange(ref _invocation, 0) is var invocation and not 0) DBusObjects.Fail(invocation, message);
+    }
+}
+
 /// <summary>
 /// D-Bus objects exported through <c>g_dbus_connection_register_object</c> with function pointers, for the same reason as
 /// <see cref="DBusSignals"/>: native code must not keep a managed delegate. The interface descriptions are parsed once
@@ -25,6 +50,12 @@ internal static unsafe partial class DBusObjects
     private static nint _table;
 
     public static uint Register(Gio.DBusConnection connection, string objectPath, string interfaceName, string introspectionXml, IDBusObject target)
+        => RegisterTarget(connection, objectPath, interfaceName, introspectionXml, target);
+
+    public static uint Register(Gio.DBusConnection connection, string objectPath, string interfaceName, string introspectionXml, IDBusDeferredObject target)
+        => RegisterTarget(connection, objectPath, interfaceName, introspectionXml, target);
+
+    private static uint RegisterTarget(Gio.DBusConnection connection, string objectPath, string interfaceName, string introspectionXml, object target)
     {
         if (!Interfaces.TryGetValue(interfaceName, out var description))
         {
@@ -59,20 +90,41 @@ internal static unsafe partial class DBusObjects
     private static void OnMethodCall(nint connection, nint sender, nint objectPath, nint interfaceName, nint methodName, nint parameters, nint invocation,
         nint userData)
     {
+        DBusReply? deferred = null;
         try
         {
-            if (GCHandle.FromIntPtr(userData).Target is not IDBusObject target) throw new InvalidOperationException("The object is gone.");
-            var reply = target.Call(Marshal.PtrToStringUTF8(methodName) ?? string.Empty,
-                new GLib.Variant(new GLib.Internal.VariantUnownedHandle(parameters).OwnedCopy()));
-            g_dbus_method_invocation_return_value(invocation, reply is null ? 0 : reply.Handle.DangerousGetHandle());
-            GC.KeepAlive(reply);
+            var method = Marshal.PtrToStringUTF8(methodName) ?? string.Empty;
+            var arguments = new GLib.Variant(new GLib.Internal.VariantUnownedHandle(parameters).OwnedCopy());
+            switch (GCHandle.FromIntPtr(userData).Target)
+            {
+                case IDBusDeferredObject later:
+                    deferred = new DBusReply(invocation);
+                    later.Call(method, arguments, deferred);
+                    break;
+                case IDBusObject target:
+                    Return(invocation, target.Call(method, arguments));
+                    break;
+                default:
+                    throw new InvalidOperationException("The object is gone.");
+            }
         }
         catch (Exception exception)
         {
             Serilog.Log.Warning(exception, "A D-Bus method call failed.");
-            g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.Failed", exception.Message);
+            if (deferred is not null) deferred.Fail(exception.Message);
+            else Fail(invocation, exception.Message);
         }
     }
+
+    // Both take the invocation, which GDBus hands over with the call, and may run on any thread.
+    internal static void Return(nint invocation, GLib.Variant? reply)
+    {
+        g_dbus_method_invocation_return_value(invocation, reply is null ? 0 : reply.Handle.DangerousGetHandle());
+        GC.KeepAlive(reply);
+    }
+
+    internal static void Fail(nint invocation, string message)
+        => g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.Failed", message);
 
     // The result is transfer full, and the managed variant keeps its own reference.
     [UnmanagedCallersOnly]

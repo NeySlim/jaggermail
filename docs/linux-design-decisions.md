@@ -13,6 +13,21 @@ Decisions for the GTK 4 and libadwaita app in `src/Wino.Mail.Linux` and the Linu
 | Number | The total of the accounts whose "Taskbar badge" switch is on, as on the other platforms, sent again when Plasma's shell restarts. Zero hides it. |
 | Settings | Settings › General › App close behavior gains the tray option where a tray exists. Settings › Mail › Unread badges shows each account's share of the number, and an account's page the "Taskbar badge" switch and, where a tray exists, the "Tray icon" switch. |
 
+## Desktop search (20 December 2026)
+
+GNOME Shell's overview search shows mail from Jaggermail under the app's name, like Files or Calendar show theirs.
+
+| Topic | Decision |
+| --- | --- |
+| Interface | `org.gnome.Shell.SearchProvider2` on the application's bus name at `/app/jaggermail/Mail/SearchProvider`, announced by `app.jaggermail.Mail.search-provider.ini` in `/usr/share/gnome-shell/search-providers`. It is GNOME's own interface (owner decision, 20 Dec 2026); another desktop's search gets its own adapter over the same source. |
+| Never starts the app | The provider file sets `AutoStart=false`: the Shell asks only while the app runs, in a window or in the background. Typing in the overview never starts a mail client and its synchronization. |
+| Results | The hits of the local full-content index for the typed words, best match first, at most ten (the Shell shows five). No Junk, Deleted or Drafts. A query shorter than three characters gets nothing. Mail whose content is not downloaded yet is not found; the background download fills that in. |
+| A result | Name: the subject, or "No subject". Description: the sender and the date. Icon: `mail-unread-symbolic` or `mail-read-symbolic` from the icon theme. |
+| Opening | A result opens that mail in the main window, the way a notification click does, also from another mode and when the window was hidden in the background. "Show more" opens the mail list with the same words searched in all folders. |
+| App lock | While the app is locked the provider returns no result and no description. A result or a search activated then shows the lock screen and continues after the unlock. |
+| No setting | GNOME Settings › Search lists Jaggermail with its own switch and order; the app adds none. |
+| Answering | Every method answers after its work, off the main loop's call, and a new question cancels the search before it. |
+
 ## Plasma profile (20 December 2026)
 
 On KDE Plasma (`XDG_CURRENT_DESKTOP` names `KDE`) the app keeps its libadwaita layout and takes Plasma's colours, accent and habits. It reads Plasma's files and never writes them.

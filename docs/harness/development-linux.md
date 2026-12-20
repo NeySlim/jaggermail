@@ -235,6 +235,22 @@ act debug-desktop-report "[<'/tmp/desktop.txt'>]"       # PlasmaScheme, the Pale
 
 A file with only `[General]` and `ColorScheme=BreezeLight` takes the colours from the installed scheme; when the app is dark the report then says that the accent applies and the palette is skipped. Do Not Disturb is checked with `debug-notify people` and `debug-sound state`: `started` must not grow while the notification server's `Inhibited` property is true.
 
+### Desktop search
+
+GNOME Shell's overview search asks the running app over `org.gnome.Shell.SearchProvider2` ([design decisions](../linux-design-decisions.md#desktop-search-20-december-2026)). The same calls check it on any desktop, without a Shell:
+
+```sh
+provider() { gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail/SearchProvider --method "org.gnome.Shell.SearchProvider2.$@"; }
+provider GetInitialResultSet "['invoice', 'december']"        # ids, best match first
+provider GetResultMetas "['<id>']"                             # name, description, gicon
+provider ActivateResult '<id>' "['invoice']" 0                 # opens the mail; check with debug-reader-state
+provider LaunchSearch "['invoice']" 0                          # the mail list, all folders; check with debug-mail-search state
+```
+
+Check also that a locked app (`debug-applock`) returns nothing and opens the result after the unlock, and that a result opens from another mode and from a window hidden in the background. Mail is found once its content is downloaded; opening a message downloads it at once. The Shell reads provider files from the system data folders only, so a build that is not installed is shown to a headless Shell by putting `app.jaggermail.Mail.search-provider.ini` under a `gnome-shell/search-providers` folder of a directory added to `XDG_DATA_DIRS`, next to an installed desktop entry.
+
+A profile without an account gets a throwaway one from a mail server on your own machine (outside contributors' "local servers"): `debug-setup-open`, `debug-setup-type` and `debug-setup-provider 'Imap'` reach the server form, and `debug-imap-fill` types a JSON file of your own with the lab manifest's field names (`accounts[].key`, `address`, `password`, `imapHost`, `imapPort`, `imapSecurity`, and the `smtp` ones).
+
 ### Tray icon and task bar number
 
 `debug-tray` checks both without an account: `state` prints the tray host, the icon, its description, the number and the close behaviour; `badge <n>` shows n unread from a made-up account until the next real update; `refresh` shows the real totals; `mode tray|background|quit` sets the close behaviour.
@@ -323,7 +339,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 ## Known limitations
 
 - Beta only: unsigned amd64 packages (`.deb`, Arch, RPM) with no update check, no APT repository, no Flatpak and no arm64 build yet ([Linux release guide](../releases-linux.md#later)); all APIs chosen are portal-aware.
-- GNOME on Wayland and KDE Plasma on Wayland are the reference desktops; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. The tray icon needs a desktop with a StatusNotifierItem tray and the unread number one that reads LauncherEntry; stock GNOME Shell has neither. A tray that sends no activation token with a click cannot give the window the focus on Wayland. Do Not Disturb silences the app's sounds on Plasma only. Printing shows GTK's print dialog on every desktop.
+- GNOME on Wayland and KDE Plasma on Wayland are the reference desktops; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. The tray icon needs a desktop with a StatusNotifierItem tray and the unread number one that reads LauncherEntry; stock GNOME Shell has neither. A tray that sends no activation token with a click cannot give the window the focus on Wayland. The desktop search is GNOME Shell's only, works while the app runs, and was checked over D-Bus, not yet in a Shell session. Do Not Disturb silences the app's sounds on Plasma only. Printing shows GTK's print dialog on every desktop.
 - Private keys of S/MIME certificates are protected by file permissions only (see System services).
 - Linux skips the features listed under "Skipped on Linux" in the [port plan](../linux-port-plan.md#4-skipped-on-linux); bugs found on Linux that live in shared code are open handoffs there.
 - Calendar glide in Week view drops frames on software rendering (no GPU); the mail list drops frames while a very large synchronization runs.

@@ -63,6 +63,9 @@ cp -a --no-preserve=ownership "%{wino_root}/usr" %{buildroot}/
 %{_datadir}/icons/hicolor/symbolic/apps/app.jaggermail.Mail-symbolic.svg
 %{_datadir}/icons/hicolor/symbolic/apps/app.jaggermail.Mail-unread-symbolic.svg
 %{_datadir}/metainfo/app.jaggermail.Mail.metainfo.xml
+%dir %{_datadir}/gnome-shell
+%dir %{_datadir}/gnome-shell/search-providers
+%{_datadir}/gnome-shell/search-providers/app.jaggermail.Mail.search-provider.ini
 %{_mandir}/man1/jaggermail.1.gz
 
 %changelog

@@ -31,6 +31,7 @@ internal sealed class LinuxApplication
     private ServiceProvider? _services;
     private InfoBarMessageRelay? _infoBarRelay;
     private LinuxTray? _tray;
+    private LinuxDesktopSearch? _desktopSearch;
     private bool _started;
     private bool _stopping;
     private bool _quitRequested;
@@ -229,6 +230,7 @@ internal sealed class LinuxApplication
             await _services.GetRequiredService<ApplicationLifecycleCoordinator>().StartAsync(_services.GetRequiredService<GtkApplicationLifecycleHost>());
             LogIconFonts();
             _tray = LinuxTray.Start(_services, OpenFromTray, ComposeFromTray, Quit);
+            _desktopSearch = LinuxDesktopSearch.Start(_services, () => ShowWindow(background: false));
             _ = _services.GetRequiredService<INotificationBuilder>().UpdateTaskbarIconBadgeAsync();
             _started = true;
             foreach (var callback in _pendingCallbacks) DeliverAuthCallback(callback);
@@ -443,6 +445,7 @@ internal sealed class LinuxApplication
     {
         try
         {
+            _desktopSearch?.Stop();
             await services.GetRequiredService<ApplicationLifecycleCoordinator>().StopAsync(services.GetRequiredService<GtkApplicationLifecycleHost>());
             await services.DisposeAsync();
         }

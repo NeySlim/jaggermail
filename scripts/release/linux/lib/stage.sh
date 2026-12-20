@@ -57,6 +57,9 @@ stage_from_publish() {
   appstreamcli validate --no-net "$metainfo" || fail "appstreamcli rejected $APP_ID.metainfo.xml."
   info "$APP_ID.metainfo.xml is valid"
 
+  # GNOME Shell reads its search providers from the system data folders only.
+  install -D -m 0644 "$publish/$APP_ID.search-provider.ini" "$root/usr/share/gnome-shell/search-providers/$APP_ID.search-provider.ini"
+
   gzip -9n -c "$SCRIPT_DIR/deb/jaggermail.1" >"$root/usr/share/man/man1/jaggermail.1.gz"
   chmod 0644 "$root/usr/share/man/man1/jaggermail.1.gz"
   find "$root" -type d -exec chmod 0755 {} +
@@ -128,6 +131,7 @@ check_staged_root() {
   [ -L "$root/usr/bin/jaggermail" ] || fail "$root has no /usr/bin/jaggermail link."
   [ -f "$root/usr/share/applications/$APP_ID.desktop" ] || fail "$root has no desktop file."
   [ -f "$root/usr/share/metainfo/$APP_ID.metainfo.xml" ] || fail "$root has no metainfo."
+  [ -f "$root/usr/share/gnome-shell/search-providers/$APP_ID.search-provider.ini" ] || fail "$root has no GNOME Shell search provider."
   [ "$(distribution_value "$root" package)" = "$kind" ] || fail "$root's distribution file does not name package $kind."
   [ "$(distribution_value "$root" channel)" = "$CHANNEL" ] || fail "$root's distribution file does not name channel $CHANNEL."
 }

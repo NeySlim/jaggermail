@@ -267,6 +267,8 @@ internal sealed class ShellHeaderBar : IDisposable
         ApplyTrailingVisibility();
     }
 
+    public IShellSearchTarget? SearchTarget => _target;
+
     public void SetSearchTarget(IShellSearchTarget? target)
     {
         (_target as IShellSearchSuggestionTarget)?.SetSearchAnchor(null);

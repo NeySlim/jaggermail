@@ -145,6 +145,8 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
     /// <summary>Shows <paramref name="text"/> in the header search entry without notifying the search target.</summary>
     internal void SetSearchText(string text) => _header.SetSearchText(text);
 
+    internal IShellSearchTarget? SearchTarget => _header.SearchTarget;
+
     internal void HandleAction(string name)
     {
         if (IsReleased) return;

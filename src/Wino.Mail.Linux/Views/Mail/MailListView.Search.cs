@@ -116,6 +116,14 @@ internal sealed partial class MailListView : IShellSearchTarget
         return RunSearchOrCloseAsync(_searchText);
     }
 
+    /// <summary>A search asked for outside the window (the desktop's search): every folder, shown in the header entry.</summary>
+    internal Task SearchEverywhereAsync(string text)
+    {
+        ViewModel.SearchScope = MailSearchScope.AllFolders;
+        _navigation.Shell?.SetSearchText(text);
+        return SearchSubmittedAsync(text);
+    }
+
     public async Task SearchClearedAsync()
     {
         _searchText = string.Empty;
