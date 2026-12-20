@@ -66,6 +66,9 @@ cp -a --no-preserve=ownership "%{wino_root}/usr" %{buildroot}/
 %dir %{_datadir}/gnome-shell
 %dir %{_datadir}/gnome-shell/search-providers
 %{_datadir}/gnome-shell/search-providers/app.jaggermail.Mail.search-provider.ini
+%dir %{_datadir}/krunner
+%dir %{_datadir}/krunner/dbusplugins
+%{_datadir}/krunner/dbusplugins/app.jaggermail.Mail.desktop
 %{_mandir}/man1/jaggermail.1.gz
 
 %changelog

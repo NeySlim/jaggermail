@@ -230,7 +230,7 @@ internal sealed class LinuxApplication
             await _services.GetRequiredService<ApplicationLifecycleCoordinator>().StartAsync(_services.GetRequiredService<GtkApplicationLifecycleHost>());
             LogIconFonts();
             _tray = LinuxTray.Start(_services, OpenFromTray, ComposeFromTray, Quit);
-            _desktopSearch = LinuxDesktopSearch.Start(_services, () => ShowWindow(background: false));
+            _desktopSearch = LinuxDesktopSearch.Start(_services, OpenFromTray);
             _ = _services.GetRequiredService<INotificationBuilder>().UpdateTaskbarIconBadgeAsync();
             _started = true;
             foreach (var callback in _pendingCallbacks) DeliverAuthCallback(callback);
@@ -270,7 +270,7 @@ internal sealed class LinuxApplication
         else Serilog.Log.Error("Wino icon fonts are not available: {Detail}", check.Detail);
     }
 
-    // The tray passes the activation token of the click; without one a Wayland compositor may only mark the window.
+    // The tray and KRunner pass the activation token of the click; without one a Wayland compositor may only mark the window.
     private void OpenFromTray(string? activationToken)
     {
         if (activationToken is not null) _window?.Window.SetStartupId(activationToken);

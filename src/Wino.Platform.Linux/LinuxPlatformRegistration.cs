@@ -96,6 +96,7 @@ public static class LinuxPlatformRegistration
         services.AddSingleton<LinuxUnreadBadge>();
         services.AddSingleton<Desktop.LinuxStatusNotifierItem>();
         services.AddSingleton<Desktop.GnomeShellSearchProvider>();
+        services.AddSingleton<Desktop.KRunnerSearchProvider>();
         services.AddSingleton<INotificationSoundProvider>(provider => provider.GetRequiredService<LinuxNotificationSounds>());
         services.Replace(ServiceDescriptor.Singleton<INotificationBuilder, LinuxNotificationBuilder>());
         services.AddSingleton<LinuxMailSnoozeNotifier>();

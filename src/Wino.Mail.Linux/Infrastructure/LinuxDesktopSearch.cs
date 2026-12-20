@@ -12,10 +12,10 @@ using Wino.Services.Interfaces;
 namespace Wino.Mail.Linux.Infrastructure;
 
 /// <summary>
-/// Mail for the desktop's own search (GNOME Shell's overview): the hits of the local full-content index, without Junk,
+/// Mail for the desktop's own search (GNOME Shell's overview, KRunner): the hits of the local full-content index, without Junk,
 /// Deleted and Drafts. It gives nothing while the app is locked, and opening a result waits for the unlock.
 /// </summary>
-internal sealed class LinuxDesktopSearch(IServiceProvider services, Action present) : IDesktopSearchSource
+internal sealed class LinuxDesktopSearch(IServiceProvider services, Action<string?> present) : IDesktopSearchSource
 {
     private const int MaximumResults = 10;
     private const int MinimumQueryLength = 3;
@@ -23,14 +23,19 @@ internal sealed class LinuxDesktopSearch(IServiceProvider services, Action prese
 
     private readonly AppLockCoordinator _lock = services.GetRequiredService<AppLockCoordinator>();
 
-    public static LinuxDesktopSearch Start(IServiceProvider services, Action present)
+    public static LinuxDesktopSearch Start(IServiceProvider services, Action<string?> present)
     {
         var search = new LinuxDesktopSearch(services, present);
         services.GetRequiredService<GnomeShellSearchProvider>().Start(search);
+        services.GetRequiredService<KRunnerSearchProvider>().Start(search);
         return search;
     }
 
-    public void Stop() => services.GetRequiredService<GnomeShellSearchProvider>().Stop();
+    public void Stop()
+    {
+        services.GetRequiredService<GnomeShellSearchProvider>().Stop();
+        services.GetRequiredService<KRunnerSearchProvider>().Stop();
+    }
 
     public async Task<IReadOnlyList<string>> SearchAsync(IReadOnlyList<string> terms, CancellationToken cancellationToken)
     {
@@ -64,17 +69,17 @@ internal sealed class LinuxDesktopSearch(IServiceProvider services, Action prese
         return [.. mails.Select(Describe)];
     }
 
-    public void Activate(string id)
+    public void Activate(string id, string? activationToken)
     {
         if (!Guid.TryParseExact(id, "N", out var uniqueId)) return;
-        present();
+        present(activationToken);
         _ = RunAsync(() => services.GetRequiredService<INotificationResponseService>().OpenMailAsync(uniqueId), "open a search result");
     }
 
     public void OpenSearch(IReadOnlyList<string> terms)
     {
         var query = Query(terms);
-        present();
+        present(null);
         if (query.Length > 0) _ = RunAsync(() => SearchInMailAsync(query), "show a search in the mail list");
     }
 

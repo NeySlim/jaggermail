@@ -398,9 +398,10 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 
 ### Desktop search
 - **What:** GNOME Shell's overview search shows matching mail under Jaggermail: the subject, the sender and the date of up to five messages, from the full-content search of the device. Choosing one opens it in Jaggermail; the "more results" row opens the mail list with the same words searched in all folders. Junk, deleted mail and drafts are left out, and a query needs at least three characters.
-- **Where:** Linux on GNOME: type in the Activities overview. GNOME Settings > Search turns Jaggermail's results off or changes their place. Not on the other platforms or desktops.
+  - On KDE Plasma, KRunner and the launcher's search show the same messages; there is no "more results" row.
+- **Where:** Linux on GNOME: type in the Activities overview. GNOME Settings > Search turns Jaggermail's results off or changes their place. Linux on KDE Plasma: KRunner (Alt+Space) or the launcher's search; System Settings > Search > Plasma Search turns them off. Not on the other platforms or desktops.
 - **Needs:** Jaggermail running (in a window or in the background), the installed package, and mail whose content is already downloaded (see Full-content search). Nothing is shown while the app is locked.
-- **Code:** `src/Wino.Mail.Linux/Infrastructure/LinuxDesktopSearch.cs`, `src/Wino.Platform.Linux/Desktop/GnomeShellSearchProvider.cs`, `branding/jaggermail/linux/app.jaggermail.Mail.search-provider.ini`
+- **Code:** `src/Wino.Mail.Linux/Infrastructure/LinuxDesktopSearch.cs`, `src/Wino.Platform.Linux/Desktop/GnomeShellSearchProvider.cs`, `src/Wino.Platform.Linux/Desktop/KRunnerSearchProvider.cs`, `branding/jaggermail/linux/app.jaggermail.Mail.search-provider.ini`, `branding/jaggermail/linux/app.jaggermail.Mail.krunner.desktop`
 
 ### Reading pane and reader
 - **What:** Shows the open message. It includes:

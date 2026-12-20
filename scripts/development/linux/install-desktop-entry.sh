@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Registers a built Jaggermail with the desktop for the current user: the .desktop file named after the application
 # id (GNOME shows notifications and the window icon under it, and its desktop actions: New Mail, New Event, Calendar,
-# Contacts, To Do), the app icon in the hicolor theme, the AppStream metainfo and the wino:// scheme handler. The entry
+# Contacts, To Do), the app icon in the hicolor theme, the AppStream metainfo, the KRunner plugin and the wino:// scheme handler. The entry
 # also lists mailto:, message/rfc822 (.eml), text/calendar (.ics) and text/vcard (.vcf), so they can open with Wino; the
 # script does not make Wino their default application unless --default-mail is given, which makes it the mailto handler.
 #   install-desktop-entry.sh [--devel] [--default-mail] <path to the jaggermail executable>
@@ -25,6 +25,8 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 applications="$data/applications"
 icons="$data/icons/hicolor"
 metainfo="$data/metainfo"
+# KRunner reads its D-Bus plugins from the user's data folder too; GNOME Shell reads search providers from system folders only.
+runner="$data/krunner/dbusplugins/$id.desktop"
 entry="$applications/$id.desktop"
 resources="$(cd "$(dirname "$0")/../../.." && pwd)/branding/jaggermail/linux"
 icon_names=(-name "$base_id.png" -o -name "$base_id.svg" -o -name "$base_id-symbolic.svg" -o -name "$base_id-unread-symbolic.svg")
@@ -38,7 +40,7 @@ refresh_icons() {
 }
 
 if [[ "${1:-}" == "--remove" ]]; then
-    rm -f "$entry" "$metainfo/$id.metainfo.xml"
+    rm -f "$entry" "$metainfo/$id.metainfo.xml" "$runner"
     $devel || find "$icons" -path "*/apps/*" \( "${icon_names[@]}" \) -delete 2>/dev/null || true
     update-desktop-database "$applications" 2>/dev/null || true
     refresh_icons
@@ -65,6 +67,11 @@ else
     sed "s|@WINO_EXEC@|\"$executable\"|" "$resources/$base_id.desktop" > "$entry"
     cp "$resources/$base_id.metainfo.xml" "$metainfo/$id.metainfo.xml"
 fi
+
+mkdir -p "$(dirname "$runner")"
+sed -e "s|^X-Plasma-DBusRunner-Service=.*|X-Plasma-DBusRunner-Service=$id|" -e "s|^X-Plasma-DBusRunner-Path=.*|X-Plasma-DBusRunner-Path=/${id//.//}/KRunner|" \
+    -e "s|^X-KDE-PluginInfo-Name=.*|X-KDE-PluginInfo-Name=$id|" "$resources/$base_id.krunner.desktop" > "$runner"
+$devel && sed -i 's|^Name=Jaggermail$|Name=Jaggermail (Devel)|' "$runner"
 
 built_icons="$(dirname "$executable")/icons/hicolor"
 if [[ -d "$built_icons" ]]; then

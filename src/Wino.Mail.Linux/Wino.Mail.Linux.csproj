@@ -65,6 +65,7 @@
     <None Include="..\..\branding\jaggermail\linux\app.jaggermail.Mail.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\branding\jaggermail\linux\app.jaggermail.Mail.metainfo.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\branding\jaggermail\linux\app.jaggermail.Mail.search-provider.ini" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\branding\jaggermail\linux\app.jaggermail.Mail.krunner.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The fork icon comes from branding/jaggermail/build-artwork.ps1; icons/ is a hicolor theme root that the app adds to its
        icon search path and install-desktop-entry.sh copies to $XDG_DATA_HOME/icons. -->

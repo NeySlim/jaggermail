@@ -11,7 +11,8 @@ public interface IDesktopSearchSource
 
     Task<IReadOnlyList<DesktopSearchResult>> DescribeAsync(IReadOnlyList<string> ids);
 
-    void Activate(string id);
+    /// <summary>The token is the desktop's XDG activation token for the click, when it gives one.</summary>
+    void Activate(string id, string? activationToken);
 
     void OpenSearch(IReadOnlyList<string> terms);
 }
@@ -98,7 +99,7 @@ public sealed class GnomeShellSearchProvider
                     _ = DescribeAsync(Strings(parameters.GetChildValue(0)), reply);
                     break;
                 case "ActivateResult":
-                    source.Activate(parameters.GetChildValue(0).GetString(out _));
+                    source.Activate(parameters.GetChildValue(0).GetString(out _), null);
                     reply.Return(null);
                     break;
                 case "LaunchSearch":

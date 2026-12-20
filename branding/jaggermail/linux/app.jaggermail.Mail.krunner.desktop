@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Jaggermail
+Comment=Find mail in Jaggermail
+Type=Service
+Icon=app.jaggermail.Mail
+X-KDE-PluginInfo-Name=app.jaggermail.Mail
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=app.jaggermail.Mail
+X-Plasma-DBusRunner-Path=/app/jaggermail/Mail/KRunner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=3
+X-Plasma-Runner-Syntaxes=:q:
+X-Plasma-Runner-Syntax-Descriptions=Finds mail whose content, sender or subject matches :q:

@@ -15,11 +15,12 @@ Decisions for the GTK 4 and libadwaita app in `src/Wino.Mail.Linux` and the Linu
 
 ## Desktop search (20 December 2026)
 
-GNOME Shell's overview search shows mail from Jaggermail under the app's name, like Files or Calendar show theirs.
+GNOME Shell's overview search, and KRunner with Plasma's launcher search, show mail from Jaggermail under the app's name, like Files or Calendar show theirs.
 
 | Topic | Decision |
 | --- | --- |
 | Interface | `org.gnome.Shell.SearchProvider2` on the application's bus name at `/app/jaggermail/Mail/SearchProvider`, announced by `app.jaggermail.Mail.search-provider.ini` in `/usr/share/gnome-shell/search-providers`. It is GNOME's own interface (owner decision, 20 Dec 2026); another desktop's search gets its own adapter over the same source. |
+| KRunner | `org.kde.krunner1` on the same bus name at `/app/jaggermail/Mail/KRunner`, announced by `/usr/share/krunner/dbusplugins/app.jaggermail.Mail.desktop` (owner decision, 21 Dec 2026). Same results, as matches with the sender and date as subtext, ranked in the index's order below applications; no actions and no "show more". The click's activation token gives the window the focus. Plasma's System Settings › Search turns it off. No D-Bus service file names the app, so KRunner never starts it. |
 | Never starts the app | The provider file sets `AutoStart=false`: the Shell asks only while the app runs, in a window or in the background. Typing in the overview never starts a mail client and its synchronization. |
 | Results | The hits of the local full-content index for the typed words, best match first, at most ten (the Shell shows five). No Junk, Deleted or Drafts. A query shorter than three characters gets nothing. Mail whose content is not downloaded yet is not found; the background download fills that in. |
 | A result | Name: the subject, or "No subject". Description: the sender and the date. Icon: `mail-unread-symbolic` or `mail-read-symbolic` from the icon theme. |
