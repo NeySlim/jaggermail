@@ -1,1 +1,14 @@
-<svg width="182" height="182" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#603D80"/><circle cx="48" cy="31" r="13" fill="#F6EFDF"/><path d="M17 79 C17 60 30 50 48 50 C66 50 79 60 79 79 Z" fill="#F6EFDF"/><path d="M35 54 L48 71 L61 54" fill="none" stroke="#F2B632" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/></svg>
+<svg width="182" height="182" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+<defs>
+<linearGradient id="jm-people-bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="96"><stop offset="0" stop-color="#795c94"/><stop offset="1" stop-color="#4b3064"/></linearGradient>
+<linearGradient id="jm-people-paper" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="80"><stop offset="0" stop-color="#fdfbf7"/><stop offset="1" stop-color="#e5decf"/></linearGradient>
+<linearGradient id="jm-people-mark" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="72"><stop offset="0" stop-color="#f6ca6b"/><stop offset="1" stop-color="#d09d2b"/></linearGradient>
+<linearGradient id="jm-people-rim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="96"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+</defs>
+<rect width="96" height="96" rx="22" fill="url(#jm-people-bg)"/>
+<rect x=".75" y=".75" width="94.5" height="94.5" rx="21.25" fill="none" stroke="url(#jm-people-rim)" stroke-width="1.5"/>
+<g transform="translate(0 1.2)" fill="#000" fill-opacity="0.09" stroke="#000" stroke-opacity="0.09" stroke-width="0.8" stroke-linejoin="round"><circle cx="48" cy="31" r="13"/><path d="M17 79 C17 60 30 50 48 50 C66 50 79 60 79 79 Z"/></g><g transform="translate(0 2.4)" fill="#000" fill-opacity="0.07" stroke="#000" stroke-opacity="0.07" stroke-width="2.4" stroke-linejoin="round"><circle cx="48" cy="31" r="13"/><path d="M17 79 C17 60 30 50 48 50 C66 50 79 60 79 79 Z"/></g><g transform="translate(0 3.6)" fill="#000" fill-opacity="0.045" stroke="#000" stroke-opacity="0.045" stroke-width="4.2" stroke-linejoin="round"><circle cx="48" cy="31" r="13"/><path d="M17 79 C17 60 30 50 48 50 C66 50 79 60 79 79 Z"/></g>
+<g fill="url(#jm-people-paper)"><circle cx="48" cy="31" r="13"/><path d="M17 79 C17 60 30 50 48 50 C66 50 79 60 79 79 Z"/></g>
+<path transform="translate(0 1)" d="M35 54 L48 71 L61 54" fill="none" stroke="#000" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round" stroke-width="8.4"/><path transform="translate(0 2)" d="M35 54 L48 71 L61 54" fill="none" stroke="#000" stroke-opacity="0.06" stroke-linecap="round" stroke-linejoin="round" stroke-width="9.8"/>
+<path d="M35 54 L48 71 L61 54" fill="none" stroke="url(#jm-people-mark)" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+</svg>
