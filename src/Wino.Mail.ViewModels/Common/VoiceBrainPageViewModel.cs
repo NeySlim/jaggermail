@@ -15,7 +15,6 @@ using Wino.Agent.Runtime.Plan;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Interfaces;
-using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Domain.Models.Navigation;
 using Wino.Mail.ViewModels.Data;
 using Wino.Services.Assistant;
@@ -24,23 +23,21 @@ namespace Wino.Mail.ViewModels.Common;
 
 /// <summary>
 /// Settings › Voice Control › What Wino remembers: the brain on this device (stated facts, answers to questions and
-/// accepted proposals), grouped, each with a forget button, and a way to forget everything. Nothing here comes from
-/// the server: the brain lives on the device and, when brain sync is on, travels encrypted between the user's devices.
+/// accepted proposals), grouped, each with a forget button, and a way to forget everything. The brain lives on
+/// this device only.
 /// </summary>
 public partial class VoiceBrainPageViewModel : CoreBaseViewModel
 {
     private readonly IAgentRuntimeHost _runtime;
     private readonly IAccountService _accountService;
     private readonly IMailDialogService _dialogService;
-    private readonly IWinoAccountProfileService _profile;
     private CancellationTokenSource? _loadCancellation;
 
-    public VoiceBrainPageViewModel(IMessenger messenger, IAgentRuntimeHost runtime, IAccountService accountService, IMailDialogService dialogService, IWinoAccountProfileService profile) : base(messenger)
+    public VoiceBrainPageViewModel(IMessenger messenger, IAgentRuntimeHost runtime, IAccountService accountService, IMailDialogService dialogService) : base(messenger)
     {
         _runtime = runtime;
         _accountService = accountService;
         _dialogService = dialogService;
-        _profile = profile;
     }
 
     public ObservableCollection<VoiceBrainFactItem> People { get; } = [];
@@ -52,10 +49,6 @@ public partial class VoiceBrainPageViewModel : CoreBaseViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasContent))]
     public partial bool IsLoading { get; set; }
-
-    /// <summary>The server could not be reached and the page shows the cached copy, or nothing.</summary>
-    [ObservableProperty]
-    public partial bool IsOffline { get; set; }
 
     [ObservableProperty]
     public partial bool IsActionFailed { get; set; }
@@ -82,202 +75,14 @@ public partial class VoiceBrainPageViewModel : CoreBaseViewModel
     {
         base.OnNavigatedTo(mode, parameters);
         _runtime.Brain.Changed += BrainChanged;
-        _runtime.Sync.StatusChanged += SyncStatusChanged;
         _ = LoadAsync();
-        _ = RefreshSyncAsync();
     }
 
     public override void OnNavigatedFrom(NavigationMode mode, object? parameters)
     {
         base.OnNavigatedFrom(mode, parameters);
         _runtime.Brain.Changed -= BrainChanged;
-        _runtime.Sync.StatusChanged -= SyncStatusChanged;
         _loadCancellation?.Cancel();
-    }
-
-    // Brain sync: the memory travels between the user's devices encrypted with a password the server never sees.
-
-    /// <summary>A Wino Account is signed in, so the memory can be synced.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SyncDescription))]
-    [NotifyCanExecuteChangedFor(nameof(TurnOnSyncCommand))]
-    public partial bool CanSync { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSyncOff), nameof(SyncDescription))]
-    [NotifyCanExecuteChangedFor(nameof(TurnOnSyncCommand), nameof(TurnOffSyncCommand), nameof(ChangeSyncPasswordCommand))]
-    public partial bool IsSyncOn { get; set; }
-
-    public bool IsSyncOff => !IsSyncOn;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SyncDescription))]
-    public partial string SyncStatusText { get; set; } = string.Empty;
-
-    /// <summary>Off: what sync is, with the sign-in hint when it cannot be turned on. On: where it stands.</summary>
-    public string SyncDescription => IsSyncOn
-        ? SyncStatusText
-        : CanSync ? Translator.VoiceBrain_Sync_Description : Translator.VoiceBrain_Sync_Description + Environment.NewLine + SyncStatusText;
-
-    /// <summary>The server copy was made with another password: the user enters it, or replaces the copy.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EnterSyncPasswordCommand), nameof(ReplaceServerCopyCommand))]
-    public partial bool IsSyncPasswordMismatch { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsSyncFailed { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(TurnOnSyncCommand), nameof(TurnOffSyncCommand), nameof(ChangeSyncPasswordCommand), nameof(EnterSyncPasswordCommand), nameof(ReplaceServerCopyCommand))]
-    public partial bool IsSyncBusy { get; set; }
-
-    private void SyncStatusChanged(object? sender, EventArgs e) => _ = ExecuteUIThread(ApplySyncStatus);
-
-    private async Task RefreshSyncAsync()
-    {
-        bool signedIn;
-        try
-        {
-            await _runtime.EnsureInitializedAsync(CancellationToken.None).ConfigureAwait(false);
-            signedIn = await _profile.HasSignedInAccountAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Could not read the brain sync state.");
-            signedIn = false;
-        }
-
-        await ExecuteUIThread(() =>
-        {
-            CanSync = signedIn;
-            ApplySyncStatus();
-        });
-    }
-
-    private void ApplySyncStatus()
-    {
-        var status = _runtime.Sync.Status;
-        IsSyncOn = status.IsEnabled;
-        IsSyncPasswordMismatch = status.IsEnabled && status.Problem == BrainSyncProblem.WrongPassword;
-        SyncStatusText = !CanSync && !status.IsEnabled
-            ? Translator.VoiceBrain_Sync_NeedsAccount
-            : !status.IsEnabled
-                ? Translator.VoiceBrain_Sync_Off
-                : status.Problem switch
-                {
-                    BrainSyncProblem.WrongPassword => Translator.VoiceBrain_Sync_WrongPassword,
-                    BrainSyncProblem.Offline => Translator.VoiceBrain_Sync_Offline,
-                    BrainSyncProblem.InvalidServerCopy => Translator.VoiceBrain_Sync_InvalidServerCopy,
-                    BrainSyncProblem.TooLarge => Translator.VoiceBrain_Sync_TooLarge,
-                    _ when status.LastSyncedUtc is { } synced => string.Format(CultureInfo.CurrentCulture, Translator.VoiceBrain_Sync_OnSince, synced.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)),
-                    _ => Translator.VoiceBrain_Sync_On,
-                };
-    }
-
-    private bool CanTurnOnSync() => CanSync && !IsSyncOn && !IsSyncBusy;
-    private bool CanChangeSync() => IsSyncOn && !IsSyncBusy;
-    private bool CanAnswerMismatch() => IsSyncPasswordMismatch && !IsSyncBusy;
-
-    [RelayCommand(CanExecute = nameof(CanTurnOnSync))]
-    private async Task TurnOnSyncAsync()
-    {
-        var password = await AskSyncPasswordAsync(isNew: true, wasRejected: false).ConfigureAwait(false);
-        if (password is null)
-            return;
-
-        await RunSyncAsync(ct => _runtime.Sync.EnableAsync(password, ct)).ConfigureAwait(false);
-    }
-
-    [RelayCommand(CanExecute = nameof(CanChangeSync))]
-    private async Task ChangeSyncPasswordAsync()
-    {
-        var password = await AskSyncPasswordAsync(isNew: true, wasRejected: false).ConfigureAwait(false);
-        if (password is null)
-            return;
-
-        await RunSyncAsync(ct => _runtime.Sync.ChangePasswordAsync(password, ct)).ConfigureAwait(false);
-    }
-
-    [RelayCommand(CanExecute = nameof(CanChangeSync))]
-    private async Task TurnOffSyncAsync()
-    {
-        var confirmed = await _dialogService.ShowConfirmationDialogAsync(
-            Translator.VoiceBrain_Sync_TurnOff_DialogMessage,
-            Translator.VoiceBrain_Sync_TurnOff_DialogTitle,
-            Translator.VoiceBrain_Sync_TurnOff_Button).ConfigureAwait(false);
-        if (!confirmed)
-            return;
-
-        await RunSyncAsync(ct => _runtime.Sync.DisableAsync(deleteServerCopy: true, ct)).ConfigureAwait(false);
-    }
-
-    /// <summary>Asks for the password of the server copy until it opens or the user gives up.</summary>
-    [RelayCommand(CanExecute = nameof(CanAnswerMismatch))]
-    private async Task EnterSyncPasswordAsync()
-    {
-        var rejected = false;
-        while (true)
-        {
-            var password = await AskSyncPasswordAsync(isNew: false, wasRejected: rejected).ConfigureAwait(false);
-            if (password is null)
-                return;
-
-            await RunSyncAsync(ct => _runtime.Sync.EnterPasswordAsync(password, ct)).ConfigureAwait(false);
-            if (_runtime.Sync.Status.Problem != BrainSyncProblem.WrongPassword || IsSyncFailed)
-                return;
-
-            rejected = true;
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanAnswerMismatch))]
-    private async Task ReplaceServerCopyAsync()
-    {
-        var confirmed = await _dialogService.ShowConfirmationDialogAsync(
-            Translator.VoiceBrain_Sync_Replace_DialogMessage,
-            Translator.VoiceBrain_Sync_Replace_DialogTitle,
-            Translator.VoiceBrain_Sync_Replace_Button).ConfigureAwait(false);
-        if (!confirmed)
-            return;
-
-        await RunSyncAsync(ct => _runtime.Sync.ReplaceServerCopyAsync(ct)).ConfigureAwait(false);
-    }
-
-    /// <summary>The password goes from the dialog to the sync and nowhere else: never logged or kept here.</summary>
-    private Task<string?> AskSyncPasswordAsync(bool isNew, bool wasRejected)
-        => _dialogService.ShowWinoAccountSyncSecretDialogAsync(new SyncSnapshotSecretRequest(
-            IsPassphrase: true,
-            WasRejected: wasRejected,
-            IsNewBackup: isNew,
-            Title: isNew ? Translator.VoiceBrain_Sync_NewPassword_Title : Translator.VoiceBrain_Sync_Password_Title,
-            Description: isNew ? Translator.VoiceBrain_Sync_NewPassword_Description : Translator.VoiceBrain_Sync_Password_Description,
-            FieldLabel: Translator.VoiceBrain_Sync_PasswordLabel,
-            ConfirmLabel: Translator.VoiceBrain_Sync_ConfirmPasswordLabel));
-
-    private async Task RunSyncAsync(Func<CancellationToken, Task> work)
-    {
-        await ExecuteUIThread(() =>
-        {
-            IsSyncBusy = true;
-            IsSyncFailed = false;
-        });
-        try
-        {
-            await work(CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Brain sync action failed.");
-            await ExecuteUIThread(() => IsSyncFailed = true);
-        }
-        finally
-        {
-            await ExecuteUIThread(() =>
-            {
-                IsSyncBusy = false;
-                ApplySyncStatus();
-            });
-        }
     }
 
     private void BrainChanged(object? sender, EventArgs e) => _ = LoadAsync();
@@ -330,7 +135,7 @@ public partial class VoiceBrainPageViewModel : CoreBaseViewModel
         try
         {
             await _runtime.EnsureInitializedAsync(cancellation.Token).ConfigureAwait(false);
-            var entries = _runtime.Brain.Entries.Where(static e => e.DeletedAt is null && e.Kind != BrainEntryKind.Declined).ToList();
+            var entries = _runtime.Brain.Entries.Where(static e => e.Kind != BrainEntryKind.Declined).ToList();
             List<MailAccount> accounts;
             try
             {
@@ -347,7 +152,6 @@ public partial class VoiceBrainPageViewModel : CoreBaseViewModel
 
             await ExecuteUIThread(() =>
             {
-                IsOffline = false;
                 Apply(entries, accounts);
                 HasLoaded = true;
             });

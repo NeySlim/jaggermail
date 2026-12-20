@@ -13,8 +13,6 @@ internal static partial class LinuxViewModelRegistration
         services.AddSingleton(provider => new GtkEmbeddedBrowserAuthBroker(provider.GetRequiredService<IDispatcher>(),
             () => provider.GetRequiredService<GtkDialogService>().ResolveOwner()));
         services.AddSingleton<IEmbeddedBrowserAuthBroker>(provider => provider.GetRequiredService<GtkEmbeddedBrowserAuthBroker>());
-        services.AddSingleton<WinoAccountPresenter>();
-        services.AddSingleton<IWinoAccountPresenter>(provider => provider.GetRequiredService<WinoAccountPresenter>());
 #if DEBUG
         Diagnostics.UriCaptureLauncher.Register(services);
 #endif

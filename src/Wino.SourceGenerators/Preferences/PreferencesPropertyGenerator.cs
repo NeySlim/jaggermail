@@ -18,7 +18,8 @@ public sealed class PreferencesPropertyGenerator : IIncrementalGenerator
     private const string InterfaceMetadataName = "Wino.Core.Domain.Interfaces.IPreferencesService";
     private const string ServiceMetadataName = "Wino.Services.PreferencesService";
 
-    private static readonly string[] ExcludedPropertyNames = ["DiagnosticId", "ReaderContentTheme", "AttachmentSaveFolderPath"];
+    // AiTranslationProviderId names a provider of this device; on another device it would name nothing.
+    private static readonly string[] ExcludedPropertyNames = ["DiagnosticId", "ReaderContentTheme", "AttachmentSaveFolderPath", "AiTranslationProviderId"];
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {

@@ -8,7 +8,7 @@ using Microsoft.Windows.AppNotifications;
 using Windows.ApplicationModel.Activation;
 using Wino.Core.Activation;
 using Wino.Core.Domain.Enums;
-using Wino.Core.Domain.Models.Accounts;
+using Wino.Core.Domain.Models.Authorization;
 using Wino.Core.Domain.Models.Launch;
 using Wino.Mail.WinUI;
 using WinRT;
@@ -92,11 +92,8 @@ internal sealed class AppActivationHandler
         if (SessionStartActivation.IsCurrentProcess)
             return new LaunchActivationRoute(AppActivationPath.SessionStart, launchArgs, activationArgs);
 
-        if (IsBillingSuccessProtocol(activationArgs))
-            return new LaunchActivationRoute(AppActivationPath.BillingSuccessProtocol, launchArgs, activationArgs);
-
-        if (TryGetWinoAccountAuthCallback(activationArgs, out var launchAuthCallback))
-            return new LaunchActivationRoute(AppActivationPath.WinoAccountAuthCallbackProtocol, launchArgs, activationArgs, WinoAccountAuthCallback: launchAuthCallback);
+        if (TryGetAuthCallback(activationArgs, out var launchAuthCallback))
+            return new LaunchActivationRoute(AppActivationPath.AuthCallbackProtocol, launchArgs, activationArgs, AuthCallback: launchAuthCallback);
 
         if (activationArgs?.Kind == ExtendedActivationKind.ShareTarget &&
             _host.TryMarkInitialShareActivationHandled())
@@ -265,14 +262,10 @@ internal sealed class AppActivationHandler
                     await _host.CompleteStandardLaunchAsync(route.LaunchArgs, _host.HasConfiguredAccounts);
                 }
                 break;
-            case AppActivationPath.BillingSuccessProtocol:
-                _host.LogActivation("Processing billing success protocol activation from OnLaunched.");
-                await _host.HandleBillingSuccessProtocolActivationAsync(activateWindow: true);
-                break;
-            case AppActivationPath.WinoAccountAuthCallbackProtocol:
+            case AppActivationPath.AuthCallbackProtocol:
                 // A fresh process has no sign-in waiting for this redirect; deliver it anyway (it logs) and open the app.
-                _host.LogActivation("Processing Wino Account sign-in callback protocol activation from OnLaunched.");
-                _host.HandleWinoAccountAuthCallbackActivation(route.WinoAccountAuthCallback);
+                _host.LogActivation("Processing sign-in callback protocol activation from OnLaunched.");
+                _host.HandleAuthCallbackActivation(route.AuthCallback);
                 await _host.CompleteStandardLaunchAsync(route.LaunchArgs, _host.HasConfiguredAccounts);
                 break;
             case AppActivationPath.SecondaryEntryBootstrap:
@@ -358,23 +351,14 @@ internal sealed class AppActivationHandler
                 shouldActivateWindow);
         }
 
-        if (IsBillingSuccessProtocol(args))
+        if (TryGetAuthCallback(args, out var authCallback))
         {
             return new RedirectedActivationRoute(
-                AppActivationPath.BillingSuccessProtocol,
-                args,
-                WinoApplicationMode.Settings,
-                shouldActivateWindow);
-        }
-
-        if (TryGetWinoAccountAuthCallback(args, out var authCallback))
-        {
-            return new RedirectedActivationRoute(
-                AppActivationPath.WinoAccountAuthCallbackProtocol,
+                AppActivationPath.AuthCallbackProtocol,
                 args,
                 WinoApplicationMode.Mail,
                 shouldActivateWindow,
-                WinoAccountAuthCallback: authCallback);
+                AuthCallback: authCallback);
         }
 
         if (TryCreateMailToUri(args, out var mailToUri))
@@ -503,19 +487,12 @@ internal sealed class AppActivationHandler
             return;
         }
 
-        if (route.Path == AppActivationPath.BillingSuccessProtocol)
+        if (route.Path == AppActivationPath.AuthCallbackProtocol)
         {
-            _host.LogActivation("Processing redirected billing success protocol activation.");
-            await _host.HandleBillingSuccessProtocolActivationAsync(activateWindow: true);
-            return;
-        }
-
-        if (route.Path == AppActivationPath.WinoAccountAuthCallbackProtocol)
-        {
-            // The sign-in dialog that opened the browser is still waiting; the window was already brought forward
+            // The sign-in that opened the browser is still waiting; the window was already brought forward
             // by the redirection. Nothing waiting means a stale tab: just show the shell.
-            _host.LogActivation("Processing redirected Wino Account sign-in callback protocol activation.");
-            if (!_host.HandleWinoAccountAuthCallbackActivation(route.WinoAccountAuthCallback))
+            _host.LogActivation("Processing redirected sign-in callback protocol activation.");
+            if (!_host.HandleAuthCallbackActivation(route.AuthCallback))
                 await _host.ActivateRedirectedShellAsync(route);
             return;
         }
@@ -578,26 +555,19 @@ internal sealed class AppActivationHandler
         }
     }
 
-    private static bool TryGetWinoAccountAuthCallback(AppActivationArguments? activationArgs, out Uri? callback)
+    private static bool TryGetAuthCallback(AppActivationArguments? activationArgs, out Uri? callback)
     {
         callback = null;
 
         if (activationArgs?.Kind == ExtendedActivationKind.Protocol &&
             activationArgs.Data is IProtocolActivatedEventArgs { Uri: { } protocolUri } &&
-            WinoAccountExternalAuth.IsCallback(protocolUri))
+            OAuthRedirect.IsCallback(protocolUri))
         {
             callback = protocolUri;
             return true;
         }
 
         return false;
-    }
-
-    private static bool IsBillingSuccessProtocol(AppActivationArguments? activationArgs)
-    {
-        return activationArgs?.Kind == ExtendedActivationKind.Protocol &&
-               activationArgs.Data is IProtocolActivatedEventArgs protocolArgs &&
-               WinoProtocolActivationResolver.IsBillingSuccess(protocolArgs.Uri);
     }
 
     private static IDictionary<string, string>? CopyUserInput(IDictionary<string, string>? userInput)
@@ -635,7 +605,7 @@ internal sealed class AppActivationHandler
 
             if (string.Equals(scheme, "mailto", System.StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(scheme, "google.pw.oauth2", System.StringComparison.OrdinalIgnoreCase) ||
-                WinoAccountExternalAuth.IsCallback(protocolArgs.Uri))
+                OAuthRedirect.IsCallback(protocolArgs.Uri))
             {
                 mode = WinoApplicationMode.Mail;
                 return true;

@@ -161,6 +161,9 @@ public sealed partial class TurnResolver
             if (Rewrite(step, action, a) is { } rewritten) list.Add(new ActionCandidate(a, rewritten, step.Conf, false, false));
         }
 
+        // A reader that understands only part of the catalog never gets an action it does not support through the device's equivalents.
+        if (_t.AllowedActions is { } allowed) list.RemoveAll(c => !c.Primary && !allowed.Contains(c.Action));
+
         return list;
     }
 

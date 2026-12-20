@@ -134,7 +134,6 @@ public sealed partial class WinoHost : IAsyncDisposable
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 
-    /// <summary>Gmail before Outlook, as in the apps: the push relay builders depend on that order.</summary>
     private static void AddProviders(IServiceCollection services, WinoHostProviders providers)
     {
         if (providers.HasFlag(WinoHostProviders.Gmail)) services.AddGmailProvider();
@@ -174,7 +173,6 @@ public sealed partial class WinoHost : IAsyncDisposable
         services.AddSingleton<IShortcutPlatformService, HostShortcutPlatformService>();
         services.AddSingleton<IUserPresenceStateProvider, HostUserPresenceStateProvider>();
         services.AddSingleton<ITaskCompletionSound, HostTaskCompletionSound>();
-        services.AddSingleton<IMicrosoftStoreService, HostStoreService>();
         services.AddSingleton<IUnderlyingThemeService, HostUnderlyingThemeService>();
         services.AddSingleton<IMicrophoneService, HostMicrophoneService>();
         services.Replace(ServiceDescriptor.Singleton<INotificationBuilder, HostNotificationBuilder>());
@@ -184,13 +182,8 @@ public sealed partial class WinoHost : IAsyncDisposable
         services.Replace(ServiceDescriptor.Transient<IGoogleAuthorizationCodeReceiver, HostGoogleAuthorizationCodeReceiver>());
         services.AddSingleton<IOAuthBrowserBroker, HostOAuthBrowserBroker>();
         services.AddSingleton<IEmbeddedBrowserAuthBroker, HostEmbeddedBrowserAuthBroker>();
-        services.AddSingleton<IWinoAccountBrowserAuthBroker, HostWinoAccountBrowserAuthBroker>();
-        services.AddSingleton<IWinoAccountExternalSignInService>(provider => new WinoAccountExternalSignInService(
-            provider.GetRequiredService<IWinoAccountApiClient>(), provider.GetRequiredService<IWinoAccountProfileService>(),
-            apple: null, google: null, provider.GetRequiredService<IWinoAccountBrowserAuthBroker>()));
 
-        // No relay device info, push token or attestation is registered, so live notifications report an unsupported
-        // platform and never contact the relay. Notifications are on so the backend builds them and the host records them.
+        // Notifications are on so the backend builds them and the host records them.
         // Local AI is on so scripts run the same models as the desktop apps; the runtime probe still decides.
         services.AddSingleton<IPlatformCapabilities>(new PlatformCapabilities(Notifications: true, OAuthLoopbackRedirect: false, LocalAi: true));
     }
@@ -215,12 +208,7 @@ public sealed partial class WinoHost : IAsyncDisposable
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                       ?? assembly.GetName().Version?.ToString()
                       ?? "0.0.0";
-#if DEBUG
-        const bool isDebug = true;
-#else
-        const bool isDebug = false;
-#endif
-        return new HostAppMetadataService(version, "Wino.Hosting", isDebug, null, "Host");
+        return new HostAppMetadataService(version, "Host");
     }
 
     public async ValueTask DisposeAsync()

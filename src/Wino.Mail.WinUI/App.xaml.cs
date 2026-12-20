@@ -27,6 +27,7 @@ using Wino.Core.Domain.Models;
 using Wino.Core.Domain.Models.Calendar;
 using Wino.Core.Domain.Models.Common;
 using Wino.Core.Domain.Models.Accounts;
+using Wino.Core.Domain.Models.Authorization;
 using Wino.Core.Domain.Models.Contacts;
 using Wino.Core.Domain.Models.Launch;
 using Wino.Core.Domain.Models.MailItem;
@@ -104,6 +105,7 @@ public partial class App : WinoApplication,
     /// </summary>
     private readonly TaskCompletionSource _launchCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private MainTrayController? _companionIntegration;
+    private Wino.Mail.WinUI.Services.Voice.AssistantBubbleOwner? _assistant;
     private Window? _backgroundLifetimeWindow;
 
     // A logon start (startup task or session-start trigger) stays resident without any window,
@@ -312,8 +314,34 @@ public partial class App : WinoApplication,
         InitializeNavigationDispatcher();
     }
 
+    /// <summary>
+    /// Wino Assistant lives with the app, not with the tray icon: it is usable with every close behaviour. Created once,
+    /// on the UI thread, when the first shell window is up; it starts its bubble only while the assistant is usable.
+    /// </summary>
+    private void EnsureAssistantCreated()
+    {
+        if (_assistant != null || DispatcherQueue.GetForCurrentThread() is not { } dispatcher)
+            return;
+
+        try
+        {
+            _assistant = new Wino.Mail.WinUI.Services.Voice.AssistantBubbleOwner(
+                Services,
+                dispatcher,
+                Services.GetRequiredService<INativeAppService>(),
+                () => _companionIntegration?.IconRect);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to start Wino Assistant. Continuing without it.");
+            _assistant = null;
+        }
+    }
+
     private void EnsureTrayIconCreated()
     {
+        EnsureAssistantCreated();
+
         if (_companionIntegration != null)
             return;
 
@@ -387,7 +415,7 @@ public partial class App : WinoApplication,
         => _companionIntegration?.TryConfigureHotKey(enabled, gesture) ?? gesture.IsValid;
 
     internal bool TryConfigureVoiceHotKey(bool enabled, HotKeyGesture gesture, Wino.Mail.Controls.Core.VoiceBubble.VoiceBubbleInputMode mode = Wino.Mail.Controls.Core.VoiceBubble.VoiceBubbleInputMode.Voice)
-        => _companionIntegration?.TryConfigureVoiceHotKey(enabled, gesture, mode)
+        => _assistant?.TryConfigureHotKey(enabled, gesture, mode)
            ?? Wino.Mail.WinUI.Services.Voice.VoiceBubbleHost.IsRegistrable(gesture.Normalize(), out _);
 
     private HotKeyGesture GetConfiguredCompanionHotKey() => new(
@@ -427,6 +455,9 @@ public partial class App : WinoApplication,
 
     private void UpdateTrayIconState(bool allowCreation)
     {
+        if (allowCreation)
+            EnsureAssistantCreated();
+
         var shouldCreateTrayIcon = ShouldCreateTrayIcon();
         LogActivation($"Updating tray companion state. AllowCreation: {allowCreation}, ShouldCreate: {shouldCreateTrayIcon}, HasConfiguredAccounts: {_hasConfiguredAccounts}, AppCloseBehavior: {_preferencesService?.AppCloseBehavior.ToString() ?? "Unknown"}");
 
@@ -1292,8 +1323,6 @@ public partial class App : WinoApplication,
             LogActivation($"Creating shell window for {mode} activation.");
             wasCreated = true;
 
-            var initialWinoAccount = _hasConfiguredAccounts ? ReadInitialWinoAccountAsync() : null;
-
             CreateWindow(
                 null,
                 AppEntryConstants.GetModeLaunchArgument(mode),
@@ -1306,11 +1335,6 @@ public partial class App : WinoApplication,
             unlockedActivation = (MainWindow as IWinoShellWindow)?.WhenUnlockedAsync();
 
             await NewThemeService.InitializeAsync();
-
-            if (initialWinoAccount != null)
-            {
-                PublishInitialWinoAccount(await initialWinoAccount);
-            }
 
             shellWindow = windowManager.GetWindow(WinoWindowKind.Shell) as IWinoShellWindow ?? MainWindow as IWinoShellWindow;
         }
@@ -1364,21 +1388,6 @@ public partial class App : WinoApplication,
         return new ShellWindowActivationResult(shellWindow, wasCreated);
     }
 
-    private async Task HandleStoreUpdateToastAsync()
-    {
-        if (!IsAppRunning())
-            await CreateAndActivateWindow(null!);
-        else
-            await ExecuteOnActivationUiThreadAsync(() =>
-            {
-                EnsureMainWindowVisibleAndForeground();
-                return Task.CompletedTask;
-            });
-
-        var storeService = Services.GetRequiredService<IMicrosoftStoreService>();
-        await storeService.StartUpdateAsync();
-    }
-
     private void CompleteStartupTaskLaunch(bool hasAnyAccount)
     {
         if (!hasAnyAccount)
@@ -1408,16 +1417,9 @@ public partial class App : WinoApplication,
             return;
         }
 
-        var initialWinoAccount = hasAnyAccount ? ReadInitialWinoAccountAsync() : null;
-
         CreateWindow(args);
 
         await NewThemeService.InitializeAsync();
-
-        if (initialWinoAccount != null)
-        {
-            PublishInitialWinoAccount(await initialWinoAccount);
-        }
 
         LogActivation("Theme service initialized.");
 
@@ -1740,8 +1742,6 @@ public partial class App : WinoApplication,
                     SuppressStartupFlows = true
                 });
 
-            await LoadInitialWinoAccountAsync();
-
             // Preserve an active XAML window throughout the welcome-to-shell handoff.
             if (MainWindow != null)
             {
@@ -1879,25 +1879,6 @@ public partial class App : WinoApplication,
         if (propertyName is nameof(IPreferencesService.AppCloseBehavior) or nameof(IPreferencesService.IsSystemTrayIconEnabled))
         {
             UpdateTrayIconState(allowCreation: true);
-        }
-    }
-
-    private async Task LoadInitialWinoAccountAsync()
-        => PublishInitialWinoAccount(await ReadInitialWinoAccountAsync());
-
-    /// <summary>
-    /// Start this before the shell window is constructed. The read runs off the UI thread while
-    /// the window builds, and the result is published before activation so the title bar's
-    /// first frame already shows the signed-in account.
-    /// </summary>
-    private Task<Wino.Core.Domain.Entities.Shared.WinoAccount?> ReadInitialWinoAccountAsync()
-        => Services.GetRequiredService<IWinoAccountProfileService>().GetActiveAccountAsync();
-
-    private static void PublishInitialWinoAccount(Wino.Core.Domain.Entities.Shared.WinoAccount? winoAccount)
-    {
-        if (winoAccount != null)
-        {
-            WeakReferenceMessenger.Default.Send(new WinoAccountProfileUpdatedMessage(winoAccount));
         }
     }
 
@@ -2149,7 +2130,7 @@ public partial class App : WinoApplication,
 
             if (string.Equals(scheme, "mailto", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(scheme, "google.pw.oauth2", StringComparison.OrdinalIgnoreCase) ||
-                WinoAccountExternalAuth.IsCallback(protocolArgs.Uri))
+                OAuthRedirect.IsCallback(protocolArgs.Uri))
             {
                 mode = WinoApplicationMode.Mail;
                 return true;

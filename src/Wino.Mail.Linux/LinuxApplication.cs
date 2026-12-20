@@ -109,9 +109,6 @@ internal sealed class LinuxApplication
             Infrastructure.Diagnostics.EmbeddedSignInDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.GmailDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.AttentionDebugActions.Register(application, () => _services);
-            Infrastructure.Diagnostics.WinoAccountDebugActions.Register(application, () => _services);
-            Infrastructure.Diagnostics.WinoAccountPageDebugActions.Register(application, () => _services);
-            Infrastructure.Diagnostics.PurchaseDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.IntelligenceDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.IntelligenceGalleryDebugActions.Register(application);
             Infrastructure.Diagnostics.BriefingDebugActions.Register(application, () => _services);
@@ -163,7 +160,6 @@ internal sealed class LinuxApplication
             Infrastructure.Diagnostics.LinkedItemsDebugActions.Register(application);
             Infrastructure.Diagnostics.ReminderEditorDebugActions.Register(application);
             Infrastructure.Diagnostics.CalendarPrintDebugActions.Register(application, () => _services);
-            Infrastructure.Diagnostics.UpdateDebugActions.Register(application, () => _services);
         }
 #endif
     }

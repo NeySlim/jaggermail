@@ -6,12 +6,6 @@ using Wino.Mail.Contracts.Intelligence;
 
 namespace Wino.Core.Domain.Models.Intelligence;
 
-public enum MailIntelligenceStageKind
-{
-    Classification,
-    Enrichment,
-}
-
 /// <summary>Identity of one artifact. The hash is the freshness key.</summary>
 public sealed record MailArtifactKey(string RemoteMessageId, string ContentHash);
 
@@ -58,20 +52,6 @@ public sealed record EnrichmentArtifact(
     string Summary,
     IReadOnlyList<MailSmartAction> Actions,
     DateTime CompletedUtc);
-
-public sealed record MailIntelligenceItemFailure(
-    MailArtifactKey Key,
-    MailIntelligenceStageKind Stage,
-    string ErrorCode);
-
-/// <summary>Outcome of one import.</summary>
-public sealed record MailIntelligenceImportResult(
-    int Imported,
-    int SkippedStale,
-    int Failures);
-
-/// <summary>A job an earlier build submitted with the v2 job protocol and never finished.</summary>
-public sealed record LegacyMailIntelligenceJob(Guid JobId, Guid MailboxId, DateTime CreatedUtc);
 
 /// <summary>One card in the briefing. Only Classification-included messages become cards.</summary>
 public sealed record BriefingCard(

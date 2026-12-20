@@ -287,11 +287,11 @@
                                     Height="32"
                                     Padding="0"
                                     AutomationProperties.AutomationId="WinoVoiceBubbleSendButton"
-                                    AutomationProperties.Name="Send"
+                                    AutomationProperties.Name="{x:Bind SendText, Mode=OneWay}"
                                     Click="IconButtonClicked"
                                     CornerRadius="8"
                                     IsEnabled="False"
-                                    ToolTipService.ToolTip="Send">
+                                    ToolTipService.ToolTip="{x:Bind SendText, Mode=OneWay}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <ContentPresenter
@@ -316,7 +316,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     AutomationProperties.AutomationId="WinoVoiceBubbleCancelButton"
-                                    AutomationProperties.Name="Cancel"
+                                    AutomationProperties.Name="{x:Bind CancelText, Mode=OneWay}"
                                     Background="{ThemeResource WinoVoiceBubbleCancelBackgroundBrush}"
                                     BorderBrush="{ThemeResource WinoVoiceBubbleCancelBorderBrush}"
                                     BorderThickness="1"
@@ -379,7 +379,7 @@
                                 Height="24"
                                 Margin="0,0,2,0"
                                 VerticalAlignment="Center"
-                                AutomationProperties.Name="Listening"
+                                AutomationProperties.Name="{x:Bind ListeningText, Mode=OneWay}"
                                 Orientation="Horizontal"
                                 Spacing="2.33"
                                 Visibility="Collapsed" />
@@ -404,7 +404,7 @@
                                 Height="24"
                                 Padding="4,0,6,0"
                                 VerticalAlignment="Center"
-                                AutomationProperties.Name="Analyzing"
+                                AutomationProperties.Name="{x:Bind WorkingText, Mode=OneWay}"
                                 Orientation="Horizontal"
                                 Spacing="5"
                                 Visibility="Collapsed">
@@ -444,6 +444,7 @@
                                 x:Name="InlineConfirmationPanel"
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal"
+                                PreviewKeyDown="InlineConfirmationPanelPreviewKeyDown"
                                 Spacing="8"
                                 Visibility="Collapsed">
                                 <Grid x:Name="InlineQuestionGlyph" VerticalAlignment="Center">
@@ -632,7 +633,8 @@
                                     Padding="0"
                                     VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="WinoVoiceBubbleDismissButton"
-                                    AutomationProperties.Name="Dismiss"
+                                    AutomationProperties.Name="{x:Bind DismissText, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind DismissText, Mode=OneWay}"
                                     Background="Transparent"
                                     BorderThickness="0"
                                     Click="CloseButtonClicked"
@@ -707,16 +709,36 @@
                             </TextBox>
                         </Canvas>
 
-                        <TextBlock
-                            x:Name="InputNoticeText"
-                            MaxWidth="291"
-                            Margin="4,0,0,2"
+                        <!--  A local model can think for half a minute: say what the bubble waits for and keep Cancel in sight, not only on hover.  -->
+                        <Grid
+                            x:Name="WorkingPanel"
+                            Width="291"
+                            Margin="4,0,0,0"
                             HorizontalAlignment="Left"
-                            AutomationProperties.LiveSetting="Polite"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            TextWrapping="WrapWholeWords"
-                            Visibility="Collapsed" />
+                            ColumnSpacing="8"
+                            Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                x:Name="WorkingTextBlock"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="WinoVoiceBubbleWorkingText"
+                                AutomationProperties.LiveSetting="Polite"
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                            <Button
+                                x:Name="WorkingCancelButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="WinoVoiceBubbleWorkingCancelButton"
+                                AutomationProperties.HelpText="{x:Bind WorkingText, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind CancelText, Mode=OneWay}"
+                                Click="CancelButtonClicked"
+                                Content="{x:Bind CancelText, Mode=OneWay}" />
+                        </Grid>
                     </StackPanel>
 
                     <Rectangle
@@ -751,6 +773,7 @@
                 <VisualState x:Name="AnalyzingState">
                     <VisualState.Setters>
                         <Setter Target="DotsPanel.Visibility" Value="Visible" />
+                        <Setter Target="WorkingPanel.Visibility" Value="Visible" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="ConfirmationInlineState">

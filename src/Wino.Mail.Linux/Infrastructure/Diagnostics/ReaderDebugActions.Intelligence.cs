@@ -4,7 +4,9 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 /// <summary>
 /// <c>debug-reader-intelligence</c> <c>as</c> on the current reader: <c>['state', path]</c> writes the presenter's values
 /// and the header; <c>['process']</c>, <c>['summary']</c> and <c>['translate', code]</c> run the presenter's real
-/// commands (without an entitlement they end in the shared unavailable state); <c>['expand']</c> opens the header body.
+/// commands (without an AI provider they end in the shared unavailable state); <c>['expand']</c> opens the header body;
+/// <c>['accept']</c>, <c>['decline']</c> and <c>['cancel-download']</c> answer the language-files question and cancel the
+/// download through the presenter's commands, as the buttons under the header do.
 /// </summary>
 internal static partial class ReaderDebugActions
 {
@@ -24,9 +26,13 @@ internal static partial class ReaderDebugActions
                     case "state":
                         Write(value, $"visible={presenter.IsVisible} key='{presenter.ContentKey}' processing={presenter.ProcessingState} available={presenter.IsProcessingAvailable} "
                             + $"canRequest={presenter.CanRequestProcessing} summaryAvailable={presenter.IsSummaryAvailable} summary={presenter.SummaryState} translateAvailable={presenter.IsTranslateAvailable} "
-                            + $"translation=busy:{presenter.IsTranslationBusy},applied:{presenter.IsTranslationApplied},status:'{presenter.TranslationStatusText}' "
+                            + $"translation=busy:{presenter.IsTranslationBusy},applied:{presenter.IsTranslationApplied},status:'{presenter.TranslationStatusText}',error:{presenter.HasTranslationError},onDevice:{presenter.IsTranslatedOnDevice} "
+                            + $"consent={presenter.IsTranslationConsentVisible} consentText='{presenter.TranslationConsentText}' downloading={presenter.IsTranslationDownloading} "
+                            + $"progress={presenter.TranslationDownloadProgress:0.00} downloadText='{presenter.TranslationDownloadText}' "
+                            + $"keySentences={presenter.IsKeySentencesVisible}:{presenter.KeySentences.Length} "
                             + $"briefing='{presenter.BriefingFactText}' deadline='{presenter.DeadlineText}' code={(string.IsNullOrEmpty(presenter.VerificationCode) ? "none" : "yes")}\n"
-                            + (view.DebugIntelligenceHeader?.Describe() ?? "no header"));
+                            + (view.DebugIntelligenceHeader?.Describe() ?? "no header") + "\n"
+                            + (view.DebugIntelligenceExtras?.Describe() ?? "no extras"));
                         break;
                     case "process": Observe(presenter.RequestProcessingCommand.ExecuteAsync(null)); break;
                     case "summary": Observe(presenter.RequestSummaryCommand.ExecuteAsync(null)); break;
@@ -34,6 +40,9 @@ internal static partial class ReaderDebugActions
                         if (value.Length > 0) presenter.SelectedTargetLanguage = value;
                         Observe(presenter.TranslateCommand.ExecuteAsync(null));
                         break;
+                    case "accept": Observe(presenter.AcceptTranslationDownloadCommand.ExecuteAsync(null)); break;
+                    case "decline": presenter.DeclineTranslationDownloadCommand.Execute(null); break;
+                    case "cancel-download": presenter.CancelTranslationDownloadCommand.Execute(null); break;
                     case "expand":
                         if (view.DebugIntelligenceHeader is { } header) header.IsExpanded = true;
                         break;

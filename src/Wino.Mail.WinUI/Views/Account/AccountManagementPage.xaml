@@ -140,128 +140,30 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <!--  Add account button.  -->
-            <Button
-                Grid.Row="0"
-                Width="200"
-                Height="200"
-                Margin="0,12"
-                AutomationProperties.AutomationId="AccountManagementPageButton"
-                AutomationProperties.Name="{x:Bind domain:Translator.Buttons_AddAccount, Mode=OneTime}"
-                Command="{x:Bind ViewModel.AddNewAccountCommand}">
-                <Button.Content>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="12">
-                            <Viewbox Width="46">
-                                <coreControls:WinoFontIcon Icon="Add" />
-                            </Viewbox>
-                            <TextBlock FontWeight="SemiBold" Text="{x:Bind domain:Translator.Buttons_AddAccount}" />
-                        </StackPanel>
-                    </Grid>
-                </Button.Content>
-            </Button>
-
-            <!--  Account Limits  -->
-            <Grid
-                x:Name="PurchasePanel"
-                Grid.Column="1"
-                x:Load="{x:Bind ViewModel.IsUpgradePanelVisible, Mode=OneWay}">
-                <winuiControls:SettingsCard
-                    Margin="0,12"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    VerticalContentAlignment="Stretch"
-                    AutomationProperties.AutomationId="AccountManagementPageSettingsCard4"
-                    ContentAlignment="Vertical">
-                    <Grid MinHeight="160" RowSpacing="6">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Viewbox
-                                Width="32"
-                                Height="32"
-                                HorizontalAlignment="Left">
-                                <coreControls:WinoFontIcon
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Icon="PersonSquare" />
-                            </Viewbox>
-
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                FontWeight="SemiBold"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{x:Bind ViewModel.UpgradePanelDescription, Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis" />
-                        </Grid>
-
-                        <!--  The Store channel never needs a Wino Account; Stripe does, so say which channels are open.  -->
-                        <TextBlock
-                            Grid.Row="1"
-                            AutomationProperties.AutomationId="AccountManagementPurchaseChannelsText"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="{x:Bind ViewModel.PurchaseChannelsDescription, Mode=OneWay}"
-                            TextWrapping="WrapWholeWords" />
-
-                        <StackPanel
-                            Grid.Row="2"
-                            VerticalAlignment="Center"
-                            Spacing="12"
-                            Visibility="{x:Bind ViewModel.IsAccountUsageVisible, Mode=OneWay}">
-
-                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UsedAccountsString, Mode=OneWay}" />
-                            <ProgressBar
-                                AutomationProperties.AutomationId="AccountUsageProgressBar"
-                                Maximum="{x:Bind ViewModel.FREE_ACCOUNT_COUNT}"
-                                ShowError="{x:Bind ViewModel.IsAccountCreationBlocked, Mode=OneWay}"
-                                ShowPaused="{x:Bind ViewModel.IsAccountCreationAlmostOnLimit, Mode=OneWay}"
-                                Value="{x:Bind ViewModel.UsedAccountCount, Mode=OneWay}" />
-                        </StackPanel>
-
-                        <Button
-                            Grid.Row="3"
-                            MinHeight="45"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Bottom"
-                            AutomationProperties.AutomationId="AccountManagementPageButton2"
-                            AutomationProperties.Name="{x:Bind domain:Translator.WinoUpgradeButton, Mode=OneTime}"
-                            Command="{x:Bind ViewModel.UpgradeCommand}"
-                            Style="{StaticResource AccentButtonStyle}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <coreControls:WinoFontIcon
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Icon="Sparkle" />
-                                <TextBlock
-                                    Text="{x:Bind domain:Translator.WinoUpgradeButton}"
-                                    TextAlignment="Center"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                </winuiControls:SettingsCard>
-            </Grid>
-        </Grid>
+        <!--  Add account button.  -->
+        <Button
+            Grid.Row="0"
+            Width="200"
+            Height="200"
+            Margin="0,12"
+            AutomationProperties.AutomationId="AccountManagementPageButton"
+            AutomationProperties.Name="{x:Bind domain:Translator.Buttons_AddAccount, Mode=OneTime}"
+            Command="{x:Bind ViewModel.AddNewAccountCommand}">
+            <Button.Content>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="12">
+                        <Viewbox Width="46">
+                            <coreControls:WinoFontIcon Icon="Add" />
+                        </Viewbox>
+                        <TextBlock FontWeight="SemiBold" Text="{x:Bind domain:Translator.Buttons_AddAccount}" />
+                    </StackPanel>
+                </Grid>
+            </Button.Content>
+        </Button>
 
         <!--  Current Accounts  -->
         <ListView

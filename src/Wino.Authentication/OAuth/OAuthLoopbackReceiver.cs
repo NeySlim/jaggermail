@@ -10,6 +10,7 @@ using Serilog;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Authentication.OAuth;
 
@@ -224,11 +225,11 @@ internal sealed class OAuthLoopbackReceiver(IExternalLauncher launcher, IExterna
     {
         var heading = succeeded ? "You're signed in" : "Sign-in did not complete";
         var message = succeeded
-            ? "You can close this tab and return to Wino Mail."
-            : "Close this tab and return to Wino Mail to try again.";
+            ? $"You can close this tab and return to {ForkBranding.Mail}."
+            : $"Close this tab and return to {ForkBranding.Mail} to try again.";
 
         return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">" +
-               $"<title>Wino Mail</title></head><body style=\"font-family:system-ui,sans-serif;margin:3rem auto;max-width:32rem;padding:0 1rem\">" +
+               $"<title>{ForkBranding.Mail}</title></head><body style=\"font-family:system-ui,sans-serif;margin:3rem auto;max-width:32rem;padding:0 1rem\">" +
                $"<h1 style=\"font-size:1.4rem\">{heading}</h1><p>{message}</p></body></html>";
     }
 

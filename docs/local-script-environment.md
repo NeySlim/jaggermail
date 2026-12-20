@@ -49,11 +49,11 @@ The script passes the three login values to SignTool through its environment. Az
 
 | Optional key | Default or value | Purpose and source |
 | --- | --- | --- |
-| `WINO_BETA_RELEASE_APPINSTALLER_URI` | `https://download.winomail.app/WinoMailBetaIsolated.appinstaller` | Beta update feed URL. Obtain an override from the distribution-site administrator. |
-| `WINO_BETA_RELEASE_PACKAGE_BASE_URI` | Parent URL of the App Installer URL; normally `https://download.winomail.app/` | Root for versioned beta downloads. Use HTTP or HTTPS and a trailing slash. |
+| `WINO_BETA_RELEASE_APPINSTALLER_URI` | None; required when Beta is selected | Beta update feed URL. |
+| `WINO_BETA_RELEASE_PACKAGE_BASE_URI` | Parent URL of the App Installer URL | Root for versioned beta downloads. Use HTTP or HTTPS and a trailing slash. |
 | `WINO_BETA_RELEASE_SIGNING_DLIB_PATH` | Unset; tools are discovered automatically | Custom installation only. Full path to the x64 `Azure.CodeSigning.Dlib.dll`. |
-| `WINO_SIDELOAD_RELEASE_APPINSTALLER_URI` | `https://download.winomail.app/WinoMail.appinstaller` | Stable sideload update feed URL. Obtain an override from the distribution-site administrator. |
-| `WINO_SIDELOAD_RELEASE_PACKAGE_BASE_URI` | Parent URL of the stable App Installer URL; normally `https://download.winomail.app/` | Root for stable sideload downloads. Use HTTP or HTTPS and a trailing slash. |
+| `WINO_SIDELOAD_RELEASE_APPINSTALLER_URI` | None; required when stable sideload is selected | Stable sideload update feed URL. |
+| `WINO_SIDELOAD_RELEASE_PACKAGE_BASE_URI` | Parent URL of the stable App Installer URL | Root for stable sideload downloads. Use HTTP or HTTPS and a trailing slash. |
 
 Only selected channels require valid feed settings. Beta and stable sideload must use different feed URLs when selected together.
 
@@ -61,20 +61,7 @@ Only selected channels require valid feed settings. Beta and stable sideload mus
 
 | Optional key | Default | Purpose |
 | --- | --- | --- |
-| `WINO_RELEASES_ROOT` | Required on Windows, for example `D:\Wino Releases` | Where `build-releases.ps1` writes packages and `publish-releases.ps1` and `submit-store.ps1` look for them. The Windows scripts stop when it is unset; the `-OutputRoot` and `-ReleasesRoot` parameters override it for one run. On a Mac and in WSL the default is `~/Wino Releases`. |
-
-## Microsoft Store submission
-
-`submit-store.ps1` submits the Store `.msixupload` through the Partner Center submission API. It reads its credentials
-only from these variables and never prints the secret. Store packaging needs none of them.
-
-| Key | Value | Purpose and source |
-| --- | --- | --- |
-| `WINO_STORE_SUBMISSION_TENANT_ID` | Directory GUID | Tenant of the Microsoft Entra application associated with the Partner Center account. Partner Center → Account settings → User management → Microsoft Entra applications. Not a secret. |
-| `WINO_STORE_SUBMISSION_CLIENT_ID` | Application GUID | The same page → Client ID of that application. Not a secret. |
-| `WINO_STORE_SUBMISSION_CLIENT_SECRET` | Client secret value | The same page → the application → Add new key, or the app registration's Certificates & secrets in Entra ID. Use the value, not the secret ID. |
-
-The application needs the **Manager** or **Developer** role in Partner Center.
+| `WINO_RELEASES_ROOT` | Required on Windows, for example `D:\Wino Releases` | Where `build-releases.ps1` writes packages. The Windows scripts stop when it is unset; the `-OutputRoot` and `-ReleasesRoot` parameters override it for one run. On a Mac and in WSL the default is `~/Wino Releases`. |
 
 ## macOS notarization and App Store Connect
 
@@ -94,13 +81,12 @@ and `submit-macos-appstore.sh` uses them to sign App Store Connect API requests 
 That needs the **App Manager** role or higher.
 `WINO_RELEASES_ROOT` also applies on the Mac. Its default there is `~/Wino Releases`.
 
-## Publication to download.winomail.app (Windows Beta and sideload, macOS DMG, Linux beta)
+## Publication to download.winomail.app (macOS DMG)
 
-`publish-releases.ps1` on Windows, `publish-macos-release.sh` on the Mac and `publish-linux-release.sh` on Linux or in
-WSL2 upload to the `wino-downloads` Cloudflare R2 bucket that serves `https://download.winomail.app`. Both use R2's S3-compatible API, because packages exceed the 300 MB
-single-request limit of the Cloudflare API. Set the same three variables on each host that publishes; on the Mac, in the
-shell profile with `export KEY=value`. In WSL2 the Windows variables reach the Linux script through `WSLENV` (see the
-[Linux release guide](releases-linux.md#from-the-windows-pc-wsl2)). The token must cover the `linux/` prefix of the bucket.
+`publish-macos-release.sh` on the Mac uploads to the `wino-downloads` Cloudflare R2 bucket that serves
+`https://download.winomail.app`. It uses R2's S3-compatible API, because packages exceed the 300 MB
+single-request limit of the Cloudflare API. Set the three variables in the
+shell profile with `export KEY=value`.
 
 | Key | Value | Purpose and source |
 | --- | --- | --- |

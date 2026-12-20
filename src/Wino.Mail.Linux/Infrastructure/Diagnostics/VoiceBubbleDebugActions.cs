@@ -128,7 +128,6 @@ internal static class VoiceBubbleDebugActions
                 bubble.ComposedText = string.Empty;
                 bubble.ComposePlaceholder = Translator.VoiceBubble_ComposePlaceholder;
                 bubble.CanSwitchToVoice = true;
-                bubble.InputNotice = Translator.VoiceBubble_VoiceQuotaUsed;
                 bubble.Present(VoiceBubbleState.Composing);
                 break;
             case "success":

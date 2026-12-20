@@ -20,7 +20,7 @@ public sealed class DatabaseMigrationCoordinator : IMigrationCoordinator
     [
         "MergedInbox", "MailAccount", "CustomServerInformation", "AccountSignature",
         "MailServerCertificateTrust", "EmailTemplate", "MailAccountPreferences", "MailAccountAlias",
-        "KeyboardShortcut", "WinoAccount"
+        "KeyboardShortcut"
     ];
 
     private static readonly string[] MailTables =
@@ -1025,7 +1025,7 @@ WHERE Id = ?;",
         if (destination.ReadError != null)
             properties["sanitized_error"] = SanitizeError(destination.ReadError);
 
-        _logger?.TrackEvent("migration_destination_not_ready", properties);
+        Serilog.Log.Warning("The current database was not ready: {@Properties}", properties);
     }
 
     private void CaptureFailure(Exception exception, string operationName, MigrationStepKind? step)

@@ -13,7 +13,7 @@ namespace Wino.Mail.Linux.Views.Settings;
 
 /// <summary>
 /// Personalization (Windows PersonalizationPage) through the shared appearance model, as on macOS: accent, light or
-/// dark, the theme gallery, app modes, app switcher style, icon style, compact account rows and the Wino Account button.
+/// dark, the theme gallery, app modes, app switcher style, icon style and compact account rows.
 /// <see cref="PersonalizationPageViewModel.OnNavigatedTo"/> is not called: it drives the Windows accent grid and backdrop pickers.
 /// </summary>
 internal sealed class PersonalizationPage : SettingsPageView<PersonalizationPageViewModel>
@@ -121,9 +121,6 @@ internal sealed class PersonalizationPage : SettingsPageView<PersonalizationPage
                     if (v >= 0 && v < vm.IconStyles.Count) s.IconStyle = vm.IconStyles[v].IconStyle;
                 }));
         BuildFolderNavigation(p, compact);
-        AddGroup(null,
-            Settings.Switch(p, Translator.SettingsAppPreferences_HideWinoAccountButton_Title, Translator.SettingsAppPreferences_HideWinoAccountButton_Description, WinoIconGlyph.Person,
-                nameof(p.IsWinoAccountButtonHidden), static s => s.IsWinoAccountButtonHidden, static (s, v) => s.IsWinoAccountButtonHidden = v));
     }
 
     /// <summary>

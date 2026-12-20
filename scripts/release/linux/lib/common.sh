@@ -3,11 +3,6 @@
 
 PROJECT="$REPO_ROOT/src/Wino.Mail.Linux/Wino.Mail.Linux.csproj"
 MANIFEST="$REPO_ROOT/src/Wino.Mail.WinUI/Package.appxmanifest"
-DOWNLOAD_HOST="https://download.winomail.app"
-# The feed's "Learn more" and download page links. No Linux page exists yet, so both are the website the apps' About
-# links open (AppUrls.Website); the app accepts any https address on winomail.app or www.winomail.app.
-NOTES_URL="https://www.winomail.app"
-DOWNLOAD_PAGE_URL="https://www.winomail.app"
 MAINTAINER="Burak Kaan Köse <bkaankose@outlook.com>"
 APP_ID="app.winomail.Mail"
 INSTALL_DIR="usr/lib/wino-mail"
@@ -106,7 +101,7 @@ package_file_name() {
   esac
 }
 
-# The architecture key of each kind in release.json, the name the distribution uses.
+# The architecture key of each kind in build.json, the name the distribution uses.
 package_arch_of() { if [ "$1" = "deb" ]; then printf '%s' "$DEB_ARCH"; else printf '%s' "$PKG_ARCH"; fi; }
 
 # Sets VERSION, BUILD_NUMBER and CHANNEL from a beta .deb built by build-deb.sh.

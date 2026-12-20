@@ -107,7 +107,7 @@ public interface IFolderService
     Task ResetFolderCustomizationAsync(Guid accountId);
 
     /// <summary>
-    /// Parks folder navigation settings that arrived from a Wino Account import before the folder existed locally.
+    /// Parks folder navigation settings that arrived from a backup import before the folder existed locally.
     /// The settings are applied and the row deleted when the synchronizer creates the folder.
     /// </summary>
     Task UpsertFolderConfigurationOverrideAsync(FolderConfigurationOverride configurationOverride);

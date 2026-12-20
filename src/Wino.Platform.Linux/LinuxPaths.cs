@@ -2,11 +2,11 @@ namespace Wino.Platform.Linux;
 
 /// <summary>
 /// The app's folders by the XDG Base Directory specification: data, the database, logs and protected secure items
-/// below <c>$XDG_DATA_HOME/wino-mail</c>, temporary files below <c>$XDG_CACHE_HOME/wino-mail</c>.
+/// below <c>$XDG_DATA_HOME/jaggermail</c>, temporary files below <c>$XDG_CACHE_HOME/jaggermail</c>.
 /// </summary>
 public sealed class LinuxPaths
 {
-    public const string FolderName = "wino-mail";
+    public const string FolderName = ForkBranding.LinuxCommand;
 
     public LinuxPaths(string dataHome, string cacheHome)
     {

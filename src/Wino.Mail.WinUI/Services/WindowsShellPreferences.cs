@@ -6,7 +6,7 @@ namespace Wino.Mail.WinUI.Services;
 
 /// <summary>
 /// Windows-only shell preferences. They stay out of <see cref="IPreferencesService"/>, so the shared layer, other
-/// platforms and Wino Account settings sync never see them. The key matches the former shared preference, so the
+/// platforms and backups never see them. The key matches the former shared preference, so the
 /// stored value carries over.
 /// </summary>
 public sealed class WindowsShellPreferences(IConfigurationService configurationService)

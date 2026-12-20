@@ -213,8 +213,6 @@ public static class ShellMenuRowPresentation
                 return row with { Glyph = WinoIconGlyph.PanelLeft, Title = taskGroup.Title ?? string.Empty };
             case AccountTaskListMenuItem list:
                 return row with { Glyph = WinoIconGlyph.Dot, Title = list.Title ?? string.Empty, UnreadCount = list.Count, IsExpanded = null };
-            case RateMenuItem:
-                return row with { Glyph = WinoIconGlyph.Heart, Title = Translator.MenuRate, Indent = 0, IsExpanded = null };
             case SettingsItem:
                 return row with { Glyph = WinoIconGlyph.Settings, Title = Translator.MenuSettings, Indent = 0, IsExpanded = null };
             default:

@@ -6,8 +6,7 @@ namespace Wino.Core.Domain.Models.Settings;
 
 /// <summary>
 /// Which settings pages are listed and reachable on the current platform. The S/MIME page needs certificate
-/// support from the platform. The Wino Intelligence page is always listed because it also explains the
-/// subscription to signed-out users; only its sub-pages are gated on the entitlement.
+/// support from the platform. Pages that need an AI feature are gated by <see cref="ISettingsCatalog.IsVisible"/>.
 /// </summary>
 public static class SettingsPageAvailability
 {

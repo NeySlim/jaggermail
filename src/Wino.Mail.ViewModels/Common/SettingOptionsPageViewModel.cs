@@ -29,21 +29,16 @@ public partial class SettingOptionsPageViewModel : CoreBaseViewModel
     private readonly IAppMetadataService _appMetadataService;
     private readonly IAccountService _accountService;
     private readonly IMimeFileService _mimeFileService;
-    private readonly IMicrosoftStoreService _storeService;
     private readonly ITranslationService _translationService;
     private readonly INewThemeService _newThemeService;
     private readonly IPreferencesService _preferencesService;
     private readonly IKnownImapProviderCatalog _providerCatalog;
-    private readonly IWinoAccountProfileService _winoAccountProfileService;
     private readonly ISettingsCatalog _settingsCatalog;
     public IPlatformCapabilities PlatformCapabilities { get; }
     private bool _isInitializingSettings;
     private bool _isAppearanceSelectionPaused;
 
     public string GitHubUrl => AppUrls.GitHub;
-    public string PaypalUrl => AppUrls.Paypal;
-    public string WebsiteUrl => AppUrls.Website;
-    public string PrivacyPolicyUrl => AppUrls.PrivacyPolicy;
 
     public ObservableCollection<SettingsSearchEntry> SearchSuggestions { get; } = [];
     public ObservableCollection<IAccountProviderDetailViewModel> Accounts { get; } = [];
@@ -66,19 +61,6 @@ public partial class SettingOptionsPageViewModel : CoreBaseViewModel
 
     [ObservableProperty]
     public partial int AccountCount { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsWinoAccountSignedIn { get; set; }
-
-    /// <summary>The signed-in Wino Account's name, or its address when it has no name.</summary>
-    [ObservableProperty]
-    public partial string WinoAccountDisplayName { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string WinoAccountEmail { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? WinoAccountAvatarPath { get; set; }
 
     [ObservableProperty]
     public partial string StorageSummaryText { get; set; } = string.Empty;
@@ -105,25 +87,21 @@ public partial class SettingOptionsPageViewModel : CoreBaseViewModel
                                         IAppMetadataService appMetadataService,
                                         IAccountService accountService,
                                         IMimeFileService mimeFileService,
-                                         IMicrosoftStoreService storeService,
                                           ITranslationService translationService,
                                           INewThemeService newThemeService,
                                           IPreferencesService preferencesService,
                                          IKnownImapProviderCatalog providerCatalog,
                                          IPlatformCapabilities platformCapabilities,
-                                         IWinoAccountProfileService winoAccountProfileService,
                                          ISettingsCatalog settingsCatalog) : base(messenger)
     {
         _externalLauncher = externalLauncher;
         _appMetadataService = appMetadataService;
         _accountService = accountService;
         _mimeFileService = mimeFileService;
-        _storeService = storeService;
         _translationService = translationService;
         _newThemeService = newThemeService;
         _preferencesService = preferencesService;
         _providerCatalog = providerCatalog;
-        _winoAccountProfileService = winoAccountProfileService;
         _settingsCatalog = settingsCatalog;
         PlatformCapabilities = platformCapabilities;
     }
@@ -145,45 +123,6 @@ public partial class SettingOptionsPageViewModel : CoreBaseViewModel
         InitializeQuickSettings();
 
         _ = LoadDashboardAsync();
-        _ = LoadWinoAccountAsync();
-    }
-
-    protected override void RegisterRecipients()
-    {
-        base.RegisterRecipients();
-        Messenger.Register<SettingOptionsPageViewModel, WinoAccountSignedInMessage>(this, static (vm, message) => _ = vm.LoadWinoAccountAsync());
-        Messenger.Register<SettingOptionsPageViewModel, WinoAccountSignedOutMessage>(this, static (vm, message) => _ = vm.LoadWinoAccountAsync());
-        Messenger.Register<SettingOptionsPageViewModel, WinoAccountProfileUpdatedMessage>(this, static (vm, message) => _ = vm.LoadWinoAccountAsync());
-        Messenger.Register<SettingOptionsPageViewModel, WinoAccountProfileDeletedMessage>(this, static (vm, message) => _ = vm.LoadWinoAccountAsync());
-    }
-
-    protected override void UnregisterRecipients()
-    {
-        base.UnregisterRecipients();
-        Messenger.Unregister<WinoAccountSignedInMessage>(this);
-        Messenger.Unregister<WinoAccountSignedOutMessage>(this);
-        Messenger.Unregister<WinoAccountProfileUpdatedMessage>(this);
-        Messenger.Unregister<WinoAccountProfileDeletedMessage>(this);
-    }
-
-    private async Task LoadWinoAccountAsync()
-    {
-        try
-        {
-            var account = await _winoAccountProfileService.GetActiveAccountAsync().ConfigureAwait(false);
-            var avatarPath = account is null ? null : await _winoAccountProfileService.GetAvatarPathAsync(account.Id, account.AvatarRevision).ConfigureAwait(false);
-            await ExecuteUIThread(() =>
-            {
-                IsWinoAccountSignedIn = account is not null;
-                WinoAccountEmail = account?.Email ?? string.Empty;
-                WinoAccountDisplayName = string.IsNullOrWhiteSpace(account?.DisplayName) ? WinoAccountEmail : account.DisplayName;
-                WinoAccountAvatarPath = avatarPath;
-            });
-        }
-        catch (Exception exception)
-        {
-            Serilog.Log.Warning(exception, "Could not load the Wino Account for Settings.");
-        }
     }
 
     public void UpdateSearchSuggestions(string query)
@@ -468,15 +407,6 @@ public partial class SettingOptionsPageViewModel : CoreBaseViewModel
     {
         if (target is not string stringTarget || string.IsNullOrWhiteSpace(stringTarget))
             return;
-
-        if (stringTarget == "Store")
-        {
-            if (!PlatformCapabilities.MicrosoftStore)
-                return;
-
-            await _storeService.LaunchStorePageForReviewAsync();
-            return;
-        }
 
         (await _externalLauncher.LaunchUriAsync(new Uri(stringTarget))).ThrowIfNotSucceeded();
     }

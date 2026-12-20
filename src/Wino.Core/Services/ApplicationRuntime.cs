@@ -30,8 +30,6 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
 {
     private const int InboxSyncsPerFullSync = 20;
     private static readonly TimeSpan QuotaDueCheckInterval = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan InboxRerunPollInterval = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan InboxRerunWaitLimit = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// How long the stop waits, for all accounts together, for servers to acknowledge the end of their sessions. A slow
@@ -59,8 +57,6 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
     private readonly ConcurrentDictionary<int, Task> _jobs = new();
     private readonly Queue<ApplicationRuntimeState> _stateChanges = new();
     private readonly HashSet<Guid> _pendingCreatedAccounts = new();
-    // One queued inbox pass per account for pushes that arrive while that account synchronizes. Guarded by _gate.
-    private readonly Dictionary<Guid, Task<bool>> _pendingInboxReruns = new();
     private bool _dispatchingStateChanges;
     private int _jobId;
     private Task? _initialization;
@@ -318,7 +314,6 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         _messenger.Register<AccountUpdatedMessage>(this);
         _messenger.Register<AccountSetupInProgressMessage>(this);
         _preferencesService.PreferenceChanged += PreferencesChanged;
-        _coordinator.CatchUpRequested += CatchUpRequested;
         _subscribed = true;
     }
 
@@ -326,23 +321,8 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
     {
         _messenger.UnregisterAll(this);
         if (_subscribed)
-        {
             _preferencesService.PreferenceChanged -= PreferencesChanged;
-            _coordinator.CatchUpRequested -= CatchUpRequested;
-        }
         _subscribed = false;
-    }
-
-    // The coordinator decided that live coverage was lost long enough, or came back after a long enough outage,
-    // that one bounded mail pass is worth it. The loops themselves are not restarted: their intervals no longer
-    // depend on the relay, and each tick asks the coordinator per account.
-    private void CatchUpRequested(object? sender, SyncCatchUpReason reason)
-    {
-        lock (_gate)
-        {
-            if (_state != ApplicationRuntimeState.Running || !_hasAccounts) return;
-            Track(() => ExecuteCatchUpSynchronizationAsync(_lifetime.Token));
-        }
     }
 
     private void TrackRequested(Func<Task> operation)
@@ -453,8 +433,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         if (_mimeBackfillLoop == null && _mimeBackfill != null && _platformCapabilities.LocalSearch) RestartMimeBackfillLoop();
     }
 
-    // The intervals come from the coordinator: the user's settings on desktop (in timer mode and as the relay
-    // fallback alike), the defaults on mobile. The relay never changes them; it only lets covered accounts skip ticks.
+    // The intervals come from the coordinator: the user's settings where they are configurable, the defaults elsewhere.
     private void RestartMailLoop()
     {
         _mailLoop?.Cancel();
@@ -786,26 +765,6 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         await work.ConfigureAwait(false);
     }
 
-    public async Task<bool> SynchronizeAccountInboxAsync(Guid accountId, CancellationToken cancellationToken = default)
-    {
-        await InitializeAsync(cancellationToken).ConfigureAwait(false);
-
-        var account = await _accountService.GetAccountAsync(accountId).ConfigureAwait(false);
-        if (account is null || !account.IsMailAccessGranted)
-            return false;
-
-        Task<bool> work;
-        lock (_gate)
-        {
-            _lifetime.Token.ThrowIfCancellationRequested();
-            // Tracked like the bounded pass, and run on the pool so provider work never starts under the lifecycle lock.
-            work = Task.Run(() => RunAccountInboxPassAsync(account.Id, cancellationToken), CancellationToken.None);
-            Track(() => work);
-        }
-
-        return await work.ConfigureAwait(false);
-    }
-
     public async Task<bool> FlushQueuedRequestsAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -874,87 +833,6 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         }
 
         return !_synchronizationManager.GetAllSynchronizers().Any(synchronizer => synchronizer.HasQueuedRequests());
-    }
-
-    private async Task<bool> RunAccountInboxPassAsync(Guid accountId, CancellationToken cancellationToken)
-    {
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken);
-        var token = source.Token;
-        token.ThrowIfCancellationRequested();
-
-        // A running synchronization may have read the provider's changes before the one this push reports.
-        // One more inbox pass follows it; pushes that arrive in the meantime share that pass.
-        if (_synchronizationManager.IsAccountSynchronizing(accountId))
-        {
-            var rerun = QueueInboxRerun(accountId);
-            try
-            {
-                return await rerun.WaitAsync(token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!_lifetime.Token.IsCancellationRequested)
-            {
-                // The caller's budget ran out while the running sync goes on; the queued pass still follows it.
-                return true;
-            }
-        }
-
-        return await RunInboxPassCoreAsync(accountId, token).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// The pending rerun for the account, started when none is pending. It runs on the runtime lifetime, so a caller
-    /// that stops waiting does not cancel it for the others.
-    /// </summary>
-    private Task<bool> QueueInboxRerun(Guid accountId)
-    {
-        lock (_gate)
-        {
-            if (_pendingInboxReruns.TryGetValue(accountId, out var pending))
-                return pending;
-
-            var rerun = Task.Run(() => RunInboxRerunAsync(accountId, _lifetime.Token), CancellationToken.None);
-            _pendingInboxReruns[accountId] = rerun;
-            Track(() => rerun);
-            return rerun;
-        }
-    }
-
-    private async Task<bool> RunInboxRerunAsync(Guid accountId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            wait.CancelAfter(InboxRerunWaitLimit);
-            while (_synchronizationManager.IsAccountSynchronizing(accountId))
-                await Task.Delay(InboxRerunPollInterval, _timeProvider, wait.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            Log.Information("Account {AccountId} is still synchronizing after {Limit}; the queued inbox pass is skipped.", accountId, InboxRerunWaitLimit);
-            return false;
-        }
-        finally
-        {
-            // Once the rerun starts it may read the changes before a later push's: that push queues a new one.
-            // Only this rerun can be pending for the account while it waits, so removing by key is safe.
-            lock (_gate) _pendingInboxReruns.Remove(accountId);
-        }
-
-        return await RunInboxPassCoreAsync(accountId, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<bool> RunInboxPassCoreAsync(Guid accountId, CancellationToken token)
-    {
-        var result = await _synchronizationManager.SynchronizeMailAsync(new MailSynchronizationOptions
-        {
-            AccountId = accountId,
-            Type = MailSynchronizationType.InboxOnly
-        }, token).ConfigureAwait(false);
-
-        if (result.CompletedState is not (SynchronizationCompletedState.Success or SynchronizationCompletedState.PartiallyCompleted))
-            return false;
-
-        return true;
     }
 
     private async Task RunSynchronizationPassAsync(CancellationToken cancellationToken)
@@ -1239,15 +1117,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         await Task.WhenAll(synchronizations).ConfigureAwait(false);
     }
 
-    private Task ExecuteAutoSynchronizationAsync(CancellationToken cancellationToken)
-        => ExecuteMailAutoSynchronizationAsync(includeLiveCovered: false, cancellationToken);
-
-    // A catch-up must reach the accounts the relay covers: they are the ones whose changes went missing while the socket was
-    // down. It also waits for a running pass, which would have skipped those accounts.
-    private Task ExecuteCatchUpSynchronizationAsync(CancellationToken cancellationToken)
-        => ExecuteMailAutoSynchronizationAsync(includeLiveCovered: true, cancellationToken);
-
-    private async Task ExecuteMailAutoSynchronizationAsync(bool includeLiveCovered, CancellationToken cancellationToken)
+    private async Task ExecuteAutoSynchronizationAsync(CancellationToken cancellationToken)
     {
         if (_synchronizationManager == null || _accountService == null)
             return;
@@ -1256,7 +1126,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
 
         try
         {
-            lockTaken = await _autoSynchronizationSemaphore.WaitAsync(includeLiveCovered ? Timeout.Infinite : 0, cancellationToken);
+            lockTaken = await _autoSynchronizationSemaphore.WaitAsync(0, cancellationToken);
             if (!lockTaken)
                 return;
 
@@ -1268,7 +1138,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
             }
 
             var synchronizationTasks = accounts
-                .Select(account => ExecuteAutoSynchronizationForAccountAsync(account, includeLiveCovered, cancellationToken))
+                .Select(account => ExecuteAutoSynchronizationForAccountAsync(account, cancellationToken))
                 .ToList();
 
             await Task.WhenAll(synchronizationTasks);
@@ -1330,7 +1200,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ExecuteAutoSynchronizationForAccountAsync(Wino.Core.Domain.Entities.Shared.MailAccount account, bool includeLiveCovered, CancellationToken cancellationToken)
+    private async Task ExecuteAutoSynchronizationForAccountAsync(Wino.Core.Domain.Entities.Shared.MailAccount account, CancellationToken cancellationToken)
     {
         if (_synchronizationManager == null)
             return;
@@ -1354,8 +1224,12 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         var fullPassDue = _lastFullFolderSyncUtc.TryGetValue(account.Id, out var lastFullPass)
             && now - lastFullPass >= _coordinator.MailSyncInterval * InboxSyncsPerFullSync;
 
-        if (!fullPassDue && !includeLiveCovered && !_coordinator.ShouldRunTimerSync(account.Id))
+        if (!fullPassDue && !_coordinator.ShouldRunTimerSync(account.Id))
+        {
+            // A covered account whose first pass failed would otherwise never start the clock of its full pass.
+            _lastFullFolderSyncUtc.TryAdd(account.Id, now);
             return;
+        }
 
         var options = new MailSynchronizationOptions
         {
@@ -1377,7 +1251,6 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
             _lastFullFolderSyncUtc.TryAdd(account.Id, now);
         }
 
-        _coordinator.ReportTimerMailSyncCompleted(account.Id, succeeded, _timeProvider.GetUtcNow());
         RefreshAutomaticRepliesAfterMailSynchronization(account.Id, options.Type, result.CompletedState);
     }
 

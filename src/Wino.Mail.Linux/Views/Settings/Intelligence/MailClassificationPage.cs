@@ -14,11 +14,11 @@ namespace Wino.Mail.Linux.Views.Settings.Intelligence;
 
 /// <summary>
 /// Smart labels and the daily briefing per mailbox (Windows MailClassificationPage, macOS
-/// MailClassificationPageViewController): the data error, the consent warning with a way to the Intelligence page, the
-/// briefing entry and one row per mailbox with its switch; a row of a mailbox on this device opens its management page.
+/// MailClassificationPageViewController): the data error, the briefing entry and one row per mailbox with its switch; a
+/// row of a mailbox on this device opens its management page.
 /// </summary>
-internal sealed class MailClassificationPage(WinoAccountManagementPageViewModel viewModel, WinoViewServices services, IPictureStorageService pictures)
-    : SettingsPageView<WinoAccountManagementPageViewModel>(viewModel, services)
+internal sealed class MailClassificationPage(IntelligenceSettingsPageViewModel viewModel, WinoViewServices services, IPictureStorageService pictures)
+    : SettingsPageView<IntelligenceSettingsPageViewModel>(viewModel, services)
 {
     private WinoSettingsGroup? _mailboxes;
     private SettingsBinder? _rows;
@@ -28,7 +28,6 @@ internal sealed class MailClassificationPage(WinoAccountManagementPageViewModel 
         var vm = ViewModel;
         var bars = Page.AddGroup();
         bars.HidesWhenEmpty = false;
-        var stack = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
         var error = new WinoInfoBar(WinoInfoBarSeverity.Error);
         Settings.Own(error);
         Settings.Bind(vm, nameof(vm.IntelligenceDataError), static s => s.IntelligenceDataError, text =>
@@ -36,16 +35,7 @@ internal sealed class MailClassificationPage(WinoAccountManagementPageViewModel 
             error.Message = text ?? string.Empty;
             error.IsOpen = !string.IsNullOrWhiteSpace(text);
         });
-        var consent = new WinoInfoBar(WinoInfoBarSeverity.Warning, null, Translator.WinoAccount_IntelligenceConsentNotGranted)
-        {
-            ActionTitle = Translator.WinoIntelligence_Privacy_Title
-        };
-        Settings.Own(consent);
-        consent.ActionInvoked += _ => Execute(vm.OpenIntelligencePageCommand, null);
-        Settings.Bind(vm, nameof(vm.IsConsentGranted), static s => s.IsConsentGranted, granted => consent.IsOpen = !granted);
-        stack.Append(error.Root);
-        stack.Append(consent.Root);
-        bars.Root.Add(stack);
+        bars.Root.Add(error.Root);
 
         var open = WinoA11y.Rename(Settings.Button(Translator.Buttons_Open, vm.OpenDailyBriefingCommand), $"{Translator.Buttons_Open} {Translator.WinoIntelligence_Briefing_OpenTitle}");
         open.SetValign(Gtk.Align.Center);
@@ -60,7 +50,7 @@ internal sealed class MailClassificationPage(WinoAccountManagementPageViewModel 
 #endif
     }
 
-    protected override Task NavigateAsync(NavigationMode mode, object? parameter) => ViewModel.InitializeAsync(mode, parameter!);
+    protected override Task NavigateAsync(NavigationMode mode, object? parameter) => ViewModel.InitializeAsync(mode, parameter);
 
     protected override Task DeactivateAsync()
     {
@@ -135,7 +125,7 @@ internal sealed class MailClassificationPage(WinoAccountManagementPageViewModel 
     internal static MailClassificationPage? Current { get; private set; }
 
     internal string Describe()
-        => $"consent={ViewModel.IsConsentGranted} mailboxes={ViewModel.IntelligenceMailboxes.Count} rows={_mailboxes?.Count ?? 0} "
+        => $"mailboxes={ViewModel.IntelligenceMailboxes.Count} rows={_mailboxes?.Count ?? 0} "
            + string.Join(" ", ViewModel.IntelligenceMailboxes.Select(static m => $"[{m.Address} enabled={m.IsEnabled} canToggle={m.CanChangeEnabled}]"));
 #endif
 }

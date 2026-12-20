@@ -7,8 +7,7 @@ namespace Wino.Core.Domain.Interfaces;
 
 public enum StoredCredentialKind
 {
-    MailServerPasswords,
-    WinoAccountTokens
+    MailServerPasswords
 }
 
 /// <summary>

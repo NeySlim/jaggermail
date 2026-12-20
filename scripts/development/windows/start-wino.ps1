@@ -9,14 +9,13 @@ State is local to artifacts/f5. Failed runs never become a reusable build.
 Ignore saved state, for example after changing external build tools or environment settings.
 .PARAMETER Target
 Deploy locally (the default) or in Windows Sandbox using WinApp CLI 0.7.1 or later. A Sandbox launch always starts
-with the host's fixed-version WebView2 runtime and, once per Sandbox, lab accounts leased for the holder
-<computer>/sandbox (the shared baseline accounts when the lab's control API is unavailable).
+with the host's fixed-version WebView2 runtime and, once per Sandbox, the accounts of the local lab manifest
+(~/.wino-lab/fixtures.json, or WINO_LAB_STATE).
 .PARAMETER Reseed
-Sandbox only: release the Sandbox's lab lease, lease freshly reset accounts and replace the guest's Wino database
-with them even if it was seeded before.
+Sandbox only: replace the guest's Wino database with the manifest's accounts even if it was seeded before.
 .PARAMETER NoAccounts
 Sandbox only: start Wino with no accounts, for example to work on the welcome window. The guest's Wino database and
-credentials are removed and its lab lease is released, so the next launch without this switch seeds new lab accounts.
+credentials are removed, so the next launch without this switch seeds the accounts again.
 .PARAMETER RendererRoot
 Build against this Wino-Tuval checkout instead of the renderer packages (passes -p:WinoRendererRoot), for testing a
 branch only. Applies to both targets.
@@ -58,7 +57,7 @@ function Get-WinoInputFiles([string]$Root) {
     } | ForEach-Object FullName
     Join-Path $Root 'scripts/development/windows/start-wino.ps1'
     Join-Path $Root 'scripts/release/windows/WinoPackageProfile.ps1'
-    Get-ChildItem -LiteralPath (Join-Path $Root 'scripts/development/windows/DebugAssets') -File -Recurse -Force | ForEach-Object FullName
+    Get-ChildItem -LiteralPath (Join-Path $Root 'branding/jaggermail') -File -Recurse -Force | ForEach-Object FullName
     $nugetConfig = Join-Path $env:APPDATA 'NuGet/NuGet.Config'
     if (Test-Path -LiteralPath $nugetConfig) { $nugetConfig }
 }
@@ -197,37 +196,11 @@ function Invoke-SandboxScript([scriptblock]$Script, [hashtable]$Arguments = @{})
     return $LASTEXITCODE
 }
 
-function Import-LabClient([string]$Root) {
-    Import-Module (Join-Path $Root 'scripts/lab/windows/LabClient.psm1') -Force
-    Get-LabDefaultHolder 'sandbox'
-}
-
-function Remove-SandboxLeases([string]$Holder) {
-    foreach ($lease in @(Get-LabLocalLease | Where-Object { $_.holder -eq $Holder })) {
-        try { Remove-LabLease $lease.id; Write-Host "Wino F5: released lab lease $($lease.id) of $Holder." }
-        catch { Write-Warning "Releasing lab lease $($lease.id) failed: $($_.Exception.Message)" }
-    }
-}
-
-function Get-SandboxAccountsFile([string]$Holder, [string]$Manifest) {
-    # Sandbox gets its own freshly reset pool accounts. While the lab's control API is unavailable it falls back to
-    # the shared baseline accounts so F5 keeps working.
-    Remove-SandboxLeases $Holder
-    try {
-        $lease = New-LabLease -Holder $Holder
-        Write-Host "Wino F5: leased $((@($lease.accounts) | ForEach-Object address) -join ', ') for Sandbox (lease $($lease.id))."
-        return $lease.path
-    } catch {
-        Write-Warning "Leasing lab accounts failed ($($_.Exception.Message)); Sandbox gets the shared baseline accounts."
-        return $Manifest
-    }
-}
-
 function Initialize-SandboxAccounts([string]$Root, [string]$PackageName, [switch]$Reseed, [string[]]$BuildProperties = @()) {
-    # The guest starts empty, so the lab accounts are generated inside it once per Sandbox. Credentials are DPAPI
-    # items bound to the guest user, which is why the generator runs there and not on the host.
-    $holder = Import-LabClient $Root
-    $fixtures = Get-LabManifestPath
+    # The guest starts empty, so the accounts of the local lab manifest are generated inside it once per Sandbox.
+    # Credentials are DPAPI items bound to the guest user, which is why the generator runs there and not on the host.
+    $stateRoot = if ($env:WINO_LAB_STATE) { $env:WINO_LAB_STATE } else { Join-Path $HOME '.wino-lab' }
+    $fixtures = Join-Path $stateRoot 'fixtures.json'
     if (-not (Test-Path -LiteralPath $fixtures -PathType Leaf)) {
         Write-Warning "The lab manifest $fixtures does not exist, so Sandbox starts without accounts. The owner sets it up with scripts/lab/windows/lab.ps1 manifest."
         return
@@ -242,13 +215,9 @@ function Initialize-SandboxAccounts([string]$Root, [string]$PackageName, [switch
     }
     $seeded = (Invoke-SandboxScript $probe @{ Name = $PackageName }) -eq 3
     if ($seeded -and -not $Reseed) {
-        foreach ($lease in @(Get-LabLocalLease | Where-Object { $_.holder -eq $holder })) {
-            try { $null = Update-LabLease $lease } catch { Write-Warning "Renewing lab lease $($lease.id) failed: $($_.Exception.Message)" }
-        }
         Write-Host 'Wino F5: Sandbox already has the lab accounts; keeping its data (use -Reseed to replace it).'
         return
     }
-    $accountsFile = Get-SandboxAccountsFile -Holder $holder -Manifest $fixtures
 
     Write-Host 'Wino F5: generating the lab accounts inside Sandbox.'
     $generator = Join-Path $Root 'artifacts/sandbox/generator'
@@ -259,7 +228,7 @@ function Initialize-SandboxAccounts([string]$Root, [string]$PackageName, [switch
 
     & winapp target push sandbox $generator 'wino-lab/generator' -q
     if ($LASTEXITCODE) { throw "Copying the lab generator into Sandbox failed with exit code $LASTEXITCODE." }
-    & winapp target push sandbox $accountsFile 'wino-lab/fixtures.json' -q
+    & winapp target push sandbox $fixtures 'wino-lab/fixtures.json' -q
     if ($LASTEXITCODE) { throw "Copying the lab accounts into Sandbox failed with exit code $LASTEXITCODE." }
 
     $seed = {
@@ -296,7 +265,6 @@ function Initialize-SandboxAccounts([string]$Root, [string]$PackageName, [switch
 
 function Clear-SandboxAccounts([string]$Root, [string]$PackageName) {
     Write-Host 'Wino F5: starting Sandbox without accounts; removing the guest Wino database and credentials.'
-    Remove-SandboxLeases (Import-LabClient $Root)
     $clear = {
         param([string]$Name)
         $ErrorActionPreference = 'Stop'
@@ -360,7 +328,7 @@ function Start-Wino([string]$Root, [switch]$ForceBuild, [ValidateSet('local', 's
         $reuse = -not $ForceBuild -and $checkouts.Count -eq 0 -and $saved -is [Collections.IDictionary] -and
             $saved['Inputs'] -eq $inputs -and $outputs -ne '' -and $saved['Outputs'] -eq $outputs
 
-        $profilePath = Join-Path $app 'release-profile.Debug.json'
+        $profilePath = Join-Path $Root 'branding/jaggermail/release-profile.json'
         $packageName = [string](Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Json).PackageName
         # The host app and its tray process run from the build output that Sandbox deployment also rewrites.
         Stop-WinoDebugPackage -ProfilePath $profilePath -Target local

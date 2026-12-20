@@ -23,13 +23,13 @@ namespace Wino.Mail.ViewModels.Common;
 /// </summary>
 public partial class SettingsMenuProvider(IMessenger messenger, 
     INavigationService navigationService,
-    IWinoAccountIntelligenceSnapshotService entitlementService,
-    IPlatformCapabilities platformCapabilities) :
+    IPlatformCapabilities platformCapabilities,
+    ISettingsCatalog settingsCatalog) :
     CoreBaseViewModel(messenger),
     IShellMenuProvider,
     IRecipient<ActiveSettingsPageChanged>,
     IRecipient<LanguageChanged>,
-    IRecipient<WinoIntelligenceEntitlementChanged>
+    IRecipient<IntelligenceAccessChanged>
 {
     private bool _hasRegisteredPersistentRecipients;
     private ShellMenu _shellMenu;
@@ -59,7 +59,6 @@ public partial class SettingsMenuProvider(IMessenger messenger,
         };
 
         RebuildMenuItems();
-        _ = RefreshEntitlementAsync();
     }
 
     /// <summary>
@@ -178,14 +177,8 @@ public partial class SettingsMenuProvider(IMessenger messenger,
         SetSelectedRootPage(selectedPage);
     }
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
+    public void Receive(IntelligenceAccessChanged message)
         => _ = ExecuteUIThread(RebuildMenuItems);
-
-    private async Task RefreshEntitlementAsync()
-    {
-        await entitlementService.GetEntitlementAsync().ConfigureAwait(false);
-        await entitlementService.RefreshEntitlementAsync().ConfigureAwait(false);
-    }
 
     private void RebuildMenuItems()
     {
@@ -241,9 +234,9 @@ public partial class SettingsMenuProvider(IMessenger messenger,
         SetSelectedRootPage(selectedPage);
     }
 
-    /// <summary>The shared page rule (platform capabilities).</summary>
+    /// <summary>The shared page rule (platform capabilities and available intelligence features).</summary>
     public bool IsPageAvailable(WinoPage page)
-        => SettingsPageAvailability.IsAvailable(page, platformCapabilities);
+        => page == WinoPage.SettingOptionsPage || settingsCatalog.IsVisible(page);
 
     private static SettingsShellPageMenuItem CreatePageMenuItem(SettingsSearchEntry item, IMenuItem parentMenuItem = null)
         => new(item.PageType.Value, item.Title, item.Description, item.Icon, parentMenuItem);
@@ -306,7 +299,7 @@ public partial class SettingsMenuProvider(IMessenger messenger,
         base.RegisterRecipients();
         Messenger.Register<ActiveSettingsPageChanged>(this);
         Messenger.Register<LanguageChanged>(this);
-        Messenger.Register<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Register<IntelligenceAccessChanged>(this);
     }
 
     protected override void UnregisterRecipients()
@@ -314,6 +307,6 @@ public partial class SettingsMenuProvider(IMessenger messenger,
         base.UnregisterRecipients();
         Messenger.Unregister<ActiveSettingsPageChanged>(this);
         Messenger.Unregister<LanguageChanged>(this);
-        Messenger.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Unregister<IntelligenceAccessChanged>(this);
     }
 }

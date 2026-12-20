@@ -19,7 +19,8 @@ public sealed record ResolvedPlan(
 /// One step of a plan. <see cref="DependsOn"/> and <see cref="LinkPart"/> are set when the step acts on an earlier
 /// step's result (the target is then <see cref="StepTarget.FromStep"/>). <see cref="EstimatedCount"/> is the number
 /// of items the target matched when the runtime could count them. <see cref="Permanent"/> marks a change that
-/// cannot be undone (a delete from the deleted items, emptying a folder).
+/// cannot be undone (a delete from the deleted items, emptying a folder). <see cref="PermanentCount"/> is, for a
+/// delete, how many of its items go for good (they are already in a trash folder, or are drafts).
 /// </summary>
 public sealed record ResolvedStep(
     int N,
@@ -32,7 +33,8 @@ public sealed record ResolvedStep(
     bool NeedsConfirmation,
     string? Gloss,
     int? EstimatedCount,
-    bool Permanent = false);
+    bool Permanent = false,
+    int? PermanentCount = null);
 
 public enum RiskLevel
 {

@@ -11,12 +11,10 @@ using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Helpers;
 using Wino.Core.Integration.Processors;
-using Wino.Core.PushRelay;
 using Wino.Core.Services;
 using Wino.Providers.Outlook.Authentication;
 using Wino.Providers.Outlook.Integration.Processors;
 using Wino.Providers.Outlook.Interfaces;
-using Wino.Providers.Outlook.PushRelay;
 using Wino.Providers.Outlook.Services;
 using Wino.Providers.Outlook.Synchronizers;
 using Wino.Providers.Outlook.Synchronizers.Errors.Outlook;
@@ -67,7 +65,6 @@ public sealed class OutlookProviderModule(
         RemovesDeclinedEvents = true,
         AppliesMailSynchronizationRange = true,
         SupportsMailSynchronizationRangeChange = true,
-        LiveCoverage = LiveCoverageKind.RelayMailbox,
         MimeBackfillPerMinute = 60,
         // Exchange Online writes its results without an authserv-id, as the topmost field.
         AuthenticationResultsTrust = AuthenticationResultsTrust.TopMost
@@ -107,11 +104,6 @@ public static class OutlookProviderRegistration
             provider.GetRequiredService<IPictureStorageService>(),
             provider.GetService<ITaskService>(),
             provider.GetService<ICardDavSynchronizationEngine>()));
-
-        services.AddSingleton<IPushRelayMailboxRegistrationBuilder>(provider => new GraphPushRelayMailboxRegistrationBuilder(
-            provider.GetRequiredService<IAuthenticationProvider>(),
-            provider.GetRequiredService<RelayWellKnownCache>(),
-            provider.GetRequiredService<PushRelayAppManagedRegistrationStore>()));
 
         services.AddTransient<IOutlookChangeProcessor, OutlookChangeProcessor>();
         services.AddSingleton<IMicrosoftUserRealmService, MicrosoftUserRealmService>();

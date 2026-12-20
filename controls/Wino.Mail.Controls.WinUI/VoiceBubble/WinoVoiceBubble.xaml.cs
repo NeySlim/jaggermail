@@ -124,13 +124,25 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
     [GeneratedDependencyProperty(DefaultValue = "")]
     public partial string ComposePlaceholder { get; set; }
 
-    /// <summary>Shows the microphone button while composing.</summary>
-    [GeneratedDependencyProperty(DefaultValue = true)]
+    /// <summary>Shows the microphone button while composing. Off unless the host turns dictation on.</summary>
+    [GeneratedDependencyProperty(DefaultValue = false)]
     public partial bool CanSwitchToVoice { get; set; }
 
-    /// <summary>A short line under the request, for example that the spoken requests are used up.</summary>
-    [GeneratedDependencyProperty]
-    public partial string? InputNotice { get; set; }
+    /// <summary>What is happening while <see cref="VoiceBubbleState.Analyzing"/>, shown above a visible Cancel button.</summary>
+    [GeneratedDependencyProperty(DefaultValue = "")]
+    public partial string WorkingText { get; set; }
+
+    /// <summary>The label and accessible name of the bubble's Cancel controls.</summary>
+    [GeneratedDependencyProperty(DefaultValue = "Cancel")]
+    public partial string CancelText { get; set; }
+
+    /// <summary>The accessible name and tooltip of the send button.</summary>
+    [GeneratedDependencyProperty(DefaultValue = "Send")]
+    public partial string SendText { get; set; }
+
+    /// <summary>The accessible name of the button that closes a failure.</summary>
+    [GeneratedDependencyProperty(DefaultValue = "Dismiss")]
+    public partial string DismissText { get; set; }
 
     /// <summary>The final words heard so far. The host updates it as the live transcription arrives.</summary>
     [GeneratedDependencyProperty]
@@ -195,6 +207,9 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
 
     /// <summary>The user confirmed the plan.</summary>
     public event EventHandler? ConfirmRequested;
+
+    private const long ConfirmationGuardMilliseconds = 600;
+    private long _confirmationShownAt;
 
     /// <summary>The user asked to listen again after a failure.</summary>
     public event EventHandler? RetryRequested;
@@ -329,11 +344,13 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
 
     partial void OnCanSwitchToVoiceChanged(bool newValue) => UpdateComposeChrome();
 
-    partial void OnInputNoticeChanged(string? newValue)
+    partial void OnWorkingTextChanged(string newValue)
     {
-        UpdateComposeChrome();
-        if (_isLoaded && _isShown)
+        WorkingTextBlock.Text = newValue ?? string.Empty;
+        if (_isShown && _presentedState == VoiceBubbleState.Analyzing)
+        {
             Resize(animate: true);
+        }
     }
 
     partial void OnInterimTranscriptChanged(string? newValue) => RefreshTranscript();
@@ -520,9 +537,6 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
     {
         var composing = _presentedState == VoiceBubbleState.Composing;
         MicButton.Visibility = composing && CanSwitchToVoice ? Visibility.Visible : Visibility.Collapsed;
-        var notice = InputNotice;
-        InputNoticeText.Text = notice ?? string.Empty;
-        InputNoticeText.Visibility = composing && !string.IsNullOrWhiteSpace(notice) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ComposeBoxPreviewKeyDown(object sender, KeyRoutedEventArgs e)
@@ -645,8 +659,11 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
 
         if (state == VoiceBubbleState.Confirmation)
         {
-            var confirmButton = HasSteps ? StepsConfirmButton : InlineConfirmButton;
-            confirmButton.Focus(FocusState.Programmatic);
+            // Focus goes to No, never to Yes: Enter, Space or a double click must not confirm a plan, or pass the second
+            // confirmation of a step that cannot be undone, before the user has read it. Yes is also deaf for a moment.
+            _confirmationShownAt = Environment.TickCount64;
+            var declineButton = HasSteps ? StepsDeclineButton : InlineDeclineButton;
+            declineButton.Focus(FocusState.Programmatic);
         }
         else if (state == VoiceBubbleState.Question)
         {
@@ -711,6 +728,13 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
         if (state == VoiceBubbleState.Analyzing)
         {
             StartDots();
+
+            // The compose box is gone: Cancel takes the focus so the keyboard (and Escape) still reach the bubble.
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_presentedState == VoiceBubbleState.Analyzing)
+                    WorkingCancelButton.Focus(FocusState.Programmatic);
+            });
         }
         else
         {
@@ -1265,9 +1289,27 @@ public sealed partial class WinoVoiceBubble : UserControl, IVoiceBubbleView
 
     private void CancelButtonClicked(object sender, RoutedEventArgs e) => CancelRequested?.Invoke(this, EventArgs.Empty);
 
-    private void ConfirmButtonClicked(object sender, RoutedEventArgs e) => ConfirmRequested?.Invoke(this, EventArgs.Empty);
+    private void ConfirmButtonClicked(object sender, RoutedEventArgs e)
+    {
+        if (Environment.TickCount64 - _confirmationShownAt < ConfirmationGuardMilliseconds)
+        {
+            return;
+        }
+
+        ConfirmRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     private void DeclineButtonClicked(object sender, RoutedEventArgs e) => CancelRequested?.Invoke(this, EventArgs.Empty);
+
+    // The one-line question ("Remember …?") can follow a result while the user is still typing: Enter answers neither
+    // Yes nor No there. A click, Space on a focused button or Escape still answer.
+    private void InlineConfirmationPanelPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+        }
+    }
 
     private void RetryButtonClicked(object sender, RoutedEventArgs e) => RetryRequested?.Invoke(this, EventArgs.Empty);
 

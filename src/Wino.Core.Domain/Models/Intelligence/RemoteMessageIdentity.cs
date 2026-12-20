@@ -10,6 +10,13 @@ namespace Wino.Core.Domain.Models.Intelligence;
 /// </summary>
 public static class RemoteMessageIdentity
 {
+    /// <summary>
+    /// Whether messages of this kind of account get an identity, and so can be sorted. POP3 and Exchange cannot: their
+    /// mail never reaches the classifier, so their sorting switch stays off.
+    /// </summary>
+    public static bool IsSupported(MailProviderType providerType)
+        => providerType is MailProviderType.Outlook or MailProviderType.Gmail or MailProviderType.IMAP4;
+
     public static string? TryCreate(MailCopy? mail)
     {
         var account = mail?.AssignedAccount;

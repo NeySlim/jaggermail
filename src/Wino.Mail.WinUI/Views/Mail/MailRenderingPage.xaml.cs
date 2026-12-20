@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -1023,6 +1024,28 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
         _intelligence.SummaryCompleted += (requestId, summary) => IntelligenceHeader.CompleteSummary(requestId, summary);
         _intelligence.SummaryFailed += requestId => IntelligenceHeader.FailRequest(requestId);
     }
+
+    /// <summary>The shared presenter, for the compiled bindings of the translation bars and the key-sentences card.</summary>
+    public WinoIntelligenceHeaderPresenter Intelligence => _intelligence;
+
+    public string KeySentencesGlyph { get; } = WinoIconGlyphs.GetGlyph(WinoIconGlyph.TextQuote);
+
+    // The header shows the line of a shown translation; this bar carries an error, or a cancel when none is shown.
+    public bool IsTranslationOutcomeOpen(string statusText, bool hasError, bool hasResult, bool isBusy, bool isDownloading, bool isConsentVisible)
+        => !string.IsNullOrWhiteSpace(statusText)
+            && !isBusy
+            && !isDownloading
+            && !isConsentVisible
+            && (hasError || !hasResult);
+
+    public InfoBarSeverity GetTranslationOutcomeSeverity(bool hasError)
+        => hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
+
+    public Visibility GetTranslatedOnDeviceVisibility(bool isTranslatedOnDevice, bool isApplied, bool hasError)
+        => isTranslatedOnDevice && isApplied && !hasError ? Visibility.Visible : Visibility.Collapsed;
+
+    // A concrete collection type that the WinRT projection already knows (see WinRTExposedTypes.cs).
+    public ObservableCollection<string> ToKeySentenceItems(string[]? sentences) => new(sentences ?? []);
 
     private Task LoadIntelligenceContextAsync()
         => _intelligence.OnHtmlRendered(_currentRenderedHtml, ViewModel.Subject, ViewModel.FromAddress, ViewModel.CreationDate);

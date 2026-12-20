@@ -141,7 +141,7 @@ After the stable artwork changes, regenerate it with `python scripts/development
 The Debug package has its own LocalState, so it starts without accounts and never migrates publisher data.
 It does not check for Store updates. Shared protocols (`wino:`, `mailto:`, `google.pw.oauth2:`) and file types are
 registered by every installed Wino package, so Windows may ask which app opens a sign-in redirect.
-To build Debug under the Store identity, for example to test Store add-ons, pass `-p:WinoDebugIdentity=false`;
+To build Debug under the Store identity, pass `-p:WinoDebugIdentity=false`;
 that build replaces a Store installation, so only use it on a machine without one.
 
 WinApp activates the registered package. It does not launch an unpackaged executable.
@@ -305,19 +305,6 @@ winapp ui record -a Wino.Mail.WinUI --duration-sec 20
 ```
 
 `inspect` and `search` resolve element slugs from the accessibility tree, so every interactive control needs an accessible name (`scripts/maintenance/windows/audit-xaml-accessibility.ps1` reports the gaps). Use `send-keys --via send-input` for text boxes and the editor, and set `WINAPP_UI_WORKFLOW_ID` so a burst of commands counts as one workflow. Keep the checks ad hoc: no test scripts or suites in the repository, and no `winapp ui` audits as a build gate. Attach the screenshots or recording to the report, and say what was clicked and what was observed. Sandbox execution (`--on sandbox`) is optional and not required for routine checks.
-
-## Wino Account sign-in with Microsoft, Google and Apple
-
-The Wino Account login and registration dialogs offer Sign in with Microsoft, Google and Apple under an "or" rule, Microsoft first. Every provider runs the API's browser flow on Windows; the app never embeds a provider SDK.
-
-1. The dialog calls `IWinoAccountExternalSignInService` (`WinoAccountExternalSignInService` in `Wino.Services`), which asks `IWinoAccountApiClient.GetExternalSignInAuthorizationUri` for the start page: `https://winomail.app/auth/{provider}` against the production API, or `api/v1/auth/{provider}/authorize` against a local API.
-2. `WindowsBrowserAuthBroker` (`Wino.Platform.Windows/Authentication`) registers a wait in `WindowsExternalAuthCallbacks` and opens that page with `IExternalLauncher`, the same launcher the Gmail sign-in uses.
-3. The API finishes with the provider and redirects to `wino://auth-complete?code=…` (or `?errorCode=…`). The existing `wino` protocol registration in `Package.appxmanifest` activates the app; single-instancing redirects the activation to the running instance, and `AppActivationHandler` routes it as `WinoAccountAuthCallbackProtocol` to `App.WinoAccountAuthActivation`, which delivers the address to the waiting broker. A callback with nothing waiting (a stale browser tab) just shows the shell.
-4. The service parses the callback with `WinoAccountExternalAuth.ParseCallback` and finishes with `IWinoAccountProfileService.CompleteExternalSignInAsync`, which persists and announces the account exactly like a password login.
-
-The wait gives up after `WinoAccountExternalAuth.CompletionCodeLifetime` (two minutes, the API's completion-code lifetime). Closing the dialog cancels the wait; the browser tab stays open. A dismissed or cancelled flow shows no error (`WinoAccountClientErrorCodes.SignInCancelled`). Error codes map to text in `WinoAccountAuthErrorTranslator` (`Wino.Core.Domain`), shared with the other heads.
-
-Verify manually in the lab: each button opens the default browser, the redirect returns to the running app and the dialog closes signed in, and Cancel during the wait leaves no stuck busy state. The protocol is only registered for the packaged app, so an unpackaged run cannot complete the flow.
 
 ## Release and maintenance
 

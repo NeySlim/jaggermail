@@ -15,7 +15,7 @@ using Wino.Presentation.Linux;
 namespace Wino.Mail.Linux.Views.Settings;
 
 /// <summary>
-/// Manage accounts (Windows AccountManagementPage, macOS order): Add account and the account-limit card, Import from other mail clients, Link and
+/// Manage accounts (Windows AccountManagementPage, macOS order): Add account, Import from other mail clients, Link and
 /// Reorder, the accounts with their icon, capabilities, address and attention state, then the account groups with
 /// their accounts. A row opens the account details; a group opens the account group page.
 /// </summary>
@@ -32,7 +32,6 @@ internal sealed class ManageAccountsPage(AccountManagementViewModel viewModel, W
         var vm = ViewModel;
 
         AddGroup(null, Settings.Command(Translator.Buttons_AddAccount, null, WinoIconGlyph.Add, vm.AddNewAccountCommand));
-        Settings.Visible(PurchaseGroup().Root, vm, nameof(vm.IsUpgradePanelVisible), static s => s.IsUpgradePanelVisible);
 
         var manage = AddGroup(null,
             Settings.Command(Translator.MailClientImport_Title, Translator.MailClientImport_Description, WinoIconGlyph.ArrowDownload, vm.ImportFromOtherMailClientsCommand),
@@ -59,36 +58,6 @@ internal sealed class ManageAccountsPage(AccountManagementViewModel viewModel, W
     {
         WinoAppearance.Changed.Remove(this);
         return base.DeactivateAsync();
-    }
-
-    private WinoSettingsGroup PurchaseGroup()
-    {
-        var vm = ViewModel;
-        var channels = WinoSettingsRows.Action(Translator.WinoUpgradeDescription, null, WinoIconGlyph.PersonSquare);
-        Settings.Subtitle(channels, vm, nameof(vm.PurchaseChannelsDescription), static s => s.PurchaseChannelsDescription);
-        Settings.Bind(vm, nameof(vm.UpgradePanelDescription), static s => s.UpgradePanelDescription, text => channels.SetTitle(text ?? string.Empty));
-
-        var usage = WinoSettingsRows.Action(string.Empty);
-        var meter = Gtk.ProgressBar.New();
-        meter.SetValign(Gtk.Align.Center);
-        meter.SetSizeRequest(160, -1);
-        WinoA11y.Label(meter, Translator.WinoUpgradeDescription);
-        WinoSettingsRows.Suffix(usage, meter);
-        Settings.Visible(usage, vm, nameof(vm.IsAccountUsageVisible), static s => s.IsAccountUsageVisible);
-        void Update()
-        {
-            usage.SetTitle(vm.UsedAccountsString);
-            meter.SetFraction(vm.FREE_ACCOUNT_COUNT <= 0 ? 0 : Math.Min(1, (double)vm.UsedAccountCount / vm.FREE_ACCOUNT_COUNT));
-            SetClass(meter, "error", vm.IsAccountCreationBlocked);
-            SetClass(meter, "warning", !vm.IsAccountCreationBlocked && vm.IsAccountCreationAlmostOnLimit);
-        }
-        Settings.Bind(vm, nameof(vm.UsedAccountsString), static s => s.UsedAccountsString, _ => Update());
-        Settings.Bind(vm, nameof(vm.IsAccountCreationBlocked), static s => s.IsAccountCreationBlocked, _ => Update());
-        Settings.Bind(vm, nameof(vm.HasUnlimitedAccountProduct), static s => s.HasUnlimitedAccountProduct, _ => Update());
-
-        var purchase = WinoSettingsRows.Action(Translator.WinoUpgradeDialog_Title, Translator.WinoUpgradeDialog_Description);
-        WinoSettingsRows.Suffix(purchase, Settings.Button(Translator.WinoUpgradeButton, vm.UpgradeCommand, suggested: true, icon: WinoIconGlyph.Sparkle));
-        return Page.AddGroup(null, null, channels, usage, purchase);
     }
 
     private void Rebuild()
@@ -198,11 +167,5 @@ internal sealed class ManageAccountsPage(AccountManagementViewModel viewModel, W
             if (account.Account is not null) row.AddRow(AccountRow(account, rows));
         }
         return row;
-    }
-
-    private static void SetClass(Gtk.Widget widget, string name, bool on)
-    {
-        if (on) widget.AddCssClass(name);
-        else widget.RemoveCssClass(name);
     }
 }

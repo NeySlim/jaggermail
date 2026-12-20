@@ -106,9 +106,9 @@ public sealed class LocalMailAnalysisService : ILocalMailAnalysisService, IStart
         _availability.StateChanged += AvailabilityChanged;
         if (AnalysesStoredMail)
         {
-            _messenger.Register<WinoIntelligenceEntitlementChanged>(this, static (recipient, message) =>
+            _messenger.Register<IntelligenceAccessChanged>(this, static (recipient, message) =>
             {
-                if (!message.Entitlement.CanConsumeQuota)
+                if (!message.Available.HasFlag(IntelligenceFeatures.Classification))
                     _ = ((LocalMailAnalysisService)recipient).CoverageEndedAsync(null);
             });
             _messenger.Register<IntelligenceVisibilityChanged>(this, static (recipient, message) =>
@@ -181,7 +181,7 @@ public sealed class LocalMailAnalysisService : ILocalMailAnalysisService, IStart
                     return analysis;
             }
 
-            if (await _availability.GetStateAsync().ConfigureAwait(false) != LocalAiState.Available)
+            if (!_availability.IsAvailable)
                 return null;
 
             var labelFree = await GetLabelFreeIdsAsync(accountId, copies, _lifetime.Token).ConfigureAwait(false);
@@ -477,7 +477,7 @@ public sealed class LocalMailAnalysisService : ILocalMailAnalysisService, IStart
     {
         try
         {
-            if (await _availability.GetStateAsync(_lifetime.Token).ConfigureAwait(false) != LocalAiState.Available)
+            if (!_availability.IsAvailable)
                 return;
 
             foreach (var account in await _accounts.GetAccountsAsync().ConfigureAwait(false))
@@ -602,7 +602,7 @@ public sealed class LocalMailAnalysisService : ILocalMailAnalysisService, IStart
     {
         var captures = copies
             .SelectMany(static copy => copy.Folders.Select(folder =>
-                AutomaticIndexingSelection.TryCapture(copy.RemoteMessageId, folder.RemoteFolderId, folder.SpecialFolderType)))
+                AutomaticIndexingSelection.TryCapture(copy.RemoteMessageId, folder.RemoteFolderId, folder.SpecialFolderType, copy.CreationDate)))
             .OfType<SynchronizedMailCapture>()
             .ToList();
 
@@ -642,7 +642,7 @@ public sealed class LocalMailAnalysisService : ILocalMailAnalysisService, IStart
     }
 
     /// <summary>
-    /// Mail analysed while Wino Intelligence covered it has no labels. When the subscription or its allowance ends
+    /// Mail analysed while the classifier covered it has no labels. When classification stops being available
     /// (<paramref name="accountId"/> null), or the account's indexing settings change, the account's swept pack version
     /// is cleared, so the next sweep gives the mail Intelligence no longer covers its local labels.
     /// </summary>

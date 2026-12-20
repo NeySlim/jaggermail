@@ -5,7 +5,7 @@ using Wino.Core.Domain.Enums;
 
 namespace Wino.Agent.Runtime.Policy;
 
-/// <summary>Deterministic risk and confirmation per step, after resolution (plan 4.6).</summary>
+/// <summary>Deterministic risk and confirmation per step, after resolution (plan 4.6): every step that changes anything is confirmed.</summary>
 public static class PlanPolicy
 {
     public sealed record Assessment(RiskLevel Risk, bool NeedsConfirmation, bool Permanent);
@@ -20,7 +20,8 @@ public static class PlanPolicy
         {
             AgentAction.SearchMail or AgentAction.FindEvents or AgentAction.FindTasks or AgentAction.FindContacts or AgentAction.Summarize
                 or AgentAction.Translate or AgentAction.CopyCode or AgentAction.AnalyzeMail or AgentAction.SyncMail or AgentAction.SyncFolder
-                or AgentAction.Undo or AgentAction.JoinMeeting => RiskLevel.None,
+                or AgentAction.JoinMeeting => RiskLevel.None,
+            AgentAction.Undo => RiskLevel.Low,
 
             AgentAction.MarkRead or AgentAction.MarkUnread => n >= 200 ? RiskLevel.High : RiskLevel.Low,
             AgentAction.Flag or AgentAction.Unflag or AgentAction.Pin or AgentAction.Unpin or AgentAction.Categorize or AgentAction.Uncategorize
@@ -50,7 +51,9 @@ public static class PlanPolicy
         if (action == AgentAction.EmptyFolder) permanent = true;
         // Any data change across every account is High.
         if (risk is RiskLevel.Low or RiskLevel.Medium && allAccounts && !ActionCatalog.Creates(action) && !ActionCatalog.IsFind(action) && n >= 20) risk = RiskLevel.High;
-        return new Assessment(risk, risk == RiskLevel.High, permanent);
+        // Nothing that changes, sends or deletes runs before the user has seen the resolved step and confirmed it; only
+        // showing, searching and syncing run at once. High risk adds a second confirmation in the app.
+        return new Assessment(risk, risk != RiskLevel.None, permanent);
     }
 
     private static bool DeletesFromTrash(StepTarget target, DomainIndex index, out bool permanent)

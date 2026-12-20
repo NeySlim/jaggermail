@@ -107,9 +107,9 @@ public class SynchronizerFactory : ISynchronizerFactory
     }
 
     /// <summary>
-    /// Desktop IMAP and Exchange never go through the relay, so their own listener (IMAP IDLE, Exchange notifications)
-    /// is what makes them instant. It runs in both sync methods, as it did before the relay existed; the timer stays the
-    /// safety net. The sync coordinator reads its state to decide which accounts the timer may skip.
+    /// IMAP and Exchange accounts have their own listener (IMAP IDLE, Exchange notifications), which is what makes them
+    /// instant; the timer stays the safety net. The sync coordinator reads its state to decide which accounts the
+    /// inbox timer may skip.
     /// </summary>
     private IWinoSynchronizerBase CreateAndCache(MailAccount account)
     {

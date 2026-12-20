@@ -5,8 +5,8 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>Wino.Mail.WinUI</RootNamespace>
     <!-- Version-resource strings. Windows labels the tray icon in Settings > Taskbar with FileDescription. -->
-    <AssemblyTitle>Wino Mail</AssemblyTitle>
-    <Product>Wino Mail</Product>
+    <AssemblyTitle>Jaggermail</AssemblyTitle>
+    <Product>Jaggermail</Product>
     <Company>Burak Kaan Köse</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
@@ -209,13 +209,12 @@
     <Content Include="Assets\WhatsNew\*.json" />
     <!-- The macOS and Linux pictures ship only with those apps. -->
     <Content Remove="Assets\WhatsNew\macos\**;Assets\WhatsNew\linux\**" />
-    <Content Include="Assets\Intelligence\*.mp4" />
     <Content Include="Assets\AppEntries\Mail.svg" />
     <Content Include="Assets\AppEntries\ToDo.svg" />
     <Content Include="Assets\AppEntries\Calendar.svg" />
     <Content Include="Assets\AppEntries\People.svg" />
     <Content Include="release-profile.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(WinoDebugIdentity)' != 'true'" />
-    <Content Include="release-profile.Debug.json" Link="release-profile.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(WinoDebugIdentity)' == 'true'" />
+    <Content Include="$(WinoForkProfile)" Link="release-profile.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(WinoDebugIdentity)' == 'true'" />
     <Content Include="Assets\Wino_Icon.ico" />
     <Content Include="Assets\Wino_Icon_Unread.ico" />
     <Content Include="Assets\WinoLogo.png" />
@@ -291,7 +290,6 @@
 	<PackageReference Include="Microsoft.Identity.Client" />
 	  
 	<PackageReference Include="ColorHashSharp" />
-	<PackageReference Include="Sentry.Serilog" />
 	<PackageReference Include="Serilog.Extensions.Logging" />
 	<PackageReference Include="sqlite-net-pcl" />
 	<PackageReference Include="EmailValidation" />
@@ -317,7 +315,6 @@
 	<ProjectReference Include="..\..\controls\Wino.Mail.Controls.Core\Wino.Mail.Controls.Core.csproj" />
 	<ProjectReference Include="..\Wino.Services\Wino.Services.csproj" />
 	<ProjectReference Include="..\Wino.Mail.Search\Wino.Mail.Search.csproj" />
-	<ProjectReference Include="..\Wino.PushRelay.Socket\Wino.PushRelay.Socket.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Build the notification and widget hosts before the app's packaging target publishes them. -->
@@ -517,14 +514,15 @@
   </PropertyGroup>
 
   <!--
-    Debug builds install as WinoMail.Debug with plum (#6D214F) artwork, beside the Store, Beta and Sideload packages.
-    Pass -p:WinoDebugIdentity=false to build Debug under the Store identity, for example to test Store add-ons.
+    Every build of this fork installs as Jaggermail, beside the official Wino packages, with the names, class IDs and
+    artwork in branding/jaggermail. Pass -p:WinoDebugIdentity=false to build under the upstream Store identity.
   -->
   <PropertyGroup>
-    <WinoDebugIdentity Condition="'$(WinoDebugIdentity)' == '' and '$(Configuration)' == 'Debug'">true</WinoDebugIdentity>
-    <WinoDebugIdentity Condition="'$(Configuration)' != 'Debug'">false</WinoDebugIdentity>
+    <WinoDebugIdentity Condition="'$(WinoDebugIdentity)' == ''">true</WinoDebugIdentity>
+    <WinoForkRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..', 'branding', 'jaggermail'))</WinoForkRoot>
+    <WinoForkProfile>$(WinoForkRoot)release-profile.json</WinoForkProfile>
     <WinoDebugManifest>$(BaseIntermediateOutputPath)WinoDebugIdentity\Package.appxmanifest</WinoDebugManifest>
-    <WinoDebugAssetsRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..', 'scripts', 'development', 'windows', 'DebugAssets'))</WinoDebugAssetsRoot>
+    <WinoDebugAssetsRoot>$(WinoForkRoot)</WinoDebugAssetsRoot>
     <WinoPackageProfileScript>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', '..', 'scripts', 'release', 'windows', 'WinoPackageProfile.ps1'))</WinoPackageProfileScript>
   </PropertyGroup>
 
@@ -535,14 +533,14 @@
   </ItemGroup>
 
   <Target Name="WinoGenerateDebugManifest" BeforeTargets="PrepareForBuild" Condition="'$(WinoDebugIdentity)' == 'true'"
-          Inputs="Package.appxmanifest;release-profile.Debug.json;$(WinoPackageProfileScript)" Outputs="$(WinoDebugManifest)">
-    <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(WinoPackageProfileScript)&quot; -ManifestPath &quot;$(MSBuildProjectDirectory)\Package.appxmanifest&quot; -ProfilePath &quot;$(MSBuildProjectDirectory)\release-profile.Debug.json&quot; -OutputPath &quot;$(WinoDebugManifest)&quot;" />
+          Inputs="Package.appxmanifest;$(WinoForkProfile);$(WinoPackageProfileScript)" Outputs="$(WinoDebugManifest)">
+    <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(WinoPackageProfileScript)&quot; -ManifestPath &quot;$(MSBuildProjectDirectory)\Package.appxmanifest&quot; -ProfilePath &quot;$(WinoForkProfile)&quot; -OutputPath &quot;$(WinoDebugManifest)&quot;" />
     <ItemGroup>
       <FileWrites Include="$(WinoDebugManifest)" />
     </ItemGroup>
   </Target>
 
-  <!-- Replace each packaged branding file that has a Debug counterpart; the package path stays the same. -->
+  <!-- Replace each packaged branding file that has a fork counterpart; the package path stays the same. -->
   <Target Name="WinoUseDebugArtwork" BeforeTargets="AssignTargetPaths" Condition="'$(WinoDebugIdentity)' == 'true'">
     <ItemGroup>
       <_WinoStableArtwork Include="@(Content)" Condition="Exists('$(WinoDebugAssetsRoot)%(Identity)')" />

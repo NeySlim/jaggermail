@@ -26,12 +26,6 @@ internal interface IWhatsNewPresenter
     Task ShowAsync();
 }
 
-/// <summary>Opens the Wino Account popover or sign-in from the header button. Optional.</summary>
-internal interface IWinoAccountPresenter
-{
-    void Show(Gtk.Widget anchor);
-}
-
 /// <summary>A search target that shows suggestions under the header entry. Called on the main thread.</summary>
 internal interface IShellSearchSuggestionTarget
 {

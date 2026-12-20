@@ -13,7 +13,6 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" />
 		<PackageReference Include="EmailValidation" />
 		<PackageReference Include="TimePeriodLibrary.NET" />
-		<PackageReference Include="Sentry.Serilog" />
 		<PackageReference Include="MimeKit" />
 	</ItemGroup>
 	<ItemGroup>

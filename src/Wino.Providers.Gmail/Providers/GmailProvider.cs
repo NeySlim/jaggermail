@@ -11,13 +11,11 @@ using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Helpers;
 using Wino.Core.Integration.Processors;
-using Wino.Core.PushRelay;
 using Wino.Core.Services;
 using Wino.Providers.Gmail.Authentication;
 using Wino.Providers.Gmail.Google;
 using Wino.Providers.Gmail.Integration.Processors;
 using Wino.Providers.Gmail.Interfaces;
-using Wino.Providers.Gmail.PushRelay;
 using Wino.Providers.Gmail.Services;
 using Wino.Providers.Gmail.Synchronizers;
 using Wino.Providers.Gmail.Synchronizers.Errors.Gmail;
@@ -61,7 +59,6 @@ public sealed class GmailProviderModule(
         TracksMailChangesPerAccount = true,
         RunsLocalMailRules = true,
         SendsReadReceipts = true,
-        LiveCoverage = LiveCoverageKind.RelayMailbox,
         MimeBackfillPerMinute = 120,
         AuthenticationResultsTrust = AuthenticationResultsTrust.AuthServId,
         TrustedAuthServId = "mx.google.com",
@@ -100,11 +97,6 @@ public static class GmailProviderRegistration
             provider.GetRequiredService<IPictureStorageService>(),
             provider.GetService<ITaskService>(),
             provider.GetService<ICardDavSynchronizationEngine>()));
-
-        services.AddSingleton<IPushRelayMailboxRegistrationBuilder>(provider => new GmailPushRelayMailboxRegistrationBuilder(
-            provider.GetRequiredService<IAuthenticationProvider>(),
-            provider.GetRequiredService<RelayWellKnownCache>(),
-            provider.GetRequiredService<PushRelayAppManagedRegistrationStore>()));
 
         services.AddTransient<IGmailChangeProcessor, GmailChangeProcessor>();
         services.AddSingleton<IGoogleMailboxProfileService, GoogleMailboxProfileService>();

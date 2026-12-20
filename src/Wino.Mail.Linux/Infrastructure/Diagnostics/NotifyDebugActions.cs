@@ -13,7 +13,7 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 /// <summary>
 /// <c>debug-notify</c> <c>as</c> (PL-02): mail n|text (test notifications for the n newest Inbox mails, or the newest
 /// whose subject contains text), new n (the new-mail path with the n newest, summary rules included), reminder [text],
-/// attention, task, people, live, last [n] (the sent requests with their buttons and targets), respond id|last
+/// attention, task, people, last [n] (the sent requests with their buttons and targets), respond id|last
 /// default|index (activates the response action with that request's stored target, the path a notification server
 /// takes), withdrawn. One log line <c>Debug action debug-notify &lt;verb&gt;: &lt;result&gt;</c>; a last argument
 /// ending in .txt also receives it.
@@ -46,11 +46,10 @@ internal static class NotifyDebugActions
                 "task" => await TaskAsync(builder),
                 "task-reminder" => await TaskReminderAsync(provider, builder, rest),
                 "people" => await PeopleAsync(builder),
-                "live" => await LiveAsync(builder),
                 "last" => Last(builder, rest.Length > 0 ? int.Parse(rest[0], CultureInfo.InvariantCulture) : 1),
                 "respond" => Respond(provider, builder, rest),
                 "withdrawn" => string.Join(", ", builder.Withdrawn),
-                _ => "verbs: mail, new, reminder, attention, task, task-reminder, people, live, last, respond, withdrawn",
+                _ => "verbs: mail, new, reminder, attention, task, task-reminder, people, last, respond, withdrawn",
             };
         }
         catch (Exception exception)
@@ -123,13 +122,6 @@ internal static class NotifyDebugActions
     private static async Task<string> PeopleAsync(LinuxNotificationBuilder builder)
     {
         await builder.CreateTestPeopleNotificationAsync(new Wino.Core.Domain.Entities.Shared.AccountContact { Id = Guid.NewGuid(), DisplayName = "PL02 person" });
-        await Task.Delay(200);
-        return Last(builder, 1);
-    }
-
-    private static async Task<string> LiveAsync(LinuxNotificationBuilder builder)
-    {
-        await builder.CreateLiveNotificationsTestNotificationAsync();
         await Task.Delay(200);
         return Last(builder, 1);
     }

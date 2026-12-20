@@ -24,11 +24,6 @@ public static class CoreContainerSetup
         services.AddSingleton<SynchronizerFactory>();
         services.AddSingleton<ITaskTransferService, TaskTransferService>();
         services.AddSingleton<ISynchronizerFactory>(provider => provider.GetRequiredService<SynchronizerFactory>());
-
-        // Relay registrations the app manages itself (Gmail watch, Graph subscription). IMAP's builder lives in Wino.Services.
-        services.AddSingleton<Wino.Core.PushRelay.PushRelayAppManagedRegistrationStore>();
-        services.AddSingleton<IPushRelayAppManagedRegistrationStore>(provider => provider.GetRequiredService<Wino.Core.PushRelay.PushRelayAppManagedRegistrationStore>());
-        services.AddSingleton<Wino.Core.PushRelay.RelayWellKnownCache>(provider => new Wino.Core.PushRelay.RelayWellKnownCache(provider.GetRequiredService<IPushRelayClient>()));
         services.AddSingleton<ModeSynchronizerFactory>();
         services.AddSingleton<IMailSynchronizerFactory>(provider => provider.GetRequiredService<ModeSynchronizerFactory>());
         services.AddSingleton<ICalendarSynchronizerFactory>(provider => provider.GetRequiredService<ModeSynchronizerFactory>());
@@ -67,13 +62,8 @@ public static class CoreContainerSetup
             () => provider.GetRequiredService<IKeyboardShortcutService>(),
             () => provider.GetRequiredService<Wino.Services.AccountProfilePictureMaintenance>(),
             () => provider.GetRequiredService<Wino.Services.AccountSenderPictureDirectory>(),
-            () => provider.GetRequiredService<IWinoAccountIntelligenceSnapshotService>(),
             () => provider.GetRequiredService<IMailIntelligenceCoordinator>(),
-            () => provider.GetRequiredService<Wino.Services.IntelligenceResultKeyLifecycle>(),
-            () => provider.GetRequiredService<IPushRelayRegistrationService>(),
-            () => provider.GetService<IRelaySocketCoordinator>(),
             () => provider.GetRequiredService<ISyncCoordinator>(),
-            () => provider.GetService<IAppPolicyAcceptanceSyncService>(),
             () => provider.GetServices<IStartupInitializer>(),
             () => provider.GetService<ICredentialStoreMigrationService>(),
             () => provider.GetRequiredService<ScheduledSendDispatcher>(),
@@ -98,6 +88,7 @@ public static class CoreContainerSetup
         // One executor per app: the platform sets its window host on it (AgentPlanExecutor.Host) when the shell is up.
         services.AddSingleton<Services.Assistant.AgentPlanExecutor>();
         services.AddSingleton<Wino.Agent.Runtime.Ports.IAgentPlanExecutor>(provider => provider.GetRequiredService<Services.Assistant.AgentPlanExecutor>());
+        services.AddSingleton<Wino.Agent.Runtime.Ports.IAgentMailMatcher>(provider => provider.GetRequiredService<Services.Assistant.AgentPlanExecutor>());
         services.AddTransient<IMailFilterExecutor, MailFilterExecutor>();
         services.AddSingleton<ISenderBlockService, SenderBlockService>();
         services.AddTransient<IMailFilterProviderService, MailFilterProviderService>();
@@ -128,7 +119,6 @@ public static class CoreContainerSetup
         // The ICS calendar store that CalDAV, local calendars and mail invitations write through for every provider.
         services.AddTransient<ICalDavChangeProcessor, CalDavChangeProcessor>();
 
-        // Wino.Core references no provider project. Every host registers the providers directly after this call,
-        // Gmail before Outlook, so the relay registration builders keep their order.
+        // Wino.Core references no provider project. Every host registers the providers directly after this call.
     }
 }

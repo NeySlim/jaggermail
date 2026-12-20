@@ -14,7 +14,7 @@ namespace Wino.Services.Assistant;
 /// <summary>
 /// Where the brain lives on this device: one file under the application data folder, encrypted (AES-256-GCM) with a
 /// random per-device key kept in the secure item store (the Keychain on Apple; a protected file elsewhere) under the
-/// <c>agent-brain</c> scope. The brain sync secrets (the derived key, the sync state) are items of the same scope.
+/// <c>agent-brain</c> scope.
 /// The runtime owns the document format; this only keeps bytes.
 /// </summary>
 public sealed class AgentBrainStorage : IAgentBrainStorage
@@ -105,12 +105,6 @@ public sealed class AgentBrainStorage : IAgentBrainStorage
         }
         finally { _fileLock.Release(); }
     }
-
-    public byte[]? ReadSecret(string name) => _secureItems.Read(Scope, name);
-
-    public void WriteSecret(string name, byte[] value) => _secureItems.Write(Scope, name, value);
-
-    public void DeleteSecret(string name) => _secureItems.Delete(Scope, name);
 
     private byte[] GetOrCreateDeviceKey()
     {

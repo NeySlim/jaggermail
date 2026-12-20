@@ -21,15 +21,12 @@ public sealed class CredentialStoreMigrationService(
     IDatabaseService databaseService,
     SecureItemAccountCredentialPersistence persistence,
     Func<IAccountService> accountService,
-    Func<IWinoAccountSessionService> sessions,
     IEnumerable<ILegacyCredentialFileMigration> legacyFiles) : ICredentialStoreMigrationService
 {
     private static readonly string LegacyServerCondition =
         $"{LegacyColumn(nameof(CustomServerInformation.IncomingServerPassword))} OR " +
         $"{LegacyColumn(nameof(CustomServerInformation.OutgoingServerPassword))} OR " +
         $"{LegacyColumn(nameof(CustomServerInformation.CalDavPassword))}";
-    private static readonly string LegacyWinoCondition =
-        $"{LegacyColumn(nameof(WinoAccount.AccessToken))} OR {LegacyColumn(nameof(WinoAccount.RefreshToken))}";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<(StoredCredentialKind Kind, Guid AccountId), byte> _lazyAttempts = new();
@@ -63,7 +60,7 @@ public sealed class CredentialStoreMigrationService(
         if (accountId == Guid.Empty || !_lazyAttempts.TryAdd((kind, accountId), 0))
             return;
 
-        // Reads report from inside session and account locks, so the retry and any re-authentication run apart from them.
+        // Reads report from inside account locks, so the retry and any re-authentication run apart from them.
         _ = Task.Run(() => RetryAsync(kind, accountId));
     }
 
@@ -71,8 +68,7 @@ public sealed class CredentialStoreMigrationService(
     {
         var connection = databaseService.Connection;
         var pending = await connection.ExecuteScalarAsync<int>(
-            $"SELECT (SELECT COUNT(*) FROM {nameof(CustomServerInformation)} WHERE {LegacyServerCondition}) + " +
-            $"(SELECT COUNT(*) FROM {nameof(WinoAccount)} WHERE {LegacyWinoCondition})").ConfigureAwait(false);
+            $"SELECT COUNT(*) FROM {nameof(CustomServerInformation)} WHERE {LegacyServerCondition}").ConfigureAwait(false);
         if (pending == 0) return;
 
         foreach (var information in await connection.Table<CustomServerInformation>().ToListAsync().ConfigureAwait(false))
@@ -81,14 +77,6 @@ public sealed class CredentialStoreMigrationService(
             var outcome = await MigrateServerInformationAsync(information).ConfigureAwait(false);
             if (outcome == MigrationOutcome.VerificationFailed)
                 _startupVerificationFailures.TryAdd((StoredCredentialKind.MailServerPasswords, information.AccountId), 0);
-        }
-
-        foreach (var account in await connection.Table<WinoAccount>().ToListAsync().ConfigureAwait(false))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var outcome = await MigrateWinoAccountAsync(account).ConfigureAwait(false);
-            if (outcome == MigrationOutcome.VerificationFailed)
-                _startupVerificationFailures.TryAdd((StoredCredentialKind.WinoAccountTokens, account.Id), 0);
         }
     }
 
@@ -100,19 +88,9 @@ public sealed class CredentialStoreMigrationService(
             MigrationOutcome outcome;
             try
             {
-                var connection = databaseService.Connection;
-                if (kind == StoredCredentialKind.MailServerPasswords)
-                {
-                    var information = await connection.Table<CustomServerInformation>()
-                        .FirstOrDefaultAsync(candidate => candidate.AccountId == accountId).ConfigureAwait(false);
-                    outcome = information is null ? MigrationOutcome.NotLegacy : await MigrateServerInformationAsync(information).ConfigureAwait(false);
-                }
-                else
-                {
-                    var account = await connection.Table<WinoAccount>()
-                        .FirstOrDefaultAsync(candidate => candidate.Id == accountId).ConfigureAwait(false);
-                    outcome = account is null ? MigrationOutcome.NotLegacy : await MigrateWinoAccountAsync(account).ConfigureAwait(false);
-                }
+                var information = await databaseService.Connection.Table<CustomServerInformation>()
+                    .FirstOrDefaultAsync(candidate => candidate.AccountId == accountId).ConfigureAwait(false);
+                outcome = information is null ? MigrationOutcome.NotLegacy : await MigrateServerInformationAsync(information).ConfigureAwait(false);
             }
             finally { _gate.Release(); }
 
@@ -135,16 +113,6 @@ public sealed class CredentialStoreMigrationService(
                 $"WHERE {nameof(CustomServerInformation.Id)} = ? AND {nameof(CustomServerInformation.IncomingServerPassword)} IS ? AND " +
                 $"{nameof(CustomServerInformation.OutgoingServerPassword)} IS ? AND {nameof(CustomServerInformation.CalDavPassword)} IS ?",
                 reference, reference, reference, information.Id, secrets[0], secrets[1], secrets[2])).ConfigureAwait(false);
-    }
-
-    private async Task<MigrationOutcome> MigrateWinoAccountAsync(WinoAccount account)
-    {
-        string?[] secrets = [account.AccessToken, account.RefreshToken];
-        return await MigrateAsync(StoredCredentialKind.WinoAccountTokens, account.Id, secrets, reference =>
-            databaseService.Connection.ExecuteAsync(
-                $"UPDATE {nameof(WinoAccount)} SET {nameof(WinoAccount.AccessToken)} = ?, {nameof(WinoAccount.RefreshToken)} = ? " +
-                $"WHERE {nameof(WinoAccount.Id)} = ? AND {nameof(WinoAccount.AccessToken)} IS ? AND {nameof(WinoAccount.RefreshToken)} IS ?",
-                reference, reference, account.Id, secrets[0], secrets[1])).ConfigureAwait(false);
     }
 
     private async Task<MigrationOutcome> MigrateAsync(StoredCredentialKind kind, Guid accountId, string?[] secrets, Func<string, Task<int>> updateDatabase)
@@ -190,30 +158,11 @@ public sealed class CredentialStoreMigrationService(
     {
         _logger.Warning("The {Kind} credential of account {AccountId} failed secure storage twice; it is removed and sign-in is required.", kind, accountId);
 
-        if (kind == StoredCredentialKind.MailServerPasswords)
-        {
-            var information = await databaseService.Connection.Table<CustomServerInformation>()
-                .FirstOrDefaultAsync(candidate => candidate.AccountId == accountId).ConfigureAwait(false);
-            if (information is not null && SecureItemAccountCredentialPersistence.IsLegacyPlaintext(
-                    [information.IncomingServerPassword, information.OutgoingServerPassword, information.CalDavPassword]))
-                await accountService().DeleteAccountAuthenticationDataAsync(accountId).ConfigureAwait(false);
-            return;
-        }
-
-        var account = await databaseService.Connection.Table<WinoAccount>()
-            .FirstOrDefaultAsync(candidate => candidate.Id == accountId).ConfigureAwait(false);
-        if (account is null || !SecureItemAccountCredentialPersistence.IsLegacyPlaintext([account.AccessToken, account.RefreshToken]))
-            return;
-
-        await databaseService.Connection.ExecuteAsync(
-            $"UPDATE {nameof(WinoAccount)} SET {nameof(WinoAccount.AccessToken)} = '', {nameof(WinoAccount.RefreshToken)} = '' " +
-            $"WHERE {nameof(WinoAccount.Id)} = ? AND {nameof(WinoAccount.AccessToken)} IS ? AND {nameof(WinoAccount.RefreshToken)} IS ?",
-            accountId, account.AccessToken, account.RefreshToken).ConfigureAwait(false);
-
-        var sessionService = sessions();
-        var session = await sessionService.CaptureAsync().ConfigureAwait(false);
-        if (session is not null && session.AccountId == accountId)
-            await sessionService.MarkInvalidAsync(session, "secure credential storage failed").ConfigureAwait(false);
+        var information = await databaseService.Connection.Table<CustomServerInformation>()
+            .FirstOrDefaultAsync(candidate => candidate.AccountId == accountId).ConfigureAwait(false);
+        if (information is not null && SecureItemAccountCredentialPersistence.IsLegacyPlaintext(
+                [information.IncomingServerPassword, information.OutgoingServerPassword, information.CalDavPassword]))
+            await accountService().DeleteAccountAuthenticationDataAsync(accountId).ConfigureAwait(false);
     }
 
     private static string LegacyColumn(string column)

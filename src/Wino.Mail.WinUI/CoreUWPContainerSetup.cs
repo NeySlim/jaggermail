@@ -11,8 +11,6 @@ using Wino.Mail.WinUI.Services.WidgetsAndTiles;
 using Wino.Services;
 using Wino.Services.Security;
 using Wino.Platform.Windows;
-using Wino.PushRelay.Socket;
-using Wino.PushRelay.Socket.KeyStores;
 using Wino.Authentication;
 using Wino.Authentication.OAuth;
 using Wino.Core.Domain.Models.Platform;
@@ -29,7 +27,6 @@ public static class CoreUWPContainerSetup
         services.AddSingleton<IDispatcher>(provider => provider.GetRequiredService<WinUIDispatcher>());
 
         services.AddSingleton<IWinoWindowManager, WinoWindowManager>();
-        services.AddSingleton<IWindowsMainWindowHost, WindowsMainWindowHost>();
         // The engine host, its unsubscribe reader (in place of the header reader of the web view heads) and the
         // spell-check languages; this head supplies the Windows backend.
         services.AddSingleton<Wino.Mail.Rendering.IMailEngineBackendFactory, Rendering.WindowsMailEngineBackendFactory>();
@@ -50,16 +47,12 @@ public static class CoreUWPContainerSetup
             Printing: Windows.Graphics.Printing.PrintManager.IsSupported(), PdfExport: true,
             Smime: true, AdditionalWindows: true, Notifications: true, NotificationActions: true,
             StartupIntegration: true, Tray: true, GlobalHotkeys: true, GeneralActivation: true,
-            MicrosoftStore: true, RemoteNotifications: false, KeyboardShortcuts: true, FileBackup: true, Purchases: true,
+            KeyboardShortcuts: true, FileBackup: true,
             AppModeTaskbarIdentity: true, PointerHover: true, MailListDensity: true, PresentationDetection: true,
             ConfigurableSyncIntervals: true, BadgeLaunchNavigation: true, AddressFirstAccountSetup: true, WidgetsAndLiveTiles: true,
             AttachmentSecurityCheck: true, VoiceControl: true, AppLock: true, FlaggedMailTaskView: true, MailTriage: true,
             MailFollowUp: true, SharedMailboxSettings: true, VirtualFolders: true,
             VirtualFolderBlockSeparatorItem: true, LocalSearch: true, LocalAi: true, CommandPalette: true));
-        // The desktop socket (Wino.PushRelay.Socket): the key is a DPAPI-protected file. ApplicationRuntimeInitialization
-        // starts the socket after the relay registration in background startup.
-        services.AddSingleton<IPushRelaySocketKeyStore, ProtectedFilePushRelaySocketKeyStore>();
-        services.AddWinoRelaySocketClient();
         services.AddSingleton(provider => new WindowsMigratingGoogleTokenStore(
             provider.GetRequiredService<ISecureItemStore>(),
             provider.GetRequiredService<ProtectedFileSecureItemStore>().ItemPath,
@@ -80,14 +73,9 @@ public static class CoreUWPContainerSetup
         // system-browser flow in AddWindowsPlatformServices.
         services.AddSingleton<IEmbeddedBrowserAuthBroker>(provider => new WindowsEmbeddedBrowserAuthBroker(
             provider.GetRequiredService<IDispatcher>(), provider.GetRequiredService<Lazy<IWinoDialogService>>()));
-        services.AddSingleton<IWinoAccountExternalSignInService>(provider => new WinoAccountExternalSignInService(
-            provider.GetRequiredService<IWinoAccountApiClient>(), provider.GetRequiredService<IWinoAccountProfileService>(),
-            apple: null, google: null, provider.GetRequiredService<IWinoAccountBrowserAuthBroker>()));
         global::Wino.Providers.Gmail.Providers.GmailProviderRegistration.AddLoopbackGoogleAuthorizationCodeReceiver(services);
-        // Lazy edges break the two constructor cycles in the shell: the Store service reaches the
-        // dialog service (dialog -> profile -> intelligence -> billing -> store), and the window
-        // manager reaches the theme service (theme -> window manager).
-        services.AddSingleton(provider => new Lazy<IMailDialogService>(provider.GetRequiredService<IMailDialogService>));
+        // A lazy edge breaks the constructor cycle in the shell: the window manager reaches the theme service
+        // (theme -> window manager).
         services.AddSingleton(provider => new Lazy<INewThemeService>(provider.GetRequiredService<INewThemeService>));
         services.AddSingleton(provider => new Lazy<IWinoDialogService>(provider.GetRequiredService<IWinoDialogService>));
         // The lock service takes this platform in its constructor, and the PIN dialog reaches the lock service, so the

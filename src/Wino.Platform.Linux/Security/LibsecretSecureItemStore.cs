@@ -15,7 +15,7 @@ public sealed unsafe partial class LibsecretSecureItemStore : ISecureItemStore
 {
     private const string Secret = "libsecret-1.so.0";
     private const string GLib = "libglib-2.0.so.0";
-    private const string SchemaName = "app.winomail.Mail.SecureItem";
+    private const string SchemaName = ForkBranding.LinuxApplicationId + ".SecureItem";
 
     private readonly string _applicationId;
     private readonly nint _schema;
@@ -51,7 +51,7 @@ public sealed unsafe partial class LibsecretSecureItemStore : ISecureItemStore
             nint error = 0;
             bool stored;
             fixed (byte* password = encoded)
-                stored = secret_password_storev_sync(_schema, attributes.Handle, null, $"Wino Mail ({scope})", password, 0, &error) != 0;
+                stored = secret_password_storev_sync(_schema, attributes.Handle, null, $"{ForkBranding.Mail} ({scope})", password, 0, &error) != 0;
             ThrowOnError(error, "write");
             if (!stored) throw new SecretServiceException("The Secret Service did not store the item.");
         }

@@ -3,7 +3,7 @@ namespace Wino.Mail.Linux;
 internal static class Program
 {
     /// <summary>The GApplication id, the name of the .desktop file and the application attribute of Secret Service items. Never change it.</summary>
-    public const string ApplicationId = "app.winomail.Mail";
+    public const string ApplicationId = ForkBranding.LinuxApplicationId;
 
     public static int Main(string[] args)
     {

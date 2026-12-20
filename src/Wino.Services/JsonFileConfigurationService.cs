@@ -10,8 +10,7 @@ namespace Wino.Services;
 
 /// <summary>
 /// Atomic nonsecret preferences in "preferences.json" under the given folder (the application data root).
-/// Roaming preferences remain local until a roaming backend exists. Nullable annotations follow
-/// <see cref="IConfigurationService"/>, whose defaults are unconstrained generic values.
+/// Nullable annotations follow <see cref="IConfigurationService"/>, whose defaults are unconstrained generic values.
 /// </summary>
 public sealed class JsonFileConfigurationService : IConfigurationService
 {
@@ -45,9 +44,7 @@ public sealed class JsonFileConfigurationService : IConfigurationService
     }
 
     public void Set(string key, object value) => SetInternal(key, value);
-    public void SetRoaming(string key, object value) => SetInternal("roaming:" + key, value);
     public T Get<T>(string key, T defaultValue = default) => GetInternal(key, defaultValue);
-    public T GetRoaming<T>(string key, T defaultValue = default) => GetInternal("roaming:" + key, defaultValue);
 
     private void SetInternal(string key, object? value)
     {

@@ -1,8 +1,8 @@
 # Linux development
 
 This is the guide for the Linux app in `src/Wino.Mail.Linux` and its solution `WinoMail.Linux.slnx` (issue #1216).
-The app is a native GTK 4 and libadwaita application written in C# through Gir.Core. It reads, composes and prints mail with the native mail renderer (`Wino.Tuval`), as the other apps do. WebKitGTK 6.0 shows only two real web pages: the Exchange organisation sign-in and the Wino Intelligence consent page. It does not use Uno, Avalonia or MAUI.
-It targets GNOME on Wayland on Fedora and Ubuntu, and adapts to tiling compositors and Omarchy (see Tiling desktops and Omarchy below). It has every mode of the other desktop apps (Mail, Calendar, Contacts, To Do, Settings, account setup and sign-in, app lock, notifications, What's New); the features Linux skips are listed in the [port plan](../linux-port-plan.md#status). It is released as a beta Debian package for amd64; packaging, the update feed and telemetry are in the [Linux release guide](../releases-linux.md). Development builds have no `distribution` file, so they never check for updates or report to Sentry.
+The app is a native GTK 4 and libadwaita application written in C# through Gir.Core. It reads, composes and prints mail with the native mail renderer (`Wino.Tuval`), as the other apps do. WebKitGTK 6.0 shows only one real web page: the Exchange organisation sign-in. It does not use Uno, Avalonia or MAUI.
+It targets GNOME on Wayland on Fedora and Ubuntu, and adapts to tiling compositors and Omarchy (see Tiling desktops and Omarchy below). It has every mode of the other desktop apps (Mail, Calendar, Contacts, To Do, Settings, account setup and sign-in, app lock, notifications, What's New); the features Linux skips are listed in the [port plan](../linux-port-plan.md#status). It is released as a beta Debian package for amd64; packaging is in the [Linux release guide](../releases-linux.md). Development builds have no `distribution` file, so About shows no "(Beta)".
 
 Shared rules for every platform are in [AGENTS.md](../../AGENTS.md) and the [implementation rules](implementation-rules.md). The project rules are in [src/Wino.Mail.Linux/AGENTS.md](../../src/Wino.Mail.Linux/AGENTS.md), [src/Wino.Platform.Linux/AGENTS.md](../../src/Wino.Platform.Linux/AGENTS.md), [controls/Wino.Presentation.Linux/AGENTS.md](../../controls/Wino.Presentation.Linux/AGENTS.md) and [controls/Wino.Mail.Controls.Linux/AGENTS.md](../../controls/Wino.Mail.Controls.Linux/AGENTS.md).
 The port's status, the skipped features, the open handoffs to shared code and its work packages are in the [Linux port plan](../linux-port-plan.md).
@@ -10,12 +10,12 @@ The port's status, the skipped features, the open handoffs to shared code and it
 ## Requirements
 
 - The .NET SDK selected by `global.json`. No workload is needed.
-- GTK 4 (4.22 or later), libadwaita (1.8 or later), WebKitGTK 6.0 (for the sign-in and consent pages), and Pango, Cairo, gdk-pixbuf and fontconfig for the native mail renderer. Gir.Core and the renderer load the shared libraries by name at run time, so the runtime packages are enough to build and run; the development packages are only needed for `pkg-config` and headers.
+- GTK 4 (4.22 or later), libadwaita (1.8 or later), WebKitGTK 6.0 (for the Exchange sign-in page), and Pango, Cairo, gdk-pixbuf and fontconfig for the native mail renderer. Gir.Core and the renderer load the shared libraries by name at run time, so the runtime packages are enough to build and run; the development packages are only needed for `pkg-config` and headers.
   - Ubuntu: `sudo apt install libgtk-4-1 libadwaita-1-0 libwebkitgtk-6.0-4 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 libfontconfig1 libsecret-1-0 gnome-keyring libcanberra0 libpulse0 sound-theme-freedesktop`
   - Fedora: `sudo dnf install gtk4 libadwaita webkitgtk6.0 pango cairo gdk-pixbuf2 fontconfig libsecret gnome-keyring libcanberra pulseaudio-libs sound-theme-freedesktop`
   - Arch Linux and Omarchy: `sudo pacman -S gtk4 libadwaita webkitgtk-6.0 pango cairo gdk-pixbuf2 fontconfig libsecret gnome-keyring libcanberra libpulse sound-theme-freedesktop`
 - libcanberra plays the notification and task sounds; without it (or without a sound server) the app is silent and otherwise unaffected.
-- libpulse (`libpulse.so.0` and `libpulse-simple.so.0`) records the microphone for Wino Assistant; it talks to PulseAudio or to PipeWire through pipewire-pulse. Without it the microphone reports unavailable and typed requests still work.
+- libpulse (`libpulse.so.0` and `libpulse-simple.so.0`) records the microphone for Wino Assistant's dictation, which does not exist yet, so only `debug-mic` opens it now; it talks to PulseAudio or to PipeWire through pipewire-pulse. Without it the microphone reports unavailable; typed requests do not need it.
 - Fonts: a CJK font (`fonts-noto-cjk`) for Chinese, Japanese and Korean text. The Liberation fonts (`fonts-liberation`, `liberation-fonts`, `ttf-liberation`) stand in for Arial, Times New Roman and Courier New, which many messages name; without them fontconfig picks another family and the layout differs. The Wino icon fonts ship next to the executable.
 - Pictures: gdk-pixbuf decodes them. JPEG, PNG, GIF, BMP, TIFF and ICO always work; WebP needs `webp-pixbuf-loader` (Ubuntu and Arch; Fedora has no package for it). Animated WebP shows its first frame.
 - A Secret Service with an unlocked default collection (GNOME Keyring in a normal GNOME login). The app stores its protection key there and does not start without it.
@@ -31,7 +31,7 @@ Last verified combination (2026-11-20, Ubuntu 26.04 under WSL2): .NET SDK 10.0.4
 ## Platform selection
 
 The five Linux projects set `WinoTargetPlatform=Linux` in their project files, so no command passes it. The host never selects `Linux`: a plain `dotnet build` of a shared project on Linux still resolves no platform, as before.
-`Directory.Build.targets` imports [build/Wino.Linux.targets](../../build/Wino.Linux.targets) for them. It sets the runtime identifiers (`linux-x64`, `linux-arm64`) and marks the assemblies as Linux-only, because the WebKitGTK bindings (still used by the sign-in and consent pages) are annotated as unsupported on Windows and macOS.
+`Directory.Build.targets` imports [build/Wino.Linux.targets](../../build/Wino.Linux.targets) for them. It sets the runtime identifiers (`linux-x64`, `linux-arm64`) and marks the assemblies as Linux-only, because the WebKitGTK bindings (still used by the Exchange sign-in page) are annotated as unsupported on Windows and macOS.
 The projects are plain `net11.0`, so the shared Release gate applies to them unchanged: the Native AOT, trimming and single-file analyzers with warnings as errors.
 
 ## Projects
@@ -103,7 +103,7 @@ The lab rules are in the [root guidance](../../AGENTS.md); the manifest `~/.wino
 | Sign-in | `debug-signin-*`, `debug-outlook-*`, `debug-gmail-*`, `debug-embedded-signin` |
 | Platform | `debug-applock`, `debug-notify`, `debug-shortcut` (keys and panes, below) |
 | Desktop profile | `debug-desktop-style`, `debug-omarchy-source`, `debug-desktop-report` |
-| Wino Assistant | `debug-mic` (devices, level, capture to WAV, portal state, bind), `debug-voice-demo <state>` (the bubble with sample content in its own window), `debug-voice` (the running assistant, below) |
+| Wino Assistant | `debug-intelligence` (`assistant` verbs: provider, agreement, state), `debug-voice` (the running assistant, below), `debug-voice-demo <state>` (the bubble with sample content in its own window), `debug-mic` (devices, level, capture to WAV, portal state, bind) |
 | Leaks and performance | `debug-live-objects` (live views and cells per type), `debug-perf-apply`, `debug-perf-scroll`, `debug-perf-folder-switch` |
 
 Call them on the bus the app runs on; in the private session above that is the session's own bus, so take its address from the app's environment:
@@ -111,7 +111,7 @@ Call them on the bus the app runs on; in the private session above that is the s
 ```sh
 export DBUS_SESSION_BUS_ADDRESS=$(tr '\0' '\n' < /proc/$(pgrep -x wino-mail)/environ | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
 act() { gdbus call --session --dest app.winomail.Mail --object-path /app/winomail/Mail --method org.freedesktop.Application.ActivateAction "$1" "${2:-[]}" "{}"; }
-act debug-screenshot "[<['/tmp/w.png']>]"                 # the window's client area; add a second item to capture the widget with that accessible label
+act debug-screenshot "[<['/tmp/w.png']>]"                 # the window's client area; add a second item to capture the widget with that accessible label (a window with that name wins over a widget)
 act debug-resize "[<(1008, 700)>]"                        # the compositor still limits it to the work area
 act debug-theme "[<'dark'>]"                              # light, dark or system
 act debug-dump-tree "[<'/tmp/tree.txt'>]"                 # type, role, label, CSS classes, bounds and state of every widget
@@ -145,33 +145,32 @@ Application accelerators (F1, F5, F9, Ctrl+W, Ctrl+1 to 4) are reached by activa
 
 ### Wino Assistant checks
 
-The assistant runs only with Wino Intelligence (a signed-in Wino Account with the add-on) and Settings › Wino Intelligence › Wino Assistant on. `debug-voice` drives it without keys; each call logs one `Debug action debug-voice <verb>` line, and a last argument ending in `.txt` receives it too.
+The assistant runs only once an AI provider is chosen and agreed to in the "Wino Assistant" block of Settings › Wino Intelligence, and while the switch of Settings › Wino Intelligence › Wino Assistant is on. `debug-intelligence` sets that up without clicks, and `debug-voice` drives the bubble without keys. Each `debug-voice` call logs one `Debug action debug-voice <verb>: done|failed (n chars)` line, and a last argument ending in `.txt` receives the result, with the request and the plan (the log line never holds them).
 
 ```sh
-act debug-voice "[<['status','/tmp/v.txt']>]"                 # window, shortcut switches, portal, triggers, bubble state, entitlement
-act debug-voice "[<['open','text']>]"                         # opens the bubble for typing (voice: listening), as the settings page does
-act debug-voice "[<['type','show unread mail from last week']>]"  # types the request into the bubble and sends it
+act debug-intelligence "[<['open','home']>]"                  # the hub, then:
+act debug-intelligence "[<['assistant','provider','1']>]"     # the first provider of the assistant's list (0 is None)
+act debug-intelligence "[<['assistant','agree']>]"            # also 'withdraw'
+act debug-intelligence "[<['assistant-state','/tmp/a.txt']>]" # the provider's state and whether the assistant is available
+act debug-voice "[<['status','/tmp/v.txt']>]"                 # window, shortcuts, triggers, provider state, dictation, the actions, bubble content
+act debug-voice "[<['open','text']>]"                         # opens the bubble for typing, as the settings page does ('voice' also opens it for typing)
+act debug-voice "[<['fill','show unread mail from last week']>]"  # puts the text in the box, as the command palette does, without sending
+act debug-voice "[<['send']>]"                                # sends what the box holds, as Enter does: one request to the provider
+act debug-voice "[<['type','show unread mail from last week']>]"  # fill and send
+act debug-voice "[<['plan','/tmp/p.txt']>]"                   # state, working text, the steps with their details, message, question, visible buttons
 act debug-voice "[<['confirm']>]"                             # the plan's Yes
-act debug-voice "[<['hotkey-fire','assistant-voice']>]"       # a portal activation; dropped while that shortcut's switch is off
+act debug-voice "[<['cancel']>]"                              # also 'dismiss' and 'press','<label>': a visible, enabled button of the bubble
+act debug-voice "[<['hotkey-fire','assistant-text']>]"        # a portal activation; dropped while that shortcut's switch is off
 act debug-voice "[<['app-key','text']>]"                      # the in-app Ctrl+Alt+A path
 act debug-voice-demo "[<'steps'>]"                            # listening, analyzing, inline, steps, question, composing, success, failed, hide, close
 act debug-mic "[<['capture','3','/tmp/c.wav']>]"              # 16 kHz mono through the capture path
 ```
 
-A spoken request without a real microphone uses a virtual one: speak a WAV into a null sink and remap its monitor as the default source.
+Dictation does not exist yet: the `assistant-voice` action, its Ctrl+Alt+P key and its portal shortcut are not registered, and a request cannot be spoken.
 
-```sh
-espeak-ng -w /tmp/req.wav "show unread mail from last week"
-pactl load-module module-null-sink sink_name=wino_tts
-pactl load-module module-remap-source master=wino_tts.monitor source_name=wino_mic
-pactl set-default-source wino_mic
-act debug-voice "[<['open','voice']>]"
-paplay --device=wino_tts /tmp/req.wav                         # the bubble sends after the silence that follows
-```
+The shortcuts portal registers the app id `app.winomail.Mail` on a connection of its own, and xdg-desktop-portal refuses an id without an installed desktop file ("App info not found"). A package installs one. For a development build, copy `src/Wino.Mail.Linux/Resources/app.winomail.Mail.desktop` to `~/.local/share/applications/` with `Exec=` pointing at the build. `debug-mic bind` then opens GNOME's "Add Keyboard Shortcuts" dialog, which lists the typing shortcut.
 
-The shortcuts portal registers the app id `app.winomail.Mail` on a connection of its own, and xdg-desktop-portal refuses an id without an installed desktop file ("App info not found"). A package installs one. For a development build, copy `src/Wino.Mail.Linux/Resources/app.winomail.Mail.desktop` to `~/.local/share/applications/` with `Exec=` pointing at the build. `debug-mic bind` then opens GNOME's "Add Keyboard Shortcuts" dialog, which lists both shortcuts.
-
-Remove the modules afterwards (`pactl unload-module module-remap-source; pactl unload-module module-null-sink`) and set the old default source again. The GNOME prompt that allows the shortcuts, real key presses and a real microphone are owner checks.
+The GNOME prompt that allows the shortcut and real key presses are owner checks.
 
 
 On Hyprland, Sway, Niri, river and i3 (detected from `XDG_CURRENT_DESKTOP` and the compositors' socket variables) the Automatic window style is Tiling: no window buttons (`gtk-decoration-layout` is `:`), flat windows and thin outlines. On Omarchy the app also takes its colours from the active Omarchy theme while the Default Wino theme is selected. The rules are in the [Linux design decisions](../linux-design-decisions.md); Settings › Personalization has Window style and Follow the Omarchy theme.
@@ -237,8 +236,8 @@ Gmail uses the shared loopback receiver (`http://127.0.0.1:<port>/authorize/`, P
 | S/MIME certificates | The per-user .NET certificate store, in stores named `wino-mail-personal` and `wino-mail-recipient` (Linux has no certificate friendly names to mark Wino's own) | **Private keys are protected by file permissions only:** .NET keeps each store as files under `~/.dotnet/corefx/cryptography/x509stores` (mode 0600), not in the keyring, so anyone who can read the user's files can read the keys. Each signing or decryption copies the certificates into an in-memory MimeKit context; the system CA bundle (the machine Root store) is the trust anchor set. Start a development run with `HOME` set to a scratch folder to keep test certificates out of your real store |
 | Notification sounds | Freedesktop sound-theme events through libcanberra (`libcanberra.so.0`, non-variadic calls only) | Played when a notification is shown and for a completed task; without the library or a sound server they are silent. GNOME's do-not-disturb is not readable over a freedesktop interface, so it does not silence them |
 | Printing and PDF | The native renderer lays the message out for the GTK print dialog's paper and draws it with Cairo; Save as PDF writes the pages with Cairo's PDF surface, without a dialog | Part of GTK 4, no CUPS needed. The reader sets its own `LinuxMailPrintPresenter`; calendars print through `LinuxHtmlPrintPresenter` |
-| Microphone | libpulse-simple (`LinuxMicrophoneService`), on PulseAudio or PipeWire through pipewire-pulse | Wino Assistant only; opened only while a spoken request listens |
-| Global shortcuts | `org.freedesktop.portal.GlobalShortcuts` (`LinuxGlobalShortcuts`) | Wino Assistant's two shortcuts; the desktop owns the keys. Without the portal they work as application keys while Wino is in front |
+| Microphone | libpulse-simple (`LinuxMicrophoneService`), on PulseAudio or PipeWire through pipewire-pulse | Wino Assistant's dictation only, which does not exist yet: the app never opens it now (`debug-mic` does) |
+| Global shortcuts | `org.freedesktop.portal.GlobalShortcuts` (`LinuxGlobalShortcuts`) | Wino Assistant's typing shortcut (the voice shortcut is bound only once dictation exists); the desktop owns the key. Without the portal it works as an application key while Wino is in front |
 
 ## Trimming and Native AOT
 
@@ -261,7 +260,7 @@ Never overlap a publish with another Release build or publish on the same machin
 | Secret Service, paths | A first start in an empty data folder, and a second start that reads the same data |
 | Desktop entry, activation, notifications | `desktop-file-validate`, `gio open wino://…` against a running instance, and a delivered lab message (`deliver` action of the control API) |
 | Project files, `build/Wino.Linux.targets`, publish settings | Both publishes above, and a run of each published app |
-| `scripts/release/linux`, the package layout or the update feed | `build-linux-release.sh --non-interactive --skip-translation` into a scratch output root, `dpkg-deb -I`/`-c` of the result, and `publish-linux-release.sh --dry-run` on it; never the upload |
+| `scripts/release/linux` or the package layout | `build-linux-release.sh --non-interactive --skip-translation` into a scratch output root, `dpkg-deb -I`/`-c` of the result |
 | `Directory.Build.*`, `Directory.Packages.props` | Also the shared-code evidence of the root guidance (Windows, Android, macOS, iOS) |
 
 ### Headless GNOME session
@@ -293,7 +292,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 | Symptom | Cause and fix |
 | --- | --- |
 | "The system keyring is not available" at start | No Secret Service, or no unlocked default collection. Use the private session above, or unlock the keyring. |
-| `DllNotFoundException: Unable to load shared library 'WebKit'` | The Gir.Core module was not initialized. The sign-in and consent pages call `WebKit.Module.Initialize()` before the first WebKit type is used; new WebKit code must do the same. |
+| `DllNotFoundException: Unable to load shared library 'WebKit'` | The Gir.Core module was not initialized. The Exchange sign-in page calls `WebKit.Module.Initialize()` before the first WebKit type is used; new WebKit code must do the same. |
 | Messages show in another font than they name (Arial, Times New Roman) | The Liberation fonts are not installed. |
 | No spelling suggestions in the composer | Enchant 2 (`libenchant-2.so.2`) or a dictionary for the language is missing; `enchant-lsmod-2 -list-dicts` lists what it finds. |
 | `CA1416` on WebKit members | The project lacks `WinoTargetPlatform=Linux`, so `build/Wino.Linux.targets` did not mark the assembly as Linux-only. |

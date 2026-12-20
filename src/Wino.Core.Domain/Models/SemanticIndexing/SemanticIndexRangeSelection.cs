@@ -16,7 +16,7 @@ public static class SemanticIndexRangeSelectionResolver
 {
     /// <summary>
     /// Range offered to a mailbox that has never had one chosen. A month of mail is
-    /// useful straight away without spending the monthly quota on the whole mailbox.
+    /// useful straight away without classifying the whole mailbox.
     /// </summary>
     public const SemanticIndexRangePreset DefaultPreset = SemanticIndexRangePreset.OneMonth;
 

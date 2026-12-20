@@ -73,8 +73,8 @@ public sealed partial class CommandPaletteService
 
     private bool IsAssistantUsable()
         => _capabilities.VoiceControl
-           && Optional<IWinoAccountIntelligenceSnapshotService>() is { } entitlements
-           && VoiceBubbleController.IsAssistantUsable(entitlements, _preferences);
+           && Optional<IIntelligenceAccessService>() is { } intelligenceAccess
+           && VoiceBubbleController.IsAssistantUsable(intelligenceAccess, _preferences);
 
     private async Task<List<CommandPaletteAccount>> BuildFolderEntriesAsync(CancellationToken cancellationToken)
     {

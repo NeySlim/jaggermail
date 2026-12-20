@@ -65,8 +65,7 @@ public static class LinuxPlatformRegistration
             ApplicationDataFolderPath = paths.ApplicationDataRoot,
             PublisherSharedFolderPath = Path.Combine(paths.ApplicationDataRoot, ApplicationConfiguration.SharedFolderName),
             ApplicationTempFolderPath = paths.TemporaryRoot,
-            SentryDNS = IsDebugBuild || !LinuxDistribution.Current.IsPackaged ? string.Empty : SharedSentryDsn,
-        }, bootstrap.SecureItems, bootstrap.Protector, CreateMetadata(bootstrap.ApplicationIdentity));
+        }, bootstrap.SecureItems, bootstrap.Protector, CreateMetadata());
 
         // Shared services with the same list and lifetimes as the Mac, iOS and Android registrations.
         services.AddSingleton<IApplicationResourceResolver>(provider => new FileSystemApplicationResourceResolver(
@@ -88,7 +87,6 @@ public static class LinuxPlatformRegistration
         services.AddSingleton<IShortcutPlatformService>(provider => provider.GetRequiredService<LinuxShortcutPlatformService>());
         services.AddSingleton<IUserPresenceStateProvider, LinuxUserPresenceStateProvider>();
         services.AddSingleton<ITaskCompletionSound, LinuxTaskCompletionSound>();
-        services.AddSingleton<IMicrosoftStoreService, LinuxStoreService>();
         services.AddSingleton<IUnderlyingThemeService, LinuxUnderlyingThemeService>();
         services.AddSingleton<LinuxAppLockPlatform>();
         services.AddSingleton<IAppLockPlatform>(provider => provider.GetRequiredService<LinuxAppLockPlatform>());
@@ -100,16 +98,13 @@ public static class LinuxPlatformRegistration
         services.AddSingleton<LinuxMailSnoozeNotifier>();
         services.Replace(ServiceDescriptor.Singleton<IInstalledBrowserService, LinuxInstalledBrowserService>());
 
-        // Browser sign-in: wino://auth-complete callbacks, the custom-scheme OAuth broker and the Wino Account broker;
-        // generic OAuth with a loopback redirect uses the shared receiver, Outlook MSAL with the system browser, and the
+        // Browser sign-in: wino://auth-complete callbacks and the custom-scheme OAuth broker; generic OAuth with a loopback redirect uses the shared receiver, Outlook MSAL with the system browser, and the
         // head supplies the embedded browser. Gmail uses the loopback receiver that AddGmailProvider registers (the desktop
         // flow, as Android's fallback): the default browser, http://127.0.0.1:<port>/authorize/, PKCE. Nothing is added for it.
         services.AddSingleton<LinuxExternalAuthCallbacks>();
         services.AddSingleton<IOAuthBrowserBroker>(provider => new LinuxOAuthBrowserBroker(
             provider.GetRequiredService<IExternalLauncher>(), provider.GetRequiredService<LinuxExternalAuthCallbacks>(),
             () => provider.GetService<IExternalBrowserAuthenticationPresenter>()));
-        services.AddSingleton<IWinoAccountBrowserAuthBroker>(provider => new LinuxWinoAccountBrowserAuthBroker(
-            provider.GetRequiredService<IExternalLauncher>(), provider.GetRequiredService<LinuxExternalAuthCallbacks>()));
         services.AddSingleton<LinuxWindowPresence>();
         services.AddSingleton<IStartupIntegrationService, LinuxStartupIntegrationService>();
         services.AddSingleton<IOutlookAuthenticationHost>(provider =>
@@ -119,11 +114,7 @@ public static class LinuxPlatformRegistration
                 provider.GetRequiredService<IExternalLauncher>(), () => provider.GetService<IExternalBrowserAuthenticationPresenter>(),
                 () => presence.HasWindow, SignInTimeout());
         });
-        services.AddSingleton<IWinoAccountExternalSignInService>(provider => new WinoAccountExternalSignInService(
-            provider.GetRequiredService<IWinoAccountApiClient>(), provider.GetRequiredService<IWinoAccountProfileService>(),
-            apple: null, google: null, provider.GetRequiredService<IWinoAccountBrowserAuthBroker>()));
 
-        // No relay device info, push token or attestation is registered, so live notifications report an unsupported platform.
         // One capability per line, in alphabetical order, so that parallel changes merge.
         services.AddSingleton<IPlatformCapabilities>(new PlatformCapabilities(
             AdditionalWindows: true,
@@ -146,7 +137,6 @@ public static class LinuxPlatformRegistration
             PdfExport: true,
             PointerHover: true,
             Printing: true,
-            Purchases: true,
             SharedMailboxSettings: true,
             Smime: true,
             StartupIntegration: true,
@@ -164,27 +154,14 @@ public static class LinuxPlatformRegistration
         return TimeSpan.FromMinutes(5);
     }
 
-#if DEBUG
-    private const bool IsDebugBuild = true;
-#else
-    private const bool IsDebugBuild = false;
-#endif
-
-    // The shared configuration holds the one Sentry address of every platform; its default instance has no folders
-    // and no side effect.
-    private static string SharedSentryDsn => new ApplicationConfiguration().SentryDNS;
-
-    // The informational version carries "+<commit>"; the release name is wino-mail@<a.b.c> as on the other platforms,
-    // and a package's build number becomes the Sentry dist as CFBundleVersion does on macOS.
-    private static HostAppMetadataService CreateMetadata(string applicationIdentity)
+    // The informational version carries "+<commit>", which the app version leaves out.
+    private static HostAppMetadataService CreateMetadata()
     {
         var assembly = Assembly.GetEntryAssembly() ?? typeof(LinuxPlatformRegistration).Assembly;
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                       ?? assembly.GetName().Version?.ToString()
                       ?? "0.0.0";
         if (version.IndexOf('+') is var plus and > 0) version = version[..plus];
-        var build = LinuxDistribution.Current.Build;
-        return new HostAppMetadataService(version, applicationIdentity, IsDebugBuild,
-            build > 0 ? build.ToString(System.Globalization.CultureInfo.InvariantCulture) : null, "Linux");
+        return new HostAppMetadataService(version, "Linux");
     }
 }

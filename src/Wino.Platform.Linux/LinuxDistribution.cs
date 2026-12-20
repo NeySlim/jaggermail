@@ -4,9 +4,8 @@ namespace Wino.Platform.Linux;
 
 /// <summary>
 /// How this copy was distributed, read once from the text file <c>distribution</c> that a package writes beside the
-/// executable (<c>channel=beta</c>, <c>package=deb</c>, <c>build=263261530</c>). <c>package</c> is <c>deb</c>,
-/// <c>arch</c> or <c>rpm</c>, the format whose entry the update check reads. Without the file the copy is a
-/// development build: no channel, build 0, no telemetry and no update check.
+/// executable (<c>channel=beta</c>, <c>build=263261530</c>). Without the file the copy is a development build: no
+/// channel, build 0 and no telemetry.
 /// </summary>
 public sealed class LinuxDistribution
 {
@@ -14,17 +13,15 @@ public sealed class LinuxDistribution
 
     private static readonly Lazy<LinuxDistribution> CurrentValue = new(Load);
 
-    private LinuxDistribution(string? channel, string? package, long build)
+    private LinuxDistribution(string? channel, long build)
     {
         Channel = channel;
-        Package = package;
         Build = build;
     }
 
     public static LinuxDistribution Current => CurrentValue.Value;
 
     public string? Channel { get; }
-    public string? Package { get; }
     public long Build { get; }
 
     public bool IsPackaged => Channel is not null;
@@ -32,7 +29,7 @@ public sealed class LinuxDistribution
 
     public static LinuxDistribution Parse(IEnumerable<string> lines)
     {
-        string? channel = null, package = null;
+        string? channel = null;
         long build = 0;
         foreach (var line in lines)
         {
@@ -44,14 +41,12 @@ public sealed class LinuxDistribution
             switch (key)
             {
                 case "channel" when IsToken(value): channel = value; break;
-                case "package" when IsToken(value): package = value; break;
                 case "build" when long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number): build = number; break;
             }
         }
-        return new LinuxDistribution(channel, package, build);
+        return new LinuxDistribution(channel, build);
     }
 
-    // The channel becomes a path segment of the update feed address.
     private static bool IsToken(string value)
     {
         foreach (var character in value)
@@ -67,11 +62,11 @@ public sealed class LinuxDistribution
 #endif
         try
         {
-            return File.Exists(path) ? Parse(File.ReadLines(path)) : new LinuxDistribution(null, null, 0);
+            return File.Exists(path) ? Parse(File.ReadLines(path)) : new LinuxDistribution(null, 0);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new LinuxDistribution(null, null, 0);
+            return new LinuxDistribution(null, 0);
         }
     }
 }

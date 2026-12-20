@@ -12,7 +12,6 @@ using Windows.System;
 using Windows.UI.Core;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Enums;
-using Wino.Core.Domain.Models.Telemetry;
 using Wino.Platform.Windows;
 using Wino.Platform.Windows.Extensions;
 using Wino.Platform.Windows.Helpers;
@@ -200,28 +199,7 @@ public partial class NativeAppService : INativeAppService, IAppMetadataService, 
         }
     }
 
-    public string PackageName => Package.Current.Id.Name;
-
-#if DEBUG
-    public string BuildConfiguration => AppTelemetryMetadata.GetBuildConfiguration(isDebug: true);
-    public string SentryEnvironment => AppTelemetryMetadata.GetEnvironment(isDebug: true);
-#else
-    public string BuildConfiguration => AppTelemetryMetadata.GetBuildConfiguration(isDebug: false);
-    public string SentryEnvironment => AppTelemetryMetadata.GetEnvironment(isDebug: false);
-#endif
-
-    public string SentryRelease => AppTelemetryMetadata.GetRelease(AppVersion);
-
-    public string SentryDist => AppTelemetryMetadata.NormalizeAppVersion(AppVersion);
     public string PlatformDisplayName => "Windows";
-
-    public WindowsAppDistribution Distribution => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.Distribution switch
-    {
-        "Sideload" => WindowsAppDistribution.Sideload,
-        "Beta" => WindowsAppDistribution.Beta,
-        "Debug" => WindowsAppDistribution.Debug,
-        _ => WindowsAppDistribution.Store
-    };
 
     public Task CopyClipboardAsync(string text)
     {

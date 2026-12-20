@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
+using Wino.Mail.Controls.Linux.Common;
 using Wino.Mail.Controls.Linux.Extras;
 using Wino.Mail.ViewModels;
 using Wino.Mail.ViewModels.Data;
@@ -36,6 +37,7 @@ internal sealed class DailyBriefingPanel : IDisposable
     private readonly Gtk.Widget _unavailable;
     private readonly Gtk.Widget _error;
     private readonly Gtk.Label _errorCaption;
+    private readonly WinoInfoBar _sortingNotice = new(WinoInfoBarSeverity.Warning) { IsClosable = false };
     private readonly List<IDisposable> _subscriptions = [];
     private readonly List<(DailyBriefingItem Item, WinoBriefingCard Card, PropertyChangedEventHandler Handler)> _cards = [];
     private readonly PropertyChangedEventHandler _propertyChanged;
@@ -130,6 +132,11 @@ internal sealed class DailyBriefingPanel : IDisposable
 
         _root.Append(header);
         _root.Append(_pager.Root);
+        // Why automatic sorting waits; the cards already made stay below it.
+        _sortingNotice.Root.SetMarginStart(8);
+        _sortingNotice.Root.SetMarginEnd(8);
+        _sortingNotice.Root.SetMarginTop(8);
+        _root.Append(_sortingNotice.Root);
         _root.Append(content);
 
         _propertyChanged = (_, args) => Ui(() => PropertyChanged(args.PropertyName));
@@ -165,7 +172,7 @@ internal sealed class DailyBriefingPanel : IDisposable
         var vm = _viewModel;
         return $"shown={_shown} loading={vm.IsLoading} unavailable={vm.IsUnavailable} empty={vm.IsEmpty} filtered={vm.IsFilteredEmpty} error='{vm.LoadError}' "
             + $"content={vm.ShowContent} dates={vm.Dates.Count} selected={vm.SelectedDateIndex}:'{_pager.SelectedText}' cards={_cards.Count} ignored={vm.IsShowingIgnored} "
-            + $"visibleState={string.Join(",", ((Gtk.Widget[])[_loading, _empty, _filtered, _unavailable, _error, _scroll]).Select(static w => w.GetVisible() ? "1" : "0"))}";
+            + $"sortingNotice={vm.HasSortingNotice}:'{vm.SortingNoticeText}' noticeBar={_sortingNotice.Describe()} visibleState={string.Join(",", ((Gtk.Widget[])[_loading, _empty, _filtered, _unavailable, _error, _scroll]).Select(static w => w.GetVisible() ? "1" : "0"))}";
     }
 
     internal WinoDatePager Pager => _pager;
@@ -185,6 +192,7 @@ internal sealed class DailyBriefingPanel : IDisposable
         foreach (var subscription in _subscriptions) subscription.Dispose();
         _subscriptions.Clear();
         _pager.Dispose();
+        _sortingNotice.Dispose();
     }
 
     private void PagerChanged() => _viewModel.SelectedDateIndex = _pager.SelectedIndex;
@@ -232,6 +240,8 @@ internal sealed class DailyBriefingPanel : IDisposable
         _empty.SetVisible(vm.IsEmpty && !vm.IsLoading && !vm.IsUnavailable && !vm.HasLoadError);
         _filtered.SetVisible(vm.ShowFilteredEmpty);
         _scroll.SetVisible(vm.ShowContent);
+        _sortingNotice.Message = vm.SortingNoticeText;
+        _sortingNotice.IsOpen = vm.HasSortingNotice;
     }
 
     /// <summary>The list holds a day's cards (a few dozen at most), so it is rebuilt whole when the items change.</summary>

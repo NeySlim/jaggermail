@@ -12,6 +12,7 @@ using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Authorization;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Authentication.OAuth;
 
@@ -383,7 +384,7 @@ public sealed class OAuthTokenService : IOAuthTokenService
         }
         catch (OAuthProtocolException ex)
         {
-            throw new OAuthSignInException(OAuthSignInFailureKind.Failed, "Wino Mail could not register with the sign-in server.", ex);
+            throw new OAuthSignInException(OAuthSignInFailureKind.Failed, $"{ForkBranding.Mail} could not register with the sign-in server.", ex);
         }
     }
 

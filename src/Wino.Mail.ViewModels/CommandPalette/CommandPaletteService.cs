@@ -115,11 +115,14 @@ public sealed partial class CommandPaletteService : ICommandPaletteService
                 return Conflict(text, new KeyboardShortcutActionViewModel(shortcut.Mode, shortcut.Action).DisplayName);
         }
 
-        if (_preferences.IsVoiceHotKeyEnabled
+        // The assistant's shortcuts are reserved only while they can be registered: the voice one needs dictation, and
+        // both need the assistant to be usable.
+        var assistantUsable = IsAssistantUsable();
+        if (assistantUsable && Voice.AssistantDictation.IsAvailable && _preferences.IsVoiceHotKeyEnabled
             && SameGesture(normalized, new HotKeyGesture(_preferences.VoiceHotKeyKey, _preferences.VoiceHotKeyModifiers)))
             return Conflict(text, Translator.CommandPalette_OwnerAssistantVoice);
 
-        if (_preferences.IsVoiceTextHotKeyEnabled
+        if (assistantUsable && _preferences.IsVoiceTextHotKeyEnabled
             && SameGesture(normalized, new HotKeyGesture(_preferences.VoiceTextHotKeyKey, _preferences.VoiceTextHotKeyModifiers)))
             return Conflict(text, Translator.CommandPalette_OwnerAssistantText);
 

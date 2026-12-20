@@ -7,12 +7,49 @@ using Wino.Mail.Api.Contracts.Assistant;
 
 namespace Wino.Agent.Runtime.Ports;
 
-/// <summary>The classifier transport: the app's account API client over the interpret socket and the compose endpoint.</summary>
+/// <summary>
+/// The seam that reads a request: one call per request the user sends, never repeated by the runtime. The app's
+/// implementation sends the request to the AI provider the user chose for the assistant (<c>ProviderReadingClient</c>).
+/// Text from an on-device transcriber comes in the same way, as an <see cref="Session.AgentRequest"/> with
+/// <see cref="Session.AgentInputKind.Spoken"/>.
+/// </summary>
 public interface IReadingClient
 {
     Task<AssistantReading> ReadAsync(AssistantReadRequest request, CancellationToken ct);
 
-    Task<AssistantComposeResult> ComposeAsync(AssistantComposeRequest request, CancellationToken ct);
+    /// <summary>
+    /// The actions this reader can produce; null for the whole catalog. The runtime never turns a step into an action
+    /// outside this set (through the catalog's equivalents), and a plan holding one is not offered.
+    /// </summary>
+    IReadOnlySet<AgentAction>? SupportedActions { get; }
+}
+
+/// <summary>
+/// The exact mails a step would change, found the way the plan executor finds them. The runtime freezes a changing
+/// step's query into these items before the plan is shown, so what the user confirms is what runs: the same mails and
+/// the same count, and nothing that arrives in between.
+/// </summary>
+public interface IAgentMailMatcher
+{
+    /// <summary>Up to <paramref name="max"/> + 1 mails, so the caller can tell that there are more than it allows.</summary>
+    Task<IReadOnlyList<ItemRef>> FindMailsAsync(Guid? accountId, MailQuery query, AgentAction action, int max, CancellationToken ct);
+
+    /// <summary>
+    /// How many of these mails a delete removes for good instead of moving them to the trash: the ones already in a
+    /// trash folder, and drafts (the app's delete rules).
+    /// </summary>
+    Task<int> CountDeletedForGoodAsync(IReadOnlyList<ItemRef> items, CancellationToken ct);
+}
+
+/// <summary>
+/// The line the user reads for a resolved step, written on the device from resolved values (names with
+/// <c>**</c> around them, in the app's language). A reader's own gloss is never shown when this port is set.
+/// </summary>
+public interface IAgentPlanWording
+{
+    /// <param name="step">The step as resolved, with the query it was found by.</param>
+    /// <param name="items">The exact items the step was frozen to, when it was (see <see cref="IAgentMailMatcher"/>).</param>
+    Task<string> DescribeAsync(ResolvedStep step, IReadOnlyList<ItemRef>? items, Resolve.DomainIndex index, CancellationToken ct);
 }
 
 /// <summary>
@@ -75,8 +112,8 @@ public interface IAgentPrompter
 }
 
 /// <summary>
-/// Storage for the brain document (an opaque byte array the app keeps encrypted at rest with a device key) and for
-/// the small secrets of brain sync (the derived key). The runtime owns the format; the app owns the bytes.
+/// Storage for the brain document: an opaque byte array the app keeps encrypted at rest with a device key. The
+/// runtime owns the format; the app owns the bytes.
 /// </summary>
 public interface IAgentBrainStorage
 {
@@ -85,12 +122,6 @@ public interface IAgentBrainStorage
     Task WriteAsync(byte[] document, CancellationToken ct);
 
     Task DeleteAsync(CancellationToken ct);
-
-    byte[]? ReadSecret(string name);
-
-    void WriteSecret(string name, byte[] value);
-
-    void DeleteSecret(string name);
 }
 
 /// <summary>The device's clock and the user's time preferences, read at each request.</summary>
@@ -115,36 +146,4 @@ public interface IAgentClock
 public interface IAgentPlanExecutor
 {
     Task<PlanOutcome> ExecuteAsync(ResolvedPlan plan, IProgress<StepOutcome> progress, CancellationToken ct);
-}
-
-/// <summary>
-/// Brain sync transport (phase 5): the encrypted blob on the server, one row per user, with its revision. The runtime
-/// never sends a plain document through it. Not used by the runtime yet; <see cref="IBrainBlobCodec"/> and
-/// <see cref="BrainMerge"/> are the other halves of the seam.
-/// </summary>
-public interface IBrainSyncTransport
-{
-    Task<string?> GetRevisionAsync(CancellationToken ct);
-
-    Task<BrainBlob?> DownloadAsync(CancellationToken ct);
-
-    /// <summary>Uploads with <c>If-Match</c>; returns the new revision or throws <see cref="BrainSyncConflictException"/>.</summary>
-    Task<string> UploadAsync(byte[] blob, string? ifMatchRevision, CancellationToken ct);
-
-    Task DeleteAsync(CancellationToken ct);
-}
-
-public sealed record BrainBlob(byte[] Bytes, string Revision);
-
-public sealed class BrainSyncConflictException(string currentRevision) : Exception("The server holds a newer brain")
-{
-    public string CurrentRevision { get; } = currentRevision;
-}
-
-/// <summary>Turns a brain document into the encrypted sync blob and back (phase 5: Argon2id + AES-GCM, <c>WBRN</c> header).</summary>
-public interface IBrainBlobCodec
-{
-    byte[] Encrypt(BrainDocument document, byte[] key);
-
-    BrainDocument Decrypt(byte[] blob, byte[] key);
 }

@@ -7,7 +7,7 @@ namespace Wino.Core.Domain.Interfaces;
 
 /// <summary>
 /// Repairs a Gmail or Outlook account that lost its credentials, for example an account
-/// restored from a Wino Account backup, without re-creating it or touching its local data.
+/// restored from a backup, without re-creating it or touching its local data.
 /// </summary>
 public interface IAccountReauthenticationService
 {

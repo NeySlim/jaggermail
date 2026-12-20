@@ -1162,48 +1162,200 @@
                 ItemsSource="{x:Bind ViewModel.Suggestions, Mode=OneTime}" />
         </StackPanel>
 
-        <intelligenceControls:WinoIntelligenceHeader
-            x:Name="IntelligenceHeader"
-            Grid.Row="2"
-            Margin="0,6,0,0"
-            ActionHeadingText="{x:Bind domain:Translator.WinoIntelligence_AskWino, Mode=OneTime}"
-            ActionInvoked="IntelligenceHeader_ActionInvoked"
-            AddToCalendarButtonText="{x:Bind domain:Translator.WinoIntelligence_AddToCalendar, Mode=OneTime}"
-            AutomationProperties.AutomationId="MailRenderingIntelligenceHeader"
-            CancelButtonText="{x:Bind domain:Translator.Buttons_Cancel, Mode=OneTime}"
-            ClosePanelText="{x:Bind domain:Translator.WinoIntelligence_ClosePanel, Mode=OneTime}"
-            CollapsedText="{x:Bind domain:Translator.WinoIntelligence_Collapsed, Mode=OneTime}"
-            CopyCodeRequested="IntelligenceHeader_CopyCodeRequested"
-            CopyCodeText="{x:Bind domain:Translator.Intelligence_ActionCopyCode, Mode=OneTime}"
-            CopyText="{x:Bind domain:Translator.WinoIntelligence_Copy, Mode=OneTime}"
-            ExpandedText="{x:Bind domain:Translator.WinoIntelligence_Expanded, Mode=OneTime}"
-            FeatureCancelRequested="IntelligenceHeader_FeatureCancelRequested"
-            FeatureRequested="IntelligenceHeader_FeatureRequested"
-            HeaderTitle="{x:Bind domain:Translator.WinoIntelligence_HeaderTitle, Mode=OneTime}"
-            InsightsLockedText="{x:Bind domain:Translator.WinoIntelligence_InsightsLocked, Mode=OneTime}"
-            NeedsReplyText="{x:Bind domain:Translator.WinoIntelligence_NeedsReply, Mode=OneTime}"
-            ProcessAutomationText="{x:Bind domain:Translator.WinoIntelligence_ProcessAutomation, Mode=OneTime}"
-            ProcessButtonText="{x:Bind domain:Translator.WinoIntelligence_Process, Mode=OneTime}"
-            ProcessRequested="IntelligenceHeader_ProcessRequested"
-            ProcessingFailedSubtitleText="{x:Bind domain:Translator.WinoIntelligence_ProcessingFailed, Mode=OneTime}"
-            ProcessingSubtitleText="{x:Bind domain:Translator.WinoIntelligence_Processing, Mode=OneTime}"
-            QueuedSubtitleText="{x:Bind domain:Translator.WinoIntelligence_Queued, Mode=OneTime}"
-            RegenerateText="{x:Bind domain:Translator.WinoIntelligence_Regenerate, Mode=OneTime}"
-            RetryProcessButtonText="{x:Bind domain:Translator.WinoIntelligence_RetryProcess, Mode=OneTime}"
-            ShowOriginalButtonText="{x:Bind domain:Translator.WinoIntelligence_ShowOriginal, Mode=OneTime}"
-            SourceLanguageLabel="{x:Bind domain:Translator.WinoIntelligence_SourceLanguage, Mode=OneTime}"
-            SummarizeButtonText="{x:Bind domain:Translator.WinoIntelligence_Summarize, Mode=OneTime}"
-            SummarizingText="{x:Bind domain:Translator.WinoIntelligence_Summarizing, Mode=OneTime}"
-            SummaryHeadingText="{x:Bind domain:Translator.WinoIntelligence_Summary, Mode=OneTime}"
-            TargetLanguageLabel="{x:Bind domain:Translator.WinoIntelligence_TargetLanguage, Mode=OneTime}"
-            TranslateAgainButtonText="{x:Bind domain:Translator.WinoIntelligence_TranslateAgain, Mode=OneTime}"
-            TranslateButtonText="{x:Bind domain:Translator.WinoIntelligence_Translate, Mode=OneTime}"
-            TranslatePanelHeadingText="{x:Bind domain:Translator.WinoIntelligence_TranslateMessage, Mode=OneTime}"
-            TranslateTargetHintFormat="{x:Bind domain:Translator.WinoIntelligence_TranslateTargetHintFormat, Mode=OneTime}"
-            TranslationCancelButtonText="{x:Bind domain:Translator.Buttons_Cancel, Mode=OneTime}"
-            UnavailableSubtitleText="{x:Bind domain:Translator.WinoIntelligence_Unavailable, Mode=OneTime}"
-            UnprocessedSubtitleText="{x:Bind domain:Translator.WinoIntelligence_NotProcessed, Mode=OneTime}"
-            Visibility="Collapsed" />
+        <!--
+            The intelligence header, then what belongs to it but needs no provider: the on-device translation
+            consent, download and outcome, and the key sentences of the message.
+        -->
+        <StackPanel Grid.Row="2">
+            <intelligenceControls:WinoIntelligenceHeader
+                x:Name="IntelligenceHeader"
+                Margin="0,6,0,0"
+                ActionHeadingText="{x:Bind domain:Translator.WinoIntelligence_AskWino, Mode=OneTime}"
+                ActionInvoked="IntelligenceHeader_ActionInvoked"
+                AddToCalendarButtonText="{x:Bind domain:Translator.WinoIntelligence_AddToCalendar, Mode=OneTime}"
+                AutomationProperties.AutomationId="MailRenderingIntelligenceHeader"
+                CancelButtonText="{x:Bind domain:Translator.Buttons_Cancel, Mode=OneTime}"
+                ClosePanelText="{x:Bind domain:Translator.WinoIntelligence_ClosePanel, Mode=OneTime}"
+                CollapsedText="{x:Bind domain:Translator.WinoIntelligence_Collapsed, Mode=OneTime}"
+                CopyCodeRequested="IntelligenceHeader_CopyCodeRequested"
+                CopyCodeText="{x:Bind domain:Translator.Intelligence_ActionCopyCode, Mode=OneTime}"
+                CopyText="{x:Bind domain:Translator.WinoIntelligence_Copy, Mode=OneTime}"
+                ExpandedText="{x:Bind domain:Translator.WinoIntelligence_Expanded, Mode=OneTime}"
+                FeatureCancelRequested="IntelligenceHeader_FeatureCancelRequested"
+                FeatureRequested="IntelligenceHeader_FeatureRequested"
+                HeaderTitle="{x:Bind domain:Translator.WinoIntelligence_HeaderTitle, Mode=OneTime}"
+                InsightsLockedText="{x:Bind domain:Translator.WinoIntelligence_InsightsLocked, Mode=OneTime}"
+                NeedsReplyText="{x:Bind domain:Translator.WinoIntelligence_NeedsReply, Mode=OneTime}"
+                ProcessAutomationText="{x:Bind domain:Translator.WinoIntelligence_ProcessAutomation, Mode=OneTime}"
+                ProcessButtonText="{x:Bind domain:Translator.WinoIntelligence_Process, Mode=OneTime}"
+                ProcessRequested="IntelligenceHeader_ProcessRequested"
+                ProcessingFailedSubtitleText="{x:Bind domain:Translator.WinoIntelligence_ProcessingFailed, Mode=OneTime}"
+                ProcessingSubtitleText="{x:Bind domain:Translator.WinoIntelligence_Processing, Mode=OneTime}"
+                QueuedSubtitleText="{x:Bind domain:Translator.WinoIntelligence_Queued, Mode=OneTime}"
+                RegenerateText="{x:Bind domain:Translator.WinoIntelligence_Regenerate, Mode=OneTime}"
+                RetryProcessButtonText="{x:Bind domain:Translator.WinoIntelligence_RetryProcess, Mode=OneTime}"
+                ShowOriginalButtonText="{x:Bind domain:Translator.WinoIntelligence_ShowOriginal, Mode=OneTime}"
+                SourceLanguageLabel="{x:Bind domain:Translator.WinoIntelligence_SourceLanguage, Mode=OneTime}"
+                SummarizeButtonText="{x:Bind domain:Translator.WinoIntelligence_Summarize, Mode=OneTime}"
+                SummarizingText="{x:Bind domain:Translator.WinoIntelligence_Summarizing, Mode=OneTime}"
+                SummaryHeadingText="{x:Bind domain:Translator.WinoIntelligence_Summary, Mode=OneTime}"
+                TargetLanguageLabel="{x:Bind domain:Translator.WinoIntelligence_TargetLanguage, Mode=OneTime}"
+                TranslateAgainButtonText="{x:Bind domain:Translator.WinoIntelligence_TranslateAgain, Mode=OneTime}"
+                TranslateButtonText="{x:Bind domain:Translator.WinoIntelligence_Translate, Mode=OneTime}"
+                TranslatePanelHeadingText="{x:Bind domain:Translator.WinoIntelligence_TranslateMessage, Mode=OneTime}"
+                TranslateTargetHintFormat="{x:Bind domain:Translator.WinoIntelligence_TranslateTargetHintFormat, Mode=OneTime}"
+                TranslationCancelButtonText="{x:Bind domain:Translator.Buttons_Cancel, Mode=OneTime}"
+                UnavailableSubtitleText="{x:Bind domain:Translator.WinoIntelligence_Unavailable, Mode=OneTime}"
+                UnprocessedSubtitleText="{x:Bind domain:Translator.WinoIntelligence_NotProcessed, Mode=OneTime}"
+                Visibility="Collapsed" />
+
+            <!--  Models are missing for this pair: nothing is downloaded before the user accepts.  -->
+            <InfoBar
+                x:Name="TranslationConsentBar"
+                Title="{x:Bind Intelligence.TranslationConsentTitle, Mode=OneWay}"
+                Margin="0,6,0,0"
+                HorizontalContentAlignment="Stretch"
+                AutomationProperties.AutomationId="LocalTranslationConsentBar"
+                IsClosable="False"
+                IsOpen="{x:Bind Intelligence.IsTranslationConsentVisible, Mode=OneWay}"
+                Message="{x:Bind Intelligence.TranslationConsentText, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.IconSource>
+                    <coreControls:WinoFontIconSource Icon="ArrowDownload" />
+                </InfoBar.IconSource>
+                <InfoBar.ActionButton>
+                    <!--  InfoBar takes a single ButtonBase; this chromeless host only lays out the two real buttons.  -->
+                    <Button Style="{StaticResource InfoBarActionHostButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                AutomationProperties.AutomationId="LocalTranslationConsentDownloadButton"
+                                Command="{x:Bind Intelligence.AcceptTranslationDownloadCommand}"
+                                Content="{x:Bind Intelligence.TranslationConsentAcceptText, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}" />
+                            <Button
+                                AutomationProperties.AutomationId="LocalTranslationConsentNotNowButton"
+                                Command="{x:Bind Intelligence.DeclineTranslationDownloadCommand}"
+                                Content="{x:Bind Intelligence.TranslationConsentDeclineText, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!--  The models are downloading from Mozilla; leaving the message cancels it as well.  -->
+            <InfoBar
+                x:Name="TranslationDownloadBar"
+                Title="{x:Bind Intelligence.TranslationConsentTitle, Mode=OneWay}"
+                Margin="0,6,0,0"
+                HorizontalContentAlignment="Stretch"
+                AutomationProperties.AutomationId="LocalTranslationDownloadBar"
+                IsClosable="False"
+                IsOpen="{x:Bind Intelligence.IsTranslationDownloading, Mode=OneWay}"
+                Message="{x:Bind Intelligence.TranslationDownloadText, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.IconSource>
+                    <coreControls:WinoFontIconSource Icon="ArrowDownload" />
+                </InfoBar.IconSource>
+                <InfoBar.ActionButton>
+                    <Button
+                        HorizontalAlignment="Right"
+                        AutomationProperties.AutomationId="LocalTranslationCancelDownloadButton"
+                        Command="{x:Bind Intelligence.CancelTranslationDownloadCommand}"
+                        Content="{x:Bind Intelligence.CancelTranslationDownloadText, Mode=OneWay}" />
+                </InfoBar.ActionButton>
+                <ProgressBar
+                    Margin="0,0,0,12"
+                    AutomationProperties.AutomationId="LocalTranslationDownloadProgress"
+                    AutomationProperties.Name="{x:Bind Intelligence.TranslationDownloadText, Mode=OneWay}"
+                    Maximum="1"
+                    Minimum="0"
+                    Value="{x:Bind Intelligence.TranslationDownloadProgress, Mode=OneWay}" />
+            </InfoBar>
+
+            <!--
+                What happened when no translation is on screen: an error (also sent to the app's info bar), or a
+                canceled download or translation. The header shows the line of a shown translation itself.
+            -->
+            <InfoBar
+                x:Name="TranslationOutcomeBar"
+                Margin="0,6,0,0"
+                AutomationProperties.AutomationId="LocalTranslationOutcomeBar"
+                IsClosable="True"
+                IsOpen="{x:Bind IsTranslationOutcomeOpen(Intelligence.TranslationStatusText, Intelligence.HasTranslationError, Intelligence.IsTranslationApplied, Intelligence.IsTranslationBusy, Intelligence.IsTranslationDownloading, Intelligence.IsTranslationConsentVisible), Mode=OneWay}"
+                Message="{x:Bind Intelligence.TranslationStatusText, Mode=OneWay}"
+                Severity="{x:Bind GetTranslationOutcomeSeverity(Intelligence.HasTranslationError), Mode=OneWay}" />
+
+            <!--  A translation made on this device says so, with its languages and a partial notice when there is one.  -->
+            <StackPanel
+                Margin="12,6,12,0"
+                AutomationProperties.AutomationId="LocalTranslationOnDeviceNote"
+                AutomationProperties.Name="{x:Bind Intelligence.TranslationStatusText, Mode=OneWay}"
+                Orientation="Horizontal"
+                Spacing="6"
+                Visibility="{x:Bind GetTranslatedOnDeviceVisibility(Intelligence.IsTranslatedOnDevice, Intelligence.IsTranslationApplied, Intelligence.HasTranslationError), Mode=OneWay}">
+                <coreControls:WinoFontIcon
+                    VerticalAlignment="Center"
+                    AutomationProperties.AccessibilityView="Raw"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Icon="Laptop" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind Intelligence.TranslationStatusText, Mode=OneWay}"
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <!--
+                Up to three sentences of the message, found on this device and copied word for word. Needs no provider,
+                so it does not follow the header's visibility; a provider summary replaces it.
+            -->
+            <intelligenceControls:WinoIntelligenceHeader
+                x:Name="KeySentencesCard"
+                Margin="0,6,0,0"
+                AutomationProperties.AutomationId="MailKeySentencesCard"
+                CollapsedText="{x:Bind domain:Translator.WinoIntelligence_Collapsed, Mode=OneTime}"
+                ExpandedText="{x:Bind domain:Translator.WinoIntelligence_Expanded, Mode=OneTime}"
+                HeaderGlyph="{x:Bind KeySentencesGlyph, Mode=OneTime}"
+                HeaderIconBrush="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                HeaderTitle="{x:Bind Intelligence.KeySentencesTitle, Mode=OneWay}"
+                IsExpanded="True"
+                SubtitleText="{x:Bind Intelligence.KeySentencesNote, Mode=OneWay}"
+                Visibility="{x:Bind Intelligence.IsKeySentencesVisible, Mode=OneWay}">
+                <intelligenceControls:WinoIntelligenceHeader.BodyContent>
+                    <ItemsControl
+                        AutomationProperties.AutomationId="MailKeySentencesList"
+                        AutomationProperties.Name="{x:Bind Intelligence.KeySentencesTitle, Mode=OneWay}"
+                        IsTabStop="False"
+                        ItemsSource="{x:Bind ToKeySentenceItems(Intelligence.KeySentences), Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        AutomationProperties.AccessibilityView="Raw"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="&#x2022;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        IsTextSelectionEnabled="True"
+                                        Text="{x:Bind}"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </intelligenceControls:WinoIntelligenceHeader.BodyContent>
+            </intelligenceControls:WinoIntelligenceHeader>
+        </StackPanel>
 
         <Border
             Grid.Row="3"

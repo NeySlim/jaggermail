@@ -24,7 +24,7 @@ using Wino.Services.Interfaces;
 namespace Wino.Mail.ViewModels.AccountSettings;
 
 /// <summary>Every mail setting of one account, each saved as soon as it changes.</summary>
-public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelBase, IRecipient<WinoIntelligenceEntitlementChanged>,
+public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelBase, IRecipient<IntelligenceAccessChanged>,
     IRecipient<AutomaticReplyStateChanged>
 {
     private static readonly int[] Pop3DeleteAfterDaysOptions = [0, 7, 14, 30, 60, 90];
@@ -36,7 +36,7 @@ public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelB
     private readonly ISynchronizationManager _synchronizationManager;
     private readonly IMailProviderRegistry _providers;
     private readonly IAutomaticReplyService _automaticReplies;
-    private readonly IWinoAccountIntelligenceSnapshotService? _entitlementService;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
 
     private bool _isLoadingContent;
     private CancellationTokenSource? _senderNameSaveCancellation;
@@ -53,7 +53,7 @@ public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelB
         IMailProviderRegistry providers,
         IMailSynchronizationRangeService rangeService,
         IAutomaticReplyService automaticReplies,
-        IWinoAccountIntelligenceSnapshotService? entitlementService = null)
+        IIntelligenceAccessService intelligenceAccess)
         : base(messenger, WinoApplicationMode.Mail, accountService, dialogService, capabilityService, appChanges)
     {
         _folderService = folderService;
@@ -61,8 +61,8 @@ public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelB
         _synchronizationManager = synchronizationManager;
         _providers = providers;
         _automaticReplies = automaticReplies;
-        _entitlementService = entitlementService;
-        CanAccessWinoIntelligence = entitlementService?.CurrentEntitlement.CanAccessSurfaces == true;
+        _intelligenceAccess = intelligenceAccess;
+        CanAccessWinoIntelligence = intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
         SyncRange = new MailSynchronizationRangeSettingViewModel(messenger, rangeService, ExecuteUIThread);
     }
 
@@ -159,24 +159,22 @@ public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelB
     protected override void RegisterRecipients()
     {
         base.RegisterRecipients();
-        Messenger.Register<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Register<IntelligenceAccessChanged>(this);
         Messenger.Register<AutomaticReplyStateChanged>(this);
         SyncRange.RegisterRecipients();
-
-        if (_entitlementService is not null)
-            _ = RefreshEntitlementAsync();
+        CanAccessWinoIntelligence = _intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
     }
 
     protected override void UnregisterRecipients()
     {
-        Messenger.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Unregister<IntelligenceAccessChanged>(this);
         Messenger.Unregister<AutomaticReplyStateChanged>(this);
         SyncRange.UnregisterRecipients();
         base.UnregisterRecipients();
     }
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
-        => _ = ExecuteUIThread(() => CanAccessWinoIntelligence = message.Entitlement.CanAccessSurfaces);
+    public void Receive(IntelligenceAccessChanged message)
+        => _ = ExecuteUIThread(() => CanAccessWinoIntelligence = message.Available.HasFlag(IntelligenceFeatures.Classification));
 
     public void Receive(AutomaticReplyStateChanged message)
     {
@@ -211,12 +209,6 @@ public partial class AccountMailSettingsPageViewModel : AccountAppPageViewModelB
                 _ => string.Empty
             }
             : string.Empty;
-    }
-
-    private async Task RefreshEntitlementAsync()
-    {
-        var entitlement = await _entitlementService!.GetEntitlementAsync().ConfigureAwait(false);
-        await ExecuteUIThread(() => CanAccessWinoIntelligence = entitlement.CanAccessSurfaces);
     }
 
     public override void OnNavigatedFrom(NavigationMode mode, object? parameters)

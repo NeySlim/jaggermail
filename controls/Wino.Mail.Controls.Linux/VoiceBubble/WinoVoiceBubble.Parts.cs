@@ -114,7 +114,7 @@ public sealed partial class WinoVoiceBubble
     private void BuildStepsPanel()
     {
         _stepsList = Gtk.Box.New(Gtk.Orientation.Vertical, 10);
-        _stepsConfirm = TextButton(suggested: true, () => ConfirmRequested?.Invoke(this, EventArgs.Empty));
+        _stepsConfirm = TextButton(suggested: true, RaiseConfirm);
         _stepsDecline = TextButton(suggested: false, () => CancelRequested?.Invoke(this, EventArgs.Empty));
         var buttons = HStack(6, _stepsDecline, _stepsConfirm);
         buttons.SetHalign(Gtk.Align.End);

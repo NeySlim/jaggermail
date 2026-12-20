@@ -12,10 +12,11 @@ using Wino.Presentation.Linux;
 namespace Wino.Mail.Linux.Views.Settings.Intelligence;
 
 /// <summary>
-/// Wino Assistant (Windows VoiceControlSettingsPage, macOS VoiceControlSettingsPageViewController): the switch, then
-/// "How you ask" (shortcuts, microphone) and "How Wino answers" (What Wino remembers, run requests without asking).
-/// The desktop owns the shortcut keys through the GlobalShortcuts portal, so each row shows its trigger and a switch
-/// instead of a recorder. Wayland cannot place a window, so there is no bubble position.
+/// Wino Assistant (Windows VoiceControlSettingsPage, macOS VoiceControlSettingsPageViewController): which provider gets
+/// the requests (or why the assistant is off) with the way to the Wino Intelligence page, the switch, then "How you
+/// ask" (the typing shortcut; the voice shortcut and the microphone only with dictation) and "How Wino answers" (What
+/// Wino remembers). The desktop owns the shortcut keys through the GlobalShortcuts portal, so each row shows its
+/// trigger and a switch instead of a recorder. Wayland cannot place a window, so there is no bubble position.
 /// </summary>
 internal sealed class VoiceControlSettingsPage(VoiceControlSettingsPageViewModel viewModel, WinoViewServices services, LinuxVoiceHotKeyAccess hotKeys)
     : SettingsPageView<VoiceControlSettingsPageViewModel>(viewModel, services)
@@ -24,6 +25,8 @@ internal sealed class VoiceControlSettingsPage(VoiceControlSettingsPageViewModel
 
     private readonly LinuxVoiceHotKeyAccess _hotKeys = hotKeys;
     private readonly List<ShortcutRow> _shortcuts = [];
+    private readonly List<WinoSettingsGroup> _available = [];
+    private Adw.ActionRow? _provider;
     private WinoInfoBar? _refused;
     private Gtk.Label? _unavailable;
 
@@ -31,32 +34,61 @@ internal sealed class VoiceControlSettingsPage(VoiceControlSettingsPageViewModel
     {
         var vm = ViewModel;
 
-        var upgrade = WinoSettingsRows.Action(Translator.VoiceControlSettings_Upgrade_Title, Translator.VoiceControlSettings_Upgrade_Description);
-        upgrade.AddPrefix(IntelligenceViews.BrandTile(32, 16));
-        WinoSettingsRows.Suffix(upgrade, Settings.Button(Translator.VoiceControlSettings_Upgrade_Button, vm.GetWinoIntelligenceCommand, suggested: true));
-        Settings.Visible(AddGroup(null, upgrade).Root, vm, nameof(vm.IsLocked), static s => s.IsLocked);
+        // Where the requests go, or why the assistant is off, with the way to the provider and agreement on the hub.
+        // Shown first and also while the assistant is not available, so the page is never empty.
+        var provider = _provider = Settings.Command(Translator.Assistant_ProviderTitle, vm.AssistantStatusText, WinoIconGlyph.Message, vm.OpenAssistantProviderCommand);
+        Settings.Subtitle(provider, vm, nameof(vm.AssistantStatusText), static s => s.AssistantStatusText);
+        AddGroup(null, provider);
 
         var enabled = Settings.Switch(vm, Translator.VoiceControlSettings_Enable_Title, Translator.Linux_VoiceControl_Enable_Description, WinoIconGlyph.None,
             nameof(vm.IsVoiceControlEnabled), static s => s.IsVoiceControlEnabled, static (s, v) => s.IsVoiceControlEnabled = v);
         enabled.AddPrefix(IntelligenceViews.BrandTile(32, 16));
-        var top = AddGroup(null, enabled);
+        _available.Add(AddGroup(null, enabled));
 
         var howYouAsk = AddGroup(Translator.VoiceControlSettings_HowYouAsk_Header, BuildShortcuts());
-        howYouAsk.AddRange(BuildMicrophone());
+        // Requests are typed in this version: the microphone exists only with dictation on this device.
+        if (vm.IsVoiceInputVisible) howYouAsk.AddRange(BuildMicrophone());
+        _available.Add(howYouAsk);
 
         var brain = Settings.Command(Translator.VoiceBrain_Title, Translator.VoiceBrain_Description, WinoIconGlyph.Lightbulb, vm.OpenVoiceBrainCommand);
-        var autoConfirm = Settings.Switch(vm, Translator.VoiceControlSettings_AutoConfirm_Title, Translator.VoiceControlSettings_AutoConfirm_Description, WinoIconGlyph.Shield,
-            nameof(vm.IsAutoConfirmEnabled), static s => s.IsAutoConfirmEnabled, static (s, v) => s.IsAutoConfirmEnabled = v);
-        Settings.Enabled(autoConfirm, vm, nameof(vm.IsVoiceControlEnabled), static s => s.IsVoiceControlEnabled);
-        var howWinoAnswers = AddGroup(Translator.VoiceControlSettings_HowWinoAnswers_Header, brain, autoConfirm);
+        _available.Add(AddGroup(Translator.VoiceControlSettings_HowWinoAnswers_Header, brain));
 
-        foreach (var group in new[] { top, howYouAsk, howWinoAnswers })
-            Settings.Visible(group.Root, vm, nameof(vm.IsAvailable), static s => s.IsAvailable);
+        foreach (var group in _available) Settings.Visible(group.Root, vm, nameof(vm.IsAvailable), static s => s.IsAvailable);
 
         _hotKeys.Changed += RefreshShortcuts;
         Settings.Own(new ActionDisposable(() => _hotKeys.Changed -= RefreshShortcuts));
         Settings.Bind(vm, nameof(vm.IsVoiceControlEnabled), static s => s.IsVoiceControlEnabled, _ => RefreshShortcuts());
+#if DEBUG
+        Current = this;
+#endif
     }
+
+#if DEBUG
+    internal static VoiceControlSettingsPage? Current { get; private set; }
+
+    protected override Task DeactivateAsync()
+    {
+        if (ReferenceEquals(Current, this)) Current = null;
+        return base.DeactivateAsync();
+    }
+
+    /// <summary>What the page shows, for <c>debug-intelligence state</c>.</summary>
+    internal string Describe()
+    {
+        var vm = ViewModel;
+        return $"available={vm.IsAvailable} statusText='{vm.AssistantStatusText}' providerRow={_provider?.GetVisible()}/{_provider?.GetSensitive()} "
+            + $"canOpenProvider={vm.OpenAssistantProviderCommand.CanExecute(null)} enabled={vm.IsVoiceControlEnabled} voiceInput={vm.IsVoiceInputVisible} "
+            + $"groups=[{string.Join(",", _available.Select(static g => g.Root.GetVisible()))}] "
+            + $"shortcuts=[{string.Join("; ", _shortcuts.Select(static s => s.Describe()))}] microphoneRow={ViewModel.IsVoiceInputVisible} "
+            + $"unavailableCaption={_unavailable?.GetVisible()} refused={_refused?.IsOpen}";
+    }
+
+    /// <summary>Presses the provider link, as a click on its row does.</summary>
+    internal void DebugOpenProvider()
+    {
+        if (ViewModel.OpenAssistantProviderCommand.CanExecute(null)) ViewModel.OpenAssistantProviderCommand.Execute(null);
+    }
+#endif
 
     #region Shortcuts
 
@@ -69,13 +101,17 @@ internal sealed class VoiceControlSettingsPage(VoiceControlSettingsPageViewModel
         var bars = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
         _refused = new WinoInfoBar(WinoInfoBarSeverity.Error, null, Translator.Linux_VoiceControl_Shortcut_Refused) { IsClosable = false, IsOpen = false };
         Settings.Own(_refused);
+        // {0} is the voice key, {1} the typing key; the text names only the keys that exist.
         _unavailable = WinoSettingsRows.Caption(string.Format(Translator.Linux_VoiceControl_Shortcut_Unavailable,
             WinoMenus.AcceleratorLabel(LinuxKeymap.AcceleratorFor(LinuxKeymap.AssistantVoice) ?? string.Empty), WinoMenus.AcceleratorLabel(LinuxKeymap.AcceleratorFor(LinuxKeymap.AssistantText) ?? string.Empty)));
         bars.Append(_unavailable);
         bars.Append(_refused.Root);
 
-        _shortcuts.Add(new ShortcutRow(this, VoiceBubbleInputMode.Voice, Translator.VoiceControlSettings_HotKey_Title, Translator.VoiceControlSettings_HotKey_Description,
-            () => preferences.IsVoiceHotKeyEnabled, value => preferences.IsVoiceHotKeyEnabled = value));
+        if (ViewModel.IsVoiceInputVisible)
+        {
+            _shortcuts.Add(new ShortcutRow(this, VoiceBubbleInputMode.Voice, Translator.VoiceControlSettings_HotKey_Title, Translator.VoiceControlSettings_HotKey_Description,
+                () => preferences.IsVoiceHotKeyEnabled, value => preferences.IsVoiceHotKeyEnabled = value));
+        }
         _shortcuts.Add(new ShortcutRow(this, VoiceBubbleInputMode.Text, Translator.VoiceControlSettings_TextHotKey_Title, Translator.VoiceControlSettings_TextHotKey_Description,
             () => preferences.IsVoiceTextHotKeyEnabled, value => preferences.IsVoiceTextHotKeyEnabled = value));
 
@@ -123,6 +159,8 @@ internal sealed class VoiceControlSettingsPage(VoiceControlSettingsPageViewModel
         }
 
         public Adw.ActionRow Row { get; }
+
+        public string Describe() => $"{_mode}|on={_switch.GetActive()}|sensitive={Row.GetSensitive()}|change={_change.GetVisible()}|'{Row.GetSubtitle()}'";
 
         public void Refresh(bool voiceControlEnabled, bool portal, bool canChange)
         {

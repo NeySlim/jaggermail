@@ -39,6 +39,7 @@
 		<None Remove="Translations\vi_VN\resources.json" />
 		<None Remove="Translations\zh_CN\resources.json" />
 		<None Remove="Translations\zh_TW\resources.json" />
+		<None Remove="Translations\ForkStrings_fr_FR.json" />
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Translations\bg_BG\resources.json" />
@@ -69,6 +70,7 @@
 		<EmbeddedResource Include="Translations\vi_VN\resources.json" />
 		<EmbeddedResource Include="Translations\zh_CN\resources.json" />
 		<EmbeddedResource Include="Translations\zh_TW\resources.json" />
+		<EmbeddedResource Include="Translations\ForkStrings_fr_FR.json" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="sqlite-net-pcl" />

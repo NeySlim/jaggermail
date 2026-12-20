@@ -7,9 +7,3 @@ internal interface ISettingsPageTitleSource
     string? PageDescription => null;
     event EventHandler? PageTitleChanged;
 }
-
-/// <summary>A Settings page that takes a new parameter while it is shown (the checkout return on Wino Account); true means handled in place.</summary>
-internal interface ISettingsPageParameterReceiver
-{
-    Task<bool> ReceiveParameterAsync(object parameter);
-}

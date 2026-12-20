@@ -135,31 +135,6 @@ public sealed class GmailAuthenticator : BaseAuthenticator, IGmailAuthenticator
         }
     }
 
-    public async Task<string?> GetIdentityTokenAsync(MailAccount account, CancellationToken cancellationToken = default)
-    {
-        var credentialKey = GetCredentialKey(account);
-        var tokenLock = GetTokenLock(credentialKey);
-        await tokenLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-
-        try
-        {
-            var storedToken = await ReadTokenAsync(credentialKey, cancellationToken).ConfigureAwait(false)
-                ?? throw new AuthenticationAttentionException(account);
-
-            // Always a new refresh: the relay accepts only recently issued ID tokens, and the ID token is never stored.
-            var tokenResponse = await RequestRefreshAsync(account, storedToken, cancellationToken).ConfigureAwait(false);
-            await WriteTokenAsync(credentialKey,
-                CreateStoredToken(tokenResponse, GetIssuingClientId(storedToken), storedToken.RefreshToken, storedToken.Scopes),
-                cancellationToken).ConfigureAwait(false);
-
-            return string.IsNullOrWhiteSpace(tokenResponse.IdToken) ? null : tokenResponse.IdToken;
-        }
-        finally
-        {
-            tokenLock.Release();
-        }
-    }
-
     public async Task DeleteTokenInformationAsync(MailAccount account, CancellationToken cancellationToken = default)
     {
         var credentialKey = GetCredentialKey(account);

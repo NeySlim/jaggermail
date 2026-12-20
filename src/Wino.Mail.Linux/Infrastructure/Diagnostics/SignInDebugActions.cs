@@ -7,8 +7,8 @@ using Wino.Platform.Linux.Authentication;
 namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 
 /// <summary>
-/// Browser sign-in checks: <c>debug-signin-oauth 'url'</c> and <c>debug-signin-wino 'url'</c> run the OAuth and the Wino
-/// Account broker and log the callback's path and parameter names (never values); <c>debug-signin-cancel</c> cancels the
+/// Browser sign-in checks: <c>debug-signin-oauth 'url'</c> runs the OAuth broker and logs the callback's path and
+/// parameter names (never values); <c>debug-signin-cancel</c> cancels the
 /// running call; <c>debug-signin-presenter ''|'fail'</c> shows the waiting dialog for a fake request (fail: browser launch
 /// failed after 1 s); <c>debug-signin-close</c> closes it; <c>debug-signin-state 'path'</c> writes the dialog and callback state.
 /// <c>WINO_DEBUG_SIGNIN_TIMEOUT_SECONDS</c> limits a debug call (default 5 minutes).
@@ -22,8 +22,6 @@ internal static class SignInDebugActions
     {
         Add(application, "debug-signin-oauth", true, value => Run("oauth", services, (provider, uri, token) =>
             provider.GetRequiredService<IOAuthBrowserBroker>().AuthorizeAsync(uri, token), value));
-        Add(application, "debug-signin-wino", true, value => Run("wino", services, (provider, uri, token) =>
-            provider.GetRequiredService<IWinoAccountBrowserAuthBroker>().AuthorizeAsync(uri, "wino", token), value));
         Add(application, "debug-signin-cancel", false, _ => _current?.Cancel());
         Add(application, "debug-signin-presenter", true, value => Observe(PresentAsync(services, value)));
         Add(application, "debug-signin-close", false, _ => Observe(ClosePresenterAsync()));
@@ -112,7 +110,7 @@ internal static class SignInDebugActions
         var provider = services() ?? throw new InvalidOperationException("The app has not started.");
         var dialog = provider.GetRequiredService<ExternalBrowserAuthPresenter>().Current;
         var callbacks = provider.GetRequiredService<LinuxExternalAuthCallbacks>();
-        DebugActions.WriteText(path, $"dialog={(dialog is null ? "none" : "open")} launchFailed={dialog?.IsBrowserLaunchFailed ?? false} copied={dialog?.IsLinkCopied ?? false} winoWaiting={callbacks.IsWaiting}\n");
+        DebugActions.WriteText(path, $"dialog={(dialog is null ? "none" : "open")} launchFailed={dialog?.IsBrowserLaunchFailed ?? false} copied={dialog?.IsLinkCopied ?? false} oauthWaiting={callbacks.IsWaiting}\n");
     }
 
     private static async void Observe(Task task)

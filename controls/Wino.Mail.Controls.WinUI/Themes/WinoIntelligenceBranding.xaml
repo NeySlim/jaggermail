@@ -8,11 +8,6 @@
                 <GradientStop Offset="0.66" Color="#7C5CFC" />
                 <GradientStop Offset="1" Color="#1685EA" />
             </LinearGradientBrush>
-            <StaticResource x:Key="WinoIntelligenceBrandSurfaceBrush" ResourceKey="SubtleFillColorSecondaryBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageLocalAndCloudBrush" ResourceKey="SystemFillColorSuccessBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageLocalOnlyBrush" ResourceKey="AccentFillColorDefaultBrush" />
-            <SolidColorBrush x:Key="WinoIntelligenceCoverageCloudOnlyBrush" Color="#7657D8" />
-            <StaticResource x:Key="WinoIntelligenceCoverageEmptyBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <LinearGradientBrush x:Key="WinoIntelligenceBrandIconBrush" StartPoint="0,0" EndPoint="1,1">
@@ -21,19 +16,9 @@
                 <GradientStop Offset="0.66" Color="#B59BFF" />
                 <GradientStop Offset="1" Color="#3298F4" />
             </LinearGradientBrush>
-            <StaticResource x:Key="WinoIntelligenceBrandSurfaceBrush" ResourceKey="SubtleFillColorSecondaryBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageLocalAndCloudBrush" ResourceKey="SystemFillColorSuccessBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageLocalOnlyBrush" ResourceKey="AccentFillColorDefaultBrush" />
-            <SolidColorBrush x:Key="WinoIntelligenceCoverageCloudOnlyBrush" Color="#A98DFF" />
-            <StaticResource x:Key="WinoIntelligenceCoverageEmptyBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <StaticResource x:Key="WinoIntelligenceBrandIconBrush" ResourceKey="SystemColorHighlightColorBrush" />
-            <StaticResource x:Key="WinoIntelligenceBrandSurfaceBrush" ResourceKey="SystemColorWindowColorBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageLocalAndCloudBrush" ResourceKey="SystemColorHighlightColorBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageLocalOnlyBrush" ResourceKey="SystemColorHotlightColorBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageCloudOnlyBrush" ResourceKey="SystemColorWindowTextColorBrush" />
-            <StaticResource x:Key="WinoIntelligenceCoverageEmptyBrush" ResourceKey="SystemColorGrayTextColorBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

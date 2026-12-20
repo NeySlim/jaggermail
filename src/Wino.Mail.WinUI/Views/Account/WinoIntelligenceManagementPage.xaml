@@ -158,58 +158,32 @@
                         </Grid>
 
                         <!--  One line of facts the cards below do not already state.  -->
-                        <Grid ColumnSpacing="20">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <TextBlock
                                 VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="10">
+                                AutomationProperties.AutomationId="WinoIntelligenceIndexedCountText"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{ThemeResource CaptionTextBlockStyle}"
+                                Text="{x:Bind ViewModel.IndexedMessageCountDetail, Mode=OneWay}"
+                                Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(ViewModel.IsJobActive), Mode=OneWay}" />
+
+                            <!--  Index coverage, moved up from the group header below.  -->
+                            <Border
+                                Padding="8,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                CornerRadius="10"
+                                Visibility="{x:Bind ViewModel.IsPageReady, Mode=OneWay}">
                                 <TextBlock
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="WinoIntelligenceIndexedCountText"
+                                    AutomationProperties.AutomationId="WinoIntelligenceCoverageTotalText"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Style="{ThemeResource CaptionTextBlockStyle}"
-                                    Text="{x:Bind ViewModel.IndexedMessageCountDetail, Mode=OneWay}"
-                                    Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(ViewModel.IsJobActive), Mode=OneWay}" />
-
-                                <!--  Index coverage, moved up from the group header below.  -->
-                                <Border
-                                    Padding="8,2"
-                                    VerticalAlignment="Center"
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="10"
-                                    Visibility="{x:Bind ViewModel.IsPageReady, Mode=OneWay}">
-                                    <TextBlock
-                                        AutomationProperties.AutomationId="WinoIntelligenceCoverageTotalText"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        Style="{ThemeResource CaptionTextBlockStyle}"
-                                        Text="{x:Bind ViewModel.TotalCoverageSummary, Mode=OneWay}" />
-                                </Border>
-                            </StackPanel>
-
-                            <StackPanel
-                                Grid.Column="1"
-                                HorizontalAlignment="Right"
-                                AutomationProperties.AutomationId="WinoIntelligenceQuota"
-                                Spacing="4">
-                                <TextBlock
-                                    HorizontalAlignment="Right"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Style="{ThemeResource CaptionTextBlockStyle}"
-                                    Text="{x:Bind ViewModel.QuotaSummary, Mode=OneWay}" />
-                                <ProgressBar
-                                    Width="180"
-                                    HorizontalAlignment="Right"
-                                    AutomationProperties.AutomationId="WinoIntelligenceQuotaBar"
-                                    Maximum="100"
-                                    Visibility="{x:Bind ViewModel.IsQuotaAvailable, Mode=OneWay}"
-                                    Value="{x:Bind ViewModel.QuotaUsagePercentage, Mode=OneWay}" />
-                            </StackPanel>
-                        </Grid>
+                                    Text="{x:Bind ViewModel.TotalCoverageSummary, Mode=OneWay}" />
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -217,47 +191,6 @@
                     Alerts. Only what the hero cannot say on its own. Each one collapses together
                     with its own margin, so the area takes no space while nothing is open.
                 -->
-                <StackPanel
-                    Margin="0,12,0,0"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    Visibility="{x:Bind ViewModel.IsRemoteRefreshInProgress, Mode=OneWay}">
-                    <ProgressRing
-                        Width="16"
-                        Height="16"
-                        IsActive="{x:Bind ViewModel.IsRemoteRefreshInProgress, Mode=OneWay}" />
-                    <TextBlock VerticalAlignment="Center" Text="{x:Bind domain:Translator.WinoIntelligence_Updating, Mode=OneTime}" />
-                </StackPanel>
-                <InfoBar
-                    Margin="0,12,0,0"
-                    AutomationProperties.AutomationId="WinoMailboxPurchaseStatus"
-                    IsClosable="False"
-                    IsOpen="{x:Bind ViewModel.HasPurchaseStatus, Mode=OneWay}"
-                    Message="{x:Bind ViewModel.PurchaseStatusMessage, Mode=OneWay}"
-                    Severity="Informational"
-                    Visibility="{x:Bind ViewModel.HasPurchaseStatus, Mode=OneWay}">
-                    <InfoBar.ActionButton>
-                        <Button
-                            AutomationProperties.AutomationId="WinoMailboxPurchaseStatusRefreshButton"
-                            Command="{x:Bind ViewModel.RetryRemoteRefreshCommand}"
-                            Content="{x:Bind domain:Translator.WinoAccount_Management_RefreshPurchases, Mode=OneTime}" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-                <InfoBar
-                    Margin="0,12,0,0"
-                    AutomationProperties.AutomationId="WinoIntelligenceCachedRefreshInfoBar"
-                    IsClosable="True"
-                    IsOpen="{x:Bind ViewModel.HasRemoteRefreshError, Mode=OneWay}"
-                    Message="{x:Bind ViewModel.RemoteRefreshError, Mode=OneWay}"
-                    Severity="Warning"
-                    Visibility="{x:Bind ViewModel.HasRemoteRefreshError, Mode=OneWay}">
-                    <InfoBar.ActionButton>
-                        <Button
-                            AutomationProperties.AutomationId="WinoIntelligenceManagementRetryCachedRefreshButton"
-                            Command="{x:Bind ViewModel.RetryRemoteRefreshCommand}"
-                            Content="{x:Bind domain:Translator.Buttons_Retry, Mode=OneTime}" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
                 <InfoBar
                     Title="{x:Bind ViewModel.StatusInfoBarTitle, Mode=OneWay}"
                     Margin="0,12,0,0"
@@ -266,15 +199,7 @@
                     IsOpen="{x:Bind ViewModel.IsStatusInfoBarVisible, Mode=OneWay}"
                     Message="{x:Bind ViewModel.StatusInfoBarMessage, Mode=OneWay}"
                     Severity="{x:Bind winuiHelpers:XamlHelpers.InfoBarSeverityConverter(ViewModel.StatusInfoBarType), Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.IsStatusInfoBarVisible, Mode=OneWay}">
-                    <InfoBar.ActionButton>
-                        <Button
-                            AutomationProperties.AutomationId="WinoIntelligenceReviewPrivacyPolicyButton"
-                            Command="{x:Bind ViewModel.OpenIntelligenceSettingsCommand}"
-                            Content="{x:Bind domain:Translator.Intelligence_ReviewPrivacyPolicyButton, Mode=OneTime}"
-                            Visibility="{x:Bind ViewModel.IsConsentActionVisible, Mode=OneWay}" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
+                    Visibility="{x:Bind ViewModel.IsStatusInfoBarVisible, Mode=OneWay}" />
                 <InfoBar
                     Margin="0,12,0,0"
                     AutomationProperties.AutomationId="WinoIntelligenceEverythingWarning"
@@ -411,6 +336,18 @@
                             </controls:SettingsCard>
                         </StackPanel>
                     </ContentControl>
+
+                    <!--  Outside the disabled host so it stays readable: why sorting is paused, or that the monthly ceiling is reached.  -->
+                    <InfoBar
+                        Title="{x:Bind domain:Translator.MailSorting_SectionTitle, Mode=OneTime}"
+                        Margin="0,2,0,0"
+                        AutomationProperties.AutomationId="WinoIntelligenceSortingNotice"
+                        AutomationProperties.LiveSetting="Polite"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.IsSortingNoticeVisible, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.SortingNoticeText, Mode=OneWay}"
+                        Severity="Warning"
+                        Visibility="{x:Bind ViewModel.IsSortingNoticeVisible, Mode=OneWay}" />
 
                     <!--  Progress sits outside the disabled host: a running job must stay cancellable.  -->
                     <controls:SettingsCard

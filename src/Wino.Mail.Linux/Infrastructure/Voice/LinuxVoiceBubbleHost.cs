@@ -149,7 +149,7 @@ internal sealed class LinuxVoiceBubbleHost : IVoiceBubbleHost, IDisposable
 
     private async Task BindAsync()
     {
-        var bound = await _shortcuts.BindAsync();
+        var bound = await _shortcuts.BindAsync(AssistantDictation.IsAvailable);
         Post(() =>
         {
             if (_disposed) return;

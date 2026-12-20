@@ -58,12 +58,3 @@ internal sealed class HostEmbeddedBrowserAuthBroker(HostInteractionLog log) : IE
         return Task.FromException<EmbeddedBrowserAuthResult>(HostSignIn.Exception());
     }
 }
-
-internal sealed class HostWinoAccountBrowserAuthBroker(HostInteractionLog log) : IWinoAccountBrowserAuthBroker
-{
-    public Task<Uri> AuthorizeAsync(Uri authorizationUri, string callbackScheme, CancellationToken cancellationToken)
-    {
-        log.Record(HostInteractionKind.SignIn, "Wino Account browser", authorizationUri?.Host, HostSignIn.Unavailable);
-        return Task.FromException<Uri>(HostSignIn.Exception());
-    }
-}

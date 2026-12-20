@@ -25,7 +25,7 @@ Shared code never names a provider's classes and never switches on the provider 
 
 - A yes-or-no or enum difference between providers is data on `MailProviderTraits` (for example `SupportsFocusedInbox`, `StoresMessageInSeveralFolders`, `UsesQuotaWindowForTasksAndContacts`).
 - Behavior is a member of `IMailProviderModule`: create the authenticator, create the synchronizer, decide whether an existing synchronizer still fits, recognize an authorization failure.
-- Each provider project exposes one `Add...Provider` method that registers its module and its own services. Every host calls all five directly after `RegisterCoreServices()`, Gmail first, because the push relay builders depend on that order.
+- Each provider project exposes one `Add...Provider` method that registers its module and its own services. Every host calls all five directly after `RegisterCoreServices()`.
 
 Keep the module contract small. Add a member only when shared code would otherwise have to name a provider.
 

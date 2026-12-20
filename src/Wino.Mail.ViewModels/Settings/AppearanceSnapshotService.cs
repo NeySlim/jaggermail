@@ -9,15 +9,15 @@ namespace Wino.Mail.ViewModels.Settings;
 /// <summary>
 /// Reads and applies the theme and layout that a sync snapshot carries. The backend only stores the values; this
 /// service owns the theme and shell state, so an export passes <see cref="Capture"/> on the selection and an import
-/// applies <see cref="WinoAccountSyncImportResult.Appearance"/> here on the UI thread.
+/// applies <see cref="BackupImportResult.Appearance"/> here on the UI thread.
 /// </summary>
 public sealed class AppearanceSnapshotService(INewThemeService? themeService = null, IStatePersistanceService? stateService = null)
 {
-    public SyncSnapshotAppearance? Capture()
+    public BackupAppearance? Capture()
     {
         if (themeService == null && stateService == null) return null;
 
-        return new SyncSnapshotAppearance
+        return new BackupAppearance
         {
             RootTheme = (int)(themeService?.RootTheme ?? ApplicationElementTheme.Default),
             ThemeId = themeService?.CurrentApplicationThemeId,
@@ -31,7 +31,7 @@ public sealed class AppearanceSnapshotService(INewThemeService? themeService = n
     }
 
     /// <summary>Must run on the UI thread.</summary>
-    public void Apply(SyncSnapshotAppearance appearance)
+    public void Apply(BackupAppearance appearance)
     {
         ArgumentNullException.ThrowIfNull(appearance);
 

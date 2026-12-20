@@ -39,18 +39,21 @@ internal sealed class SettingsWindowPresenter : ISettingsWindowPresenter
     private volatile int _backCount;
     private volatile bool _stopping;
     private bool _closeConfirmed;
-    private bool? _lastCanAccessIntelligence;
+    private readonly ISettingsCatalog _catalog;
+    private IntelligenceFeatures _lastIntelligence;
 
-    public SettingsWindowPresenter(IServiceProvider services, IDispatcher dispatcher, IWinoLogger logger, LinuxPageRegistry registry, IMessenger messenger)
+    public SettingsWindowPresenter(IServiceProvider services, IDispatcher dispatcher, IWinoLogger logger, LinuxPageRegistry registry, IMessenger messenger,
+        ISettingsCatalog catalog, IIntelligenceAccessService intelligence)
     {
         _services = services;
         _dispatcher = dispatcher;
         _logger = logger;
         _registry = registry;
         _messenger = messenger;
-        _lastCanAccessIntelligence = CanAccessIntelligence();
+        _catalog = catalog;
+        _lastIntelligence = intelligence.Available;
         messenger.Register<SettingsWindowPresenter, LanguageChanged>(this, static (recipient, _) => recipient.OnLanguageChanged());
-        messenger.Register<SettingsWindowPresenter, WinoIntelligenceEntitlementChanged>(this, static (recipient, message) => recipient.OnEntitlementChanged(message));
+        messenger.Register<SettingsWindowPresenter, IntelligenceAccessChanged>(this, static (recipient, message) => recipient.OnIntelligenceAccessChanged(message));
         messenger.Register<SettingsWindowPresenter, SettingsRootNavigationRequested>(this, static (recipient, message) => recipient.OnRootNavigationRequested(message));
     }
 
@@ -103,20 +106,7 @@ internal sealed class SettingsWindowPresenter : ISettingsWindowPresenter
         }
 
         var target = new Entry(page.Value, parameter);
-        if (_current is { } current && current.Page == target.Page)
-        {
-            // An open page that accepts the parameter handles it in place (the checkout return on Wino Account).
-            if (parameter is not null && _currentView is ISettingsPageParameterReceiver receiver)
-            {
-                try
-                {
-                    if (await receiver.ReceiveParameterAsync(parameter)) return;
-                }
-                catch (Exception exception) { Report(exception); }
-            }
-
-            if (Equals(current.Parameter, target.Parameter)) return;
-        }
+        if (_current is { } current && current.Page == target.Page && Equals(current.Parameter, target.Parameter)) return;
         await NavigateAsync(target, NavigationMode.New);
     }
 
@@ -197,39 +187,27 @@ internal sealed class SettingsWindowPresenter : ISettingsWindowPresenter
         _ = ObserveAsync(ReloadAsync());
     }
 
-    // Every snapshot refresh republishes the entitlement; only an access change affects the sidebar. Reloading the
-    // current page on every message restarts the Intelligence page's own refresh, which publishes again (a loop).
-    private void OnEntitlementChanged(WinoIntelligenceEntitlementChanged message)
+    // Only a change of the available features affects the sidebar and the Intelligence sub-pages.
+    private void OnIntelligenceAccessChanged(IntelligenceAccessChanged message)
     {
-        if (_stopping || _window is null) return;
-        var canAccess = message.Entitlement.CanAccessSurfaces;
-        if (_lastCanAccessIntelligence == canAccess) return;
-        _lastCanAccessIntelligence = canAccess;
-        _ = ObserveAsync(ReloadForEntitlementAsync(canAccess));
+        if (_stopping || _window is null || _lastIntelligence == message.Available) return;
+        _lastIntelligence = message.Available;
+        _ = ObserveAsync(ReloadForIntelligenceAsync());
     }
 
-    private async Task ReloadForEntitlementAsync(bool canAccess)
+    private async Task ReloadForIntelligenceAsync()
     {
         await _dispatcher.ExecuteOnUIThread(() => _window?.Sidebar.Reload());
-        if (!canAccess && _current is { } current && IsIntelligenceSubPage(current.Page))
+        if (_current is { } current && !IsIntelligencePageAvailable(current.Page))
             await NavigateAsync(new Entry(WinoPage.WinoIntelligencePage, null), NavigationMode.New);
     }
 
-    private static bool IsIntelligenceSubPage(WinoPage page)
-        => page is WinoPage.WinoIntelligenceManagementPage or WinoPage.IntelligenceCoveragePage or WinoPage.MailClassificationPage;
-
-    private bool CanAccessIntelligence()
+    /// <summary>The Wino Intelligence hub is always listed; its sub-pages need the feature they serve.</summary>
+    private bool IsIntelligencePageAvailable(WinoPage page) => page switch
     {
-#if DEBUG
-        if (DebugIntelligenceAccess) return true;
-#endif
-        return _services.GetService<IWinoAccountIntelligenceSnapshotService>()?.CurrentEntitlement?.CanAccessSurfaces ?? false;
-    }
-
-#if DEBUG
-    /// <summary>Lets agents open the Intelligence sub-pages without an entitlement (debug-intelligence access on); the pages still show real state.</summary>
-    internal bool DebugIntelligenceAccess { get; set; }
-#endif
+        WinoPage.WinoIntelligenceManagementPage or WinoPage.IntelligenceCoveragePage or WinoPage.MailClassificationPage or WinoPage.VoiceControlSettingsPage or WinoPage.VoiceBrainPage => _catalog.IsVisible(page),
+        _ => true
+    };
 
     private async Task ReloadAsync()
     {
@@ -423,8 +401,7 @@ internal sealed class SettingsWindowPresenter : ISettingsWindowPresenter
                 _ => requested
             };
             if (target is null) return;
-            // The Wino Intelligence page is always listed and explains the subscription; only its sub-pages need access.
-            if (mode == NavigationMode.New && IsIntelligenceSubPage(target.Page) && !CanAccessIntelligence())
+            if (mode == NavigationMode.New && !IsIntelligencePageAvailable(target.Page))
                 target = new Entry(WinoPage.WinoIntelligencePage, null);
 
             IWinoView? view = null;

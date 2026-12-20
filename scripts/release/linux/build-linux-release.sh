@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Linux beta of Wino Mail: one Native AOT publish, the Debian, Arch and RPM packages of it, the update feed
-# and the build record.
+# Builds the Linux beta of Wino Mail: one Native AOT publish, the Debian, Arch and RPM packages of it and the build
+# record.
 # Run on Ubuntu 26.04 or in WSL2: bash scripts/release/linux/build-linux-release.sh [--non-interactive]
-# Needs no credentials. Publish the result with publish-linux-release.sh. See docs/releases-linux.md.
+# Needs no credentials. See docs/releases-linux.md.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -38,7 +38,7 @@ Usage: build-linux-release.sh [options]
   --skip <kinds>           Build all packages except these.
   --publish-dir <dir>      Package this Native AOT publish instead of publishing.
   --from-deb <deb>         Repackage an existing beta .deb: keep its version and build, add the Arch and RPM packages,
-                           and write the feed, record and checksums again. The output is the build's folder under the
+                           and write the record and checksums again. The output is the build's folder under the
                            release root; it may be the folder that holds the .deb.
   --translate              Run translate_resources.py --apply before building, without asking.
   --skip-translation       Build without translating and without asking.
@@ -47,7 +47,7 @@ Usage: build-linux-release.sh [options]
   --non-interactive        Do not prompt. Missing choices use their defaults (no translation).
   -h, --help               Show this help.
 
-Output: <root>/<a.b.c.0>/Linux/<build>/ with each package and its .sha256, release.json (the update feed), build.json,
+Output: <root>/<a.b.c.0>/Linux/<build>/ with each package and its .sha256, build.json,
 SHA256SUMS and Symbols/amd64.
 EOF
 }
@@ -130,7 +130,6 @@ if wants rpm; then
     info "rpmlint is not installed; the RPM will not be linted. $(install_hint rpmlint)"
   fi
 fi
-wants deb || info "No .deb in this build: installed .deb copies will see no update in its feed."
 
 if [ -n "$FROM_DEB" ]; then
   [ -f "$FROM_DEB" ] || fail "The package does not exist: $FROM_DEB"
@@ -179,7 +178,7 @@ on_exit() {
       cp -p "$DEST"/.previous/* "$DEST/" 2>/dev/null || true
       rm -rf "$DEST/.previous"
     fi
-    printf '\nThe build stopped; %s is back to its feed, record and packages from before.\n' "$DEST" >&2
+    printf '\nThe build stopped; %s is back to its record and packages from before.\n' "$DEST" >&2
   else
     printf '\nThe build stopped; the partial output is in %s.\n' "$DEST" >&2
   fi
@@ -188,7 +187,7 @@ trap on_exit EXIT
 if [ "$IN_PLACE" -eq 1 ]; then
   rm -rf "$DEST/.previous"
   mkdir "$DEST/.previous"
-  for name in release.json build.json SHA256SUMS; do [ ! -f "$DEST/$name" ] || cp -p "$DEST/$name" "$DEST/.previous/"; done
+  for name in build.json SHA256SUMS; do [ ! -f "$DEST/$name" ] || cp -p "$DEST/$name" "$DEST/.previous/"; done
 fi
 PUBLISHED_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 export SOURCE_DATE_EPOCH
@@ -254,16 +253,12 @@ done
 rm -rf "$STAGE"
 [ "$SELF_PUBLISH" -eq 0 ] || rm -rf "$PUBLISH_DIR"
 
-# ---------------------------------------------------------------- feed and record
-step "Writing the update feed and the build record"
-PACKAGES_FEED='{}'
+# ---------------------------------------------------------------- record
+step "Writing the build record"
 PACKAGES_RECORD='{}'
 CHECKSUMMED=()
 for kind in "${KINDS[@]}"; do
   name="$(package_file_name "$kind" "$CHANNEL")"
-  PACKAGES_FEED="$(jq -c --arg kind "$kind" --arg arch "$(package_arch_of "$kind")" \
-    --arg url "$DOWNLOAD_HOST/linux/$CHANNEL/$name" --arg sha256 "$(sha256_of "$DEST/$name")" --argjson size "$(size_of "$DEST/$name")" \
-    '.[$kind] = {($arch): {url: $url, sha256: $sha256, size: $size}}' <<<"$PACKAGES_FEED")"
   case "$kind" in
     deb) version="$(debian_version "$CHANNEL")" ;;
     arch) version="$(arch_version "$CHANNEL")-1" ;;
@@ -274,10 +269,6 @@ for kind in "${KINDS[@]}"; do
     '.[$kind] = {arch: $arch, file: $file, version: $version, lint: $lint}' <<<"$PACKAGES_RECORD")"
   CHECKSUMMED+=("$name")
 done
-jq -n --arg channel "$CHANNEL" --arg version "$VERSION" --argjson build "$BUILD_NUMBER" --arg published "$PUBLISHED_UTC" \
-  --arg notes "$NOTES_URL" --arg page "$DOWNLOAD_PAGE_URL" --argjson packages "$PACKAGES_FEED" \
-  '{schema: 1, platform: "linux", channel: $channel, version: $version, build: $build, publishedUtc: $published,
-    notesUrl: $notes, downloadPageUrl: $page, packages: $packages}' >"$DEST/release.json"
 DEB_NAME=""
 DEB_VERSION=""
 if wants deb; then DEB_NAME="$(deb_file_name "$CHANNEL")"; DEB_VERSION="$(debian_version "$CHANNEL")"; fi
@@ -289,21 +280,15 @@ jq -n --arg version "$VERSION" --arg manifest "$FULL_VERSION" --argjson build "$
     deb: (if $deb == "" then null else $deb end), debVersion: (if $debVersion == "" then null else $debVersion end),
     commit: (if $commit == "" then null else $commit end), dirty: $dirty,
     lintian: $lintian, builtUtc: $built, packagedFrom: $source, packages: $packages}' >"$DEST/build.json"
-(cd "$DEST" && sha256sum "${CHECKSUMMED[@]}" release.json build.json >SHA256SUMS)
+(cd "$DEST" && sha256sum "${CHECKSUMMED[@]}" build.json >SHA256SUMS)
 
 # ---------------------------------------------------------------- self-check
 step "Checking the output"
 (cd "$DEST" && sha256sum -c --quiet SHA256SUMS) || fail "A checksum in SHA256SUMS does not match."
-jq -e --arg v "$VERSION" --argjson b "$BUILD_NUMBER" '.schema == 1 and .platform == "linux" and .version == $v and .build == $b' \
-  "$DEST/release.json" >/dev/null || fail "release.json does not describe version $VERSION, build $BUILD_NUMBER."
 for kind in "${KINDS[@]}"; do
   name="$(package_file_name "$kind" "$CHANNEL")"
   file="$DEST/$name"
   (cd "$DEST" && sha256sum -c --quiet "$name.sha256") || fail "$name does not match $name.sha256."
-  jq -e --arg k "$kind" --arg a "$(package_arch_of "$kind")" --arg s "$(sha256_of "$file")" --argjson z "$(size_of "$file")" \
-    --arg u "$DOWNLOAD_HOST/linux/$CHANNEL/$name" \
-    '.packages[$k][$a].sha256 == $s and .packages[$k][$a].size == $z and .packages[$k][$a].url == $u' \
-    "$DEST/release.json" >/dev/null || fail "release.json does not describe $name."
   case "$kind" in
     deb)
       [ "$(dpkg-deb -f "$file" Version)" = "$(debian_version "$CHANNEL")" ] || fail "$name does not carry its version."
@@ -321,7 +306,7 @@ for kind in "${KINDS[@]}"; do
   [ "$(sed -n 's/^build=//p' <<<"$distribution")" = "$BUILD_NUMBER" ] || fail "The distribution file in $name does not name build $BUILD_NUMBER."
   [ "$(sed -n 's/^package=//p' <<<"$distribution")" = "$kind" ] || fail "The distribution file in $name does not name package $kind."
   [ "$(sed -n 's/^channel=//p' <<<"$distribution")" = "$CHANNEL" ] || fail "The distribution file in $name does not name channel $CHANNEL."
-  info "$name: checksums, feed, version and distribution agree; lint: ${LINT[$kind]}"
+  info "$name: checksums, version and distribution agree; lint: ${LINT[$kind]}"
 done
 rm -rf "$DEST/.previous"
 SUCCESS=1
@@ -330,8 +315,6 @@ step "Done"
 for kind in "${KINDS[@]}"; do
   info "$DEST/$(package_file_name "$kind" "$CHANNEL")"
 done
-info "$DEST/release.json"
 info "$DEST/build.json"
 info "$DEST/SHA256SUMS"
 [ ! -d "$DEST/Symbols/$DEB_ARCH" ] || info "$DEST/Symbols/$DEB_ARCH"
-printf '\nTo publish: bash scripts/release/linux/publish-linux-release.sh --version %s --build %s\n' "$FULL_VERSION" "$BUILD_NUMBER"

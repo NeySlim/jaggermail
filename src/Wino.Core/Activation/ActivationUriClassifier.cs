@@ -10,7 +10,6 @@ public enum ActivationUriKind
 {
     Unsupported,
     MailTo,
-    BillingSuccess,
     Webcal,
     CalendarFile,
     ContactFile,
@@ -34,9 +33,6 @@ public static class ActivationUriClassifier
 
         if (string.Equals(uri.Scheme, "mailto", StringComparison.OrdinalIgnoreCase))
             return ActivationUriKind.MailTo;
-
-        if (WinoProtocolActivationResolver.IsBillingSuccess(uri))
-            return ActivationUriKind.BillingSuccess;
 
         if (SecondaryEntryActivationContract.TryCreateProtocol(uri, out _))
             return ActivationUriKind.Webcal;
@@ -73,13 +69,12 @@ public static class ActivationUriClassifier
         return mode == WinoApplicationMode.Calendar ? ActivationUriKind.CalendarFile : ActivationUriKind.ContactFile;
     }
 
-    /// <summary>The application mode an activation opens, or null when it opens Settings or nothing.</summary>
+    /// <summary>The application mode an activation opens, or null when it opens nothing.</summary>
     public static WinoApplicationMode? GetMode(ActivationUriKind kind) => kind switch
     {
         ActivationUriKind.MailTo or ActivationUriKind.MailFile => WinoApplicationMode.Mail,
         ActivationUriKind.Webcal or ActivationUriKind.CalendarFile => WinoApplicationMode.Calendar,
         ActivationUriKind.ContactFile => WinoApplicationMode.Contacts,
-        ActivationUriKind.BillingSuccess => WinoApplicationMode.Settings,
         _ => null
     };
 }

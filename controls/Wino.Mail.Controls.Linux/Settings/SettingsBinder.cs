@@ -76,6 +76,21 @@ public sealed class SettingsBinder(BindingScope scope, IDispatcher dispatcher, A
         return row;
     }
 
+    /// <summary>
+    /// A row with a drop-down suffix named after the title. Prefer it to the combo row when the description is a
+    /// sentence: a combo row gives its width to the description and shows the selected item cut down to an ellipsis.
+    /// </summary>
+    public Adw.ActionRow ChoiceRow<T, TItem>(T source, string title, string? description, WinoIconGlyph icon,
+        Func<T, IReadOnlyList<TItem>?> items, Func<TItem, string> text,
+        string property, Func<T, TItem?> read, Action<T, TItem> write,
+        string? itemsProperty = null, INotifyCollectionChanged? itemsCollection = null)
+        where T : INotifyPropertyChanged where TItem : class
+    {
+        var row = WinoSettingsRows.Action(title, description, icon);
+        row.SetActivatableWidget(WinoSettingsRows.Suffix(row, ChoiceSuffix(source, title, items, text, property, read, write, itemsProperty, itemsCollection)));
+        return row;
+    }
+
     public Gtk.DropDown ChoiceSuffix<T>(T source, string accessibleName, string[] items,
         string property, Func<T, int> read, Action<T, int> write) where T : INotifyPropertyChanged
     {

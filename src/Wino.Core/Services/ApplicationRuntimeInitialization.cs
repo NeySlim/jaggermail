@@ -15,13 +15,8 @@ public sealed class ApplicationRuntimeInitialization(
     Func<IKeyboardShortcutService> shortcuts,
     Func<AccountProfilePictureMaintenance> pictures,
     Func<AccountSenderPictureDirectory> senderPictures,
-    Func<IWinoAccountIntelligenceSnapshotService> entitlement,
     Func<IMailIntelligenceCoordinator> intelligence,
-    Func<IntelligenceResultKeyLifecycle> keys,
-    Func<IPushRelayRegistrationService>? pushRelay = null,
-    Func<IRelaySocketCoordinator?>? relaySocket = null,
     Func<ISyncCoordinator>? syncCoordinator = null,
-    Func<IAppPolicyAcceptanceSyncService?>? policySync = null,
     Func<IEnumerable<IStartupInitializer>>? startupInitializers = null,
     Func<ICredentialStoreMigrationService?>? credentialMigration = null,
     Func<ScheduledSendDispatcher>? scheduledSends = null,
@@ -29,7 +24,6 @@ public sealed class ApplicationRuntimeInitialization(
 {
     private int _completedStep;
     private bool _startupInitializersCompleted;
-    private Task _entitlementRefresh = Task.CompletedTask;
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
@@ -42,24 +36,16 @@ public sealed class ApplicationRuntimeInitialization(
         if (credentialMigration?.Invoke() is { } migration)
             await StepAsync(3, () => migration.MigrateAsync(cancellationToken), cancellationToken);
 
-        // Decides timer or relay for this install (fresh: relay; upgraded with accounts: timer plus the Windows
-        // introduction) and the initial per-account coverage. Runs once the database is ready and before the first
-        // synchronizer is created, so nothing reads the unconfigured sync method default.
+        // The initial per-account live coverage, once the database is ready and before the first timer tick reads it.
         if (syncCoordinator is not null)
             await StepAsync(4, () => syncCoordinator().InitializeAsync(cancellationToken), cancellationToken);
 
         await StepAsync(5, () => shortcuts().InitializeAsync(), cancellationToken);
         await StepAsync(6, () => pictures().MigrateLegacyAsync(), cancellationToken);
         await StepAsync(7, () => senderPictures().InitializeAsync(), cancellationToken);
-        await StepAsync(8, async () =>
-        {
-            await entitlement().GetEntitlementAsync();
-            _entitlementRefresh = entitlement().RefreshEntitlementAsync(cancellationToken);
-        }, cancellationToken);
-
         // This method installs several subscriptions before returning. If it throws part
         // way through, the singleton cannot safely be retried without its own rollback.
-        await StepAsync(9, async () =>
+        await StepAsync(8, async () =>
         {
             var coordinator = intelligence();
             try
@@ -78,14 +64,12 @@ public sealed class ApplicationRuntimeInitialization(
                 throw new RuntimeInitializationFaultException(ex);
             }
         }, cancellationToken);
-
-        await StepAsync(10, () => keys().InitializeAsync(cancellationToken), cancellationToken);
     }
 
     public Task RunBackgroundStartupAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.WhenAll(_entitlementRefresh, pictures().BackfillAsync(), StartPushRelayAsync(cancellationToken), StartScheduledSendsAsync(),
+        return Task.WhenAll(pictures().BackfillAsync(), StartScheduledSendsAsync(),
             StartFollowUpsAsync());
     }
 
@@ -118,54 +102,6 @@ public sealed class ApplicationRuntimeInitialization(
         catch (Exception ex)
         {
             Serilog.Log.Warning(ex, "Follow-up reminders could not start.");
-        }
-    }
-
-    /// <summary>The desktop socket follows the relay registration; it starts after the registration service.</summary>
-    private async Task StartRelaySocketAsync(CancellationToken cancellationToken)
-    {
-        if (relaySocket?.Invoke() is not { } coordinator)
-            return;
-
-        try
-        {
-            await coordinator.StartAsync(cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Warning(ex, "The relay socket could not start.");
-        }
-    }
-
-    /// <summary>Live notifications must never fail startup; the relay service logs its own problems.</summary>
-    private async Task StartPushRelayAsync(CancellationToken cancellationToken)
-    {
-        if (pushRelay is null)
-            return;
-
-        try
-        {
-            // The sync method was decided in initialization step 4 (ISyncCoordinator), before any loop or
-            // synchronizer read it; the registration service starts against the configured value.
-
-            // Retries an app policy upload that failed earlier; never waited on, and it never throws.
-            if (policySync?.Invoke() is { } policy)
-                _ = policy.ReconcileAsync(cancellationToken);
-
-            await pushRelay().StartAsync(cancellationToken);
-            await StartRelaySocketAsync(cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Warning(ex, "Live notifications could not start.");
         }
     }
 

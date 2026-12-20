@@ -40,7 +40,7 @@ public sealed class LocalAiService(
 
     public async ValueTask<TextAnalysis> AnalyzeAsync(TextAnalysisRequest request, CancellationToken cancellationToken = default)
     {
-        if (request is null || string.IsNullOrWhiteSpace(request.Text) || !await IsAvailableNowAsync(cancellationToken).ConfigureAwait(false))
+        if (request is null || string.IsNullOrWhiteSpace(request.Text) || !availability.IsAvailable)
             return TextAnalysis.Empty;
 
         return await textAnalyzer.AnalyzeAsync(request, cancellationToken).ConfigureAwait(false);
@@ -51,7 +51,7 @@ public sealed class LocalAiService(
         bool unloadWhenDone,
         CancellationToken cancellationToken = default)
     {
-        if (messages is null || messages.Count == 0 || !await IsAvailableNowAsync(cancellationToken).ConfigureAwait(false))
+        if (messages is null || messages.Count == 0 || !availability.IsAvailable)
             return NoAnalysis;
 
         return await mailAnalyzer.AnalyzeAsync(messages, unloadWhenDone, cancellationToken).ConfigureAwait(false);
@@ -59,7 +59,7 @@ public sealed class LocalAiService(
 
     public async ValueTask WarmUpAsync(CancellationToken cancellationToken = default)
     {
-        if (!await IsAvailableNowAsync(cancellationToken).ConfigureAwait(false))
+        if (!availability.IsAvailable)
             return;
 
         try
@@ -68,18 +68,6 @@ public sealed class LocalAiService(
         }
         catch (OperationCanceledException)
         {
-        }
-    }
-
-    private async ValueTask<bool> IsAvailableNowAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await availability.GetStateAsync(cancellationToken).ConfigureAwait(false) == LocalAiState.Available;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
         }
     }
 

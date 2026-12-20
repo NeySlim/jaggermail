@@ -39,8 +39,8 @@ public sealed class ContentTypeDetectionService(
 
         try
         {
-            // A Pro feature behind the AI Features switch; turned off or not entitled is the user's state, not an error.
-            var state = await localAiAvailability.GetStateAsync(cancellationToken).ConfigureAwait(false);
+            // Behind the AI Features switch; turned off is the user's state, not an error.
+            var state = localAiAvailability.State;
             if (state != LocalAiState.Available)
             {
                 if (runtime.State is AiRuntimeState.Unsupported or AiRuntimeState.Failed)
@@ -104,8 +104,6 @@ public sealed class ContentTypeDetectionService(
 
         var reason = runtime.StateReason ?? "unknown reason";
         Log.Warning("Attachment content-type detection is unavailable: {Reason}", reason);
-        // The reason names runtime library files and versions only, never user paths.
-        logger.TrackEvent("AttachmentContentTypeDetectionUnavailable", new Dictionary<string, string> { ["reason"] = reason });
     }
 
     private static bool IsSpecificMimeType(string? mimeType) =>

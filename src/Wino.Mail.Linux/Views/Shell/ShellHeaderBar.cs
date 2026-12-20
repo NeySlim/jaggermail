@@ -10,7 +10,7 @@ namespace Wino.Mail.Linux.Views.Shell;
 /// <summary>
 /// The one header over the content area, in the order of the macOS unified toolbar: back, sidebar toggle, modes (while
 /// the sidebar is hidden), synchronize and the title at the start, the search entry centred, then the Daily briefing and
-/// Agenda group (one side pane at a time, so one <see cref="WinoModeSwitcher"/> in toggle mode), What's New, Wino Account
+/// Agenda group (one side pane at a time, so one <see cref="WinoModeSwitcher"/> in toggle mode), What's New
 /// and the primary menu at the end. It renders and raises requests; the shell decides.
 /// </summary>
 internal sealed class ShellHeaderBar : IDisposable
@@ -36,9 +36,6 @@ internal sealed class ShellHeaderBar : IDisposable
     private readonly WinoModeSwitcherItem _agenda = new(WinoIconGlyph.CalendarAgenda, Translator.AgendaPane_Title) { IsVisible = false };
     private readonly WinoModeSwitcher _sidePanes;
     private readonly Gtk.Button _whatsNew;
-    private readonly Gtk.Button _account;
-    private Gtk.Widget? _accountGlyph;
-    private Wino.Mail.Controls.Linux.Common.WinoContactPicture? _accountPicture;
     private readonly Gtk.Button _menu = Gtk.Button.NewFromIconName("open-menu-symbolic");
     private readonly Gio.SimpleActionGroup _menuActions = Gio.SimpleActionGroup.New();
     private readonly Gtk.ShortcutController _menuKeys = Gtk.ShortcutController.New();
@@ -58,7 +55,6 @@ internal sealed class ShellHeaderBar : IDisposable
     private bool _briefingOpen;
     private bool _agendaOpen;
     private bool _whatsNewVisible;
-    private bool _accountVisible;
     private string _subtitleText = string.Empty;
     private bool _disposed;
 
@@ -116,15 +112,9 @@ internal sealed class ShellHeaderBar : IDisposable
 
         _menu.SetValign(Gtk.Align.Center);
         WinoA11y.LabelWithTooltip(_menu, Translator.More);
-        _account = WinoIcons.Button(WinoIconGlyph.Person, Translator.WinoAccount_Titlebar_SignedOutTitle);
-        // Signed out, the button carries the Wino Mail logo as on Windows and macOS.
-        var logo = Gtk.Image.NewFromIconName(Program.ApplicationId);
-        logo.SetPixelSize(22);
-        _account.SetChild(logo);
         _whatsNew = WinoIcons.Button(WinoIconGlyph.Announcement, Translator.WhatsNew_ShellButtonTooltip);
         _sidePanes = new WinoModeSwitcher([_briefing, _agenda], WinoModeSwitcherSelectionMode.Toggle, WinoModeSwitcherPresentation.Inline);
         _sidePanes.Root.SetMarginEnd(6);
-        _account.SetVisible(false);
         _whatsNew.SetVisible(false);
         _sidePanes.Root.SetVisible(false);
 
@@ -138,7 +128,6 @@ internal sealed class ShellHeaderBar : IDisposable
         _header.SetTitleWidget(clamp);
         // PackEnd places the first widget next to the window buttons.
         _header.PackEnd(_menu);
-        _header.PackEnd(_account);
         _header.PackEnd(_whatsNew);
         _header.PackEnd(_sidePanes.Root);
 
@@ -150,7 +139,6 @@ internal sealed class ShellHeaderBar : IDisposable
         _synchronize.Clicked += OnSynchronizeClicked;
         _sidePanes.ItemInvoked += SidePaneInvoked;
         _subscriptions.Add(GtkSignals.OnClicked(_whatsNew, () => WhatsNewRequested?.Invoke()));
-        _subscriptions.Add(GtkSignals.OnClicked(_account, () => AccountRequested?.Invoke(_account)));
         var search = _search;
         _subscriptions.Add(GtkSignals.Connect<Gtk.SearchEntry>(h => search.OnSearchChanged += h, h => search.OnSearchChanged -= h, (_, _) => SearchChanged()));
         _subscriptions.Add(GtkSignals.Connect<Gtk.SearchEntry>(h => search.OnActivate += h, h => search.OnActivate -= h, (_, _) => SearchActivated()));
@@ -189,7 +177,6 @@ internal sealed class ShellHeaderBar : IDisposable
     public event Action? BriefingRequested;
     public event Action? AgendaRequested;
     public event Action? WhatsNewRequested;
-    public event Action<Gtk.Widget>? AccountRequested;
 
     public void SetBackVisible(bool visible)
     {
@@ -249,7 +236,6 @@ internal sealed class ShellHeaderBar : IDisposable
         _search.SetPlaceholderText(_target?.SearchPlaceholder ?? Translator.SearchBarPlaceholder);
         WinoA11y.Label(_search, Translator.SearchBarPlaceholder);
         WinoA11y.LabelWithTooltip(_menu, Translator.More);
-        WinoA11y.LabelWithTooltip(_account, Translator.WinoAccount_Titlebar_SignedOutTitle);
         WinoA11y.LabelWithTooltip(_whatsNew, Translator.WhatsNew_ShellButtonTooltip);
         _briefing.Label = Translator.DailyBriefing_Menu;
         _agenda.Label = Translator.AgendaPane_Title;
@@ -260,8 +246,6 @@ internal sealed class ShellHeaderBar : IDisposable
 
     public void SetSynchronization(bool supported, bool enabled, bool isSynchronizing, string? toolTip)
         => _synchronize.SetState(supported, enabled, isSynchronizing, toolTip);
-
-    public void SetSynchronizationAttention(string? toolTip) => _synchronize.SetAttention(toolTip);
 
     public void SetTitle(string title, string? subtitle)
     {
@@ -342,30 +326,6 @@ internal sealed class ShellHeaderBar : IDisposable
         ApplyTrailingVisibility();
     }
 
-    /// <summary>The signed-in Wino Account's picture (initials without one) on the account button; a null name shows the glyph.</summary>
-    public void SetAccountAvatar(Gdk.Texture? avatar, string? displayName, string? email)
-    {
-        _accountGlyph ??= _account.GetChild();
-        if (displayName is null)
-        {
-            if (_accountGlyph is not null && !ReferenceEquals(_account.GetChild(), _accountGlyph)) _account.SetChild(_accountGlyph);
-            WinoA11y.LabelWithTooltip(_account, Translator.WinoAccount_Titlebar_SignedOutTitle);
-            return;
-        }
-        var picture = _accountPicture ??= new Wino.Mail.Controls.Linux.Common.WinoContactPicture(24);
-        picture.SetIdentity(displayName, email);
-        picture.Picture = avatar;
-        if (!ReferenceEquals(_account.GetChild(), picture.Root)) _account.SetChild(picture.Root);
-        WinoA11y.LabelWithTooltip(_account, displayName);
-    }
-
-    public void SetAccountVisible(bool visible)
-    {
-        if (_accountVisible == visible) return;
-        _accountVisible = visible;
-        ApplyTrailingVisibility();
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
@@ -378,7 +338,6 @@ internal sealed class ShellHeaderBar : IDisposable
         BriefingRequested = null;
         AgendaRequested = null;
         WhatsNewRequested = null;
-        AccountRequested = null;
         (_target as IShellSearchSuggestionTarget)?.SetSearchAnchor(null);
         _target = null;
         _synchronize.Clicked -= OnSynchronizeClicked;
@@ -408,7 +367,6 @@ internal sealed class ShellHeaderBar : IDisposable
         $"syncSensitive={_synchronize.Root.GetSensitive()}",
         $"syncBusy={_synchronize.IsSynchronizing}",
         $"syncToolTip={_synchronize.ToolTip}",
-        $"syncAttention={_synchronize.Attention ?? string.Empty}",
         $"searchSensitive={_search.GetSensitive()}",
         $"searchText={_search.GetText()}",
         $"sidePanesVisible={_sidePanes.Root.GetVisible()}",
@@ -418,7 +376,6 @@ internal sealed class ShellHeaderBar : IDisposable
         $"agendaVisible={_sidePanes.Root.GetVisible() && _agenda.IsVisible}",
         $"agendaActive={ReferenceEquals(_sidePanes.SelectedItem, _agenda)}",
         $"whatsNewVisible={_whatsNew.GetVisible()}",
-        $"accountVisible={_account.GetVisible()}",
         $"compact={_compact}",
         $"menuOpen={_openMenu?.IsOpen == true}",
     });
@@ -472,7 +429,6 @@ internal sealed class ShellHeaderBar : IDisposable
         _agenda.IsVisible = _agendaVisible;
         _sidePanes.Root.SetVisible((_briefingVisible || _agendaVisible) && !_compact);
         _whatsNew.SetVisible(_whatsNewVisible && !_compact);
-        _account.SetVisible(_accountVisible && !_compact);
     }
 
     private void ShowMenu(bool keyboard)
@@ -482,18 +438,16 @@ internal sealed class ShellHeaderBar : IDisposable
         var application = Gio.Application.GetDefault() as Gtk.Application;
         var builder = WinoMenus.Create();
         var whatsNewInOverflow = false;
-        if (_compact && (_briefingVisible || _agendaVisible || _whatsNewVisible || _accountVisible))
+        if (_compact && (_briefingVisible || _agendaVisible || _whatsNewVisible))
         {
             if (_briefingVisible) AddAction(builder, application, Translator.DailyBriefing_Menu, AppActions.Briefing, WinoIconGlyph.WeatherSunny);
             if (_agendaVisible) AddAction(builder, application, Translator.AgendaPane_Title, AppActions.Agenda, WinoIconGlyph.CalendarAgenda);
             if (_whatsNewVisible) AddAction(builder, application, Translator.WhatsNew_WindowTitle, AppActions.WhatsNew, WinoIconGlyph.Announcement);
-            if (_accountVisible) AddAction(builder, application, Translator.WinoAccount_Titlebar_SignedOutTitle, AppActions.Account, WinoIconGlyph.Person);
             whatsNewInOverflow = _whatsNewVisible;
             builder.Separator();
         }
         AddAction(builder, application, Translator.MenuSettings, AppActions.Preferences, WinoIconGlyph.Settings);
         if (!whatsNewInOverflow) AddAction(builder, application, Translator.WhatsNew_WindowTitle, AppActions.WhatsNew, WinoIconGlyph.Announcement);
-        if (AppActions.HasUpdates) AddAction(builder, application, Translator.MacOSMenu_CheckForUpdates, AppActions.CheckForUpdates, WinoIconGlyph.ArrowDownload);
         AddAction(builder, application, string.Format(Translator.MacOSMenu_Quit, AppActions.ApplicationName), AppActions.Quit, WinoIconGlyph.Power);
         WinoMenuPopover? popover = null;
         popover = _openMenu = ContextMenu.Show(_menu, builder.Build(), keyboard ? null : _menu.GetWidth() / 2.0, keyboard ? null : (double)_menu.GetHeight(), () =>

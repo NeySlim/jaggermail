@@ -37,7 +37,7 @@
 
   <Properties>
     <DisplayName>Wino Mail</DisplayName>
-    <PublisherDisplayName>Burak KÖSE</PublisherDisplayName>
+    <PublisherDisplayName>Jaggermail (fork de Wino Mail)</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -109,10 +109,10 @@
 				</uap:Protocol>
 			</uap:Extension>
 
-			<!-- Protocol activation: Wino deep links and the Wino Account browser sign-in redirect (wino://auth-complete) -->
+			<!-- Protocol activation: Wino deep links and the browser sign-in redirect (wino://auth-complete) -->
 			<uap:Extension Category="windows.protocol">
 				<uap:Protocol Name="wino">
-					<uap:DisplayName>Wino Mail Protocol</uap:DisplayName>
+					<uap:DisplayName>Jaggermail Protocol</uap:DisplayName>
 				</uap:Protocol>
 			</uap:Extension>
 

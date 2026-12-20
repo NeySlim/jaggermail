@@ -22,9 +22,6 @@ namespace Wino.Core.Domain.Interfaces;
 
 public interface IMailDialogService : IDialogServiceBase
 {
-    /// <summary>Plays the Wino Assistant demo video. Only Windows ships the video; other heads keep this no-op.</summary>
-    Task ShowWinoAssistantDemoAsync() => Task.CompletedTask;
-
     void ShowReadOnlyCalendarMessage();
 
     /// <summary>
@@ -196,44 +193,10 @@ public interface IMailDialogService : IDialogServiceBase
     /// <returns>Dialog result with shortcut information.</returns>
     Task<KeyboardShortcutDialogResult> ShowKeyboardShortcutDialogAsync(KeyboardShortcut? existingShortcut = null);
 
-    Task<WinoAccount?> ShowWinoAccountRegistrationDialogAsync();
-
-    Task<WinoAccount?> ShowWinoAccountLoginDialogAsync();
-
     /// <summary>
-    /// Confirms a backup to the Wino Account. Returns false when the user closes the dialog.
+    /// Asks for the passphrase that locks a new backup or unlocks an existing one. Returns null when the user cancels.
     /// </summary>
-    Task<bool> ShowWinoAccountExportDialogAsync();
-
-    /// <summary>
-    /// Asks for the Wino Account password or the sync passphrase that unlocks a sync snapshot.
-    /// Returns null when the user cancels.
-    /// </summary>
-    Task<string?> ShowWinoAccountSyncSecretDialogAsync(SyncSnapshotSecretRequest request);
-
-    Task<UnlimitedAccountsPurchaseChannel?> ShowUnlimitedAccountsPurchaseChannelDialogAsync();
-
-    /// <summary>Asks where to buy <paramref name="productType"/>: the Microsoft Store or Stripe with the Wino Account.</summary>
-    Task<UnlimitedAccountsPurchaseChannel?> ShowPurchaseChannelDialogAsync(WinoAddOnProductType productType)
-        => ShowUnlimitedAccountsPurchaseChannelDialogAsync();
-
-    /// <summary>
-    /// The free account limit is reached: offers Plus and Pro. Returns the product the user chose, or null when they
-    /// closed the dialog. Heads without their own dialog offer Plus only.
-    /// </summary>
-    async Task<WinoAddOnProductType?> ShowAccountLimitDialogAsync()
-        => await ShowConfirmationDialogAsync(Translator.DialogMessage_AccountLimitMessage, Translator.DialogMessage_AccountLimitTitle, Translator.WinoPlan_GetPlus).ConfigureAwait(false)
-            ? WinoAddOnProductType.PLUS
-            : null;
-
-    /// <summary>
-    /// The Upgrade dialog of the Manage accounts page: Wino Plus and Wino Pro side by side. Returns the product the user
-    /// chose to buy, or null when they closed the dialog. Heads without their own dialog offer Pro only.
-    /// </summary>
-    async Task<WinoAddOnProductType?> ShowUpgradeDialogAsync(WinoUpgradeOffer offer)
-        => await ShowConfirmationDialogAsync(offer.ProDescription, Translator.WinoUpgradeDialog_Title, offer.ProButtonText).ConfigureAwait(false)
-            ? offer.ProProduct
-            : null;
+    Task<string?> ShowBackupPassphraseDialogAsync(BackupPassphraseRequest request);
 
     /// <summary>
     /// Shows where a link from a message goes before it opens.

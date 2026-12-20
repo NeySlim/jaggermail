@@ -157,33 +157,3 @@ public sealed class BriefingViewStateRow
     public DateTime? LastOpenedUtc { get; set; }
     public DateTime? LastViewedUtc { get; set; }
 }
-
-/// <summary>
-/// Per-account intelligence access and the server mailbox id this device submits against.
-/// </summary>
-[Table("MailIntelligenceAccess")]
-public sealed class MailIntelligenceAccessRow
-{
-    [PrimaryKey]
-    public Guid LocalAccountId { get; set; }
-
-    public Guid WinoAccountId { get; set; }
-    public Guid MailboxId { get; set; }
-    public bool HasAiPack { get; set; }
-    public bool HasIntelligenceConsent { get; set; }
-    public DateTime UpdatedUtc { get; set; }
-}
-
-/// <summary>
-/// Cached account-scoped server metadata (billing, consent, usage) so intelligence
-/// surfaces render without waiting for the network.
-/// </summary>
-[Table("AccountIntelligenceSnapshot")]
-public sealed class AccountIntelligenceSnapshotRow
-{
-    [PrimaryKey]
-    public Guid WinoAccountId { get; set; }
-
-    public string Payload { get; set; } = "{}";
-    public DateTime UpdatedUtc { get; set; }
-}

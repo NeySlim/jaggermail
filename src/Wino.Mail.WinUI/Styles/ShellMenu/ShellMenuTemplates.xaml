@@ -1429,17 +1429,6 @@
     </DataTemplate>
 
 
-    <DataTemplate x:Key="SettingsShellWinoAccountItemTemplate" x:DataType="menuitems:SettingsShellPageMenuItem">
-        <coreControls:WinoNavigationViewItem
-            AutomationProperties.AutomationId="DataTemplatesWinoNavigationViewItem4"
-            Content="{x:Bind Title}"
-            DataContext="{x:Bind}">
-            <muxc:NavigationViewItem.Icon>
-                <BitmapIcon ShowAsMonochrome="False" UriSource="/Assets/Wino_Icon.ico" />
-            </muxc:NavigationViewItem.Icon>
-        </coreControls:WinoNavigationViewItem>
-    </DataTemplate>
-
     <DataTemplate x:Key="SettingsShellWinoIntelligenceItemTemplate" x:DataType="menuitems:SettingsShellPageMenuItem">
         <coreControls:WinoNavigationViewItem
             AutomationProperties.AutomationId="DataTemplatesWinoNavigationViewItem6"
@@ -1517,22 +1506,6 @@
                     VerticalAlignment="Center"
                     Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
             </Grid>
-        </coreControls:WinoNavigationViewItem>
-    </DataTemplate>
-
-    <DataTemplate x:Key="RatingItemTemplate" x:DataType="menuitems:RateMenuItem">
-        <coreControls:WinoNavigationViewItem
-            AutomationProperties.AutomationId="DataTemplatesWinoNavigationViewItem7"
-            Content="{x:Bind domain:Translator.MenuRate}"
-            DataContext="{x:Bind}"
-            SelectsOnInvoked="False">
-            <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    FontFamily="{ThemeResource WinoIconFontFamily}"
-                    Icon="Heart" />
-            </muxc:NavigationViewItem.Icon>
         </coreControls:WinoNavigationViewItem>
     </DataTemplate>
 </ResourceDictionary>

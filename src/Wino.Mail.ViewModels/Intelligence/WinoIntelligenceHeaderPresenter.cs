@@ -9,9 +9,12 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Ai;
+using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Models.Intelligence;
+using Wino.Core.Domain.Models.LocalAi;
 using Wino.Core.Domain.Models.Reader;
 using Wino.Core.Domain.Models.SemanticIndexing;
 using Wino.Mail.Controls.Core.IntelligenceHeader;
@@ -19,6 +22,7 @@ using Wino.Mail.Controls.Core.IntelligenceTileBar;
 using Wino.Mail.ViewModels.Data;
 using Wino.Mail.ViewModels.Suggestions;
 using Wino.Services.Extensions;
+using Wino.Core.Domain.Messaging.Client.Shell;
 using Wino.Core.Domain.Messaging.UI;
 using Wino.Services.Interfaces;
 using Wino.Mail.Contracts.Content;
@@ -29,7 +33,8 @@ namespace Wino.Mail.ViewModels.Intelligence;
 
 /// <summary>
 /// Orchestrates the Wino Intelligence header of the reading pane: the intelligence context of the
-/// rendered message, the coordinator snapshot, summary, processing and translation requests.
+/// rendered message, the coordinator snapshot, summary, processing and translation requests, the consent and
+/// download of on-device translation models, and the key-sentences card.
 /// The platform header binds to the state below and forwards user actions to the commands.
 /// </summary>
 /// <remarks>
@@ -39,10 +44,11 @@ namespace Wino.Mail.ViewModels.Intelligence;
 /// </remarks>
 public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, IDisposable,
     IRecipient<MailIntelligenceJobChanged>,
-    IRecipient<WinoIntelligenceAccessChanged>,
-    IRecipient<WinoIntelligenceEntitlementChanged>,
+    IRecipient<IntelligenceAccessChanged>,
     IRecipient<IntelligenceMetadataChanged>,
-    IRecipient<IntelligenceVisibilityChanged>
+    IRecipient<IntelligenceVisibilityChanged>,
+    IRecipient<PreferenceChangedMessage>,
+    IRecipient<MailSortingStateChanged>
 {
     private readonly IWinoIntelligenceCoordinator _intelligenceCoordinator;
     private readonly IMailService _mailService;
@@ -50,7 +56,9 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     private readonly IPreferencesService _preferencesService;
     private readonly IMailDialogService _dialogService;
     private readonly IMailContentProjector _contentProjector;
+    private readonly IKeySentenceService _keySentenceService;
     private readonly IDispatcher _dispatcher;
+    private readonly IMailSortingService _sorting;
     private readonly HashSet<Guid> _liveFeatureRequestIds = [];
 
     private string _currentRenderedHtml = string.Empty;
@@ -69,6 +77,9 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     private CancellationTokenSource? _intelligenceContextCancellation;
     private Guid? _translationRequestId;
     private Guid? _summaryRequestId;
+    private Guid? _installRequestId;
+    private LocalTranslationRequirement? _pendingTranslationModels;
+    private CancellationTokenSource? _keySentencesCancellation;
     private bool _isAttached;
     private bool _isDisposed;
 
@@ -80,8 +91,10 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
                                            IPreferencesService preferencesService,
                                            IMailDialogService dialogService,
                                            IMailContentProjector contentProjector,
+                                           IKeySentenceService keySentenceService,
                                            IDispatcher dispatcher,
-                                           IMessenger messenger)
+                                           IMessenger messenger,
+                                           IMailSortingService sorting)
     {
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         _intelligenceCoordinator = intelligenceCoordinator;
@@ -90,7 +103,9 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         _preferencesService = preferencesService;
         _dialogService = dialogService;
         _contentProjector = contentProjector;
+        _keySentenceService = keySentenceService;
         _dispatcher = dispatcher;
+        _sorting = sorting;
 
         TranslationLanguages = new[]
         {
@@ -145,6 +160,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     public partial string SummaryText { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsKeySentencesVisible))]
     public partial WinoIntelligenceFeatureState SummaryState { get; set; } = WinoIntelligenceFeatureState.Idle;
 
     /// <summary>Localized passive metadata tiles of the current message.</summary>
@@ -170,8 +186,72 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     [ObservableProperty]
     public partial bool IsTranslationApplied { get; set; }
 
+    /// <summary>
+    /// The line under the translation controls: progress, the languages of a shown translation (followed by
+    /// <see cref="Translator.LocalTranslation_TranslatedOnDevice"/> when made on this device), a cancel, or an error.
+    /// </summary>
     [ObservableProperty]
     public partial string TranslationStatusText { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="TranslationStatusText"/> is an error, to show it as one.</summary>
+    [ObservableProperty]
+    public partial bool HasTranslationError { get; set; }
+
+    /// <summary>The shown translation was made on this device (also when it came from the cache).</summary>
+    [ObservableProperty]
+    public partial bool IsTranslatedOnDevice { get; set; }
+
+    /// <summary>
+    /// Models must be downloaded before this message can be translated on this device. Show
+    /// <see cref="TranslationConsentTitle"/>, <see cref="TranslationConsentText"/> and the commands
+    /// <see cref="AcceptTranslationDownloadCommand"/> and <see cref="DeclineTranslationDownloadCommand"/>. Nothing is
+    /// downloaded before the user accepts.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptTranslationDownloadCommand), nameof(DeclineTranslationDownloadCommand))]
+    public partial bool IsTranslationConsentVisible { get; set; }
+
+    /// <summary>Names both languages, the total size in MB, and that the files come from Mozilla.</summary>
+    [ObservableProperty]
+    public partial string TranslationConsentText { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The models are downloading: show <see cref="TranslationDownloadProgress"/>, <see cref="TranslationDownloadText"/>
+    /// and <see cref="CancelTranslationDownloadCommand"/>. <see cref="TranslateCommand"/> is disabled meanwhile.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelTranslationDownloadCommand), nameof(TranslateCommand))]
+    public partial bool IsTranslationDownloading { get; set; }
+
+    /// <summary>From 0 to 1, over every model of the download.</summary>
+    [ObservableProperty]
+    public partial double TranslationDownloadProgress { get; set; }
+
+    [ObservableProperty]
+    public partial string TranslationDownloadText { get; set; } = string.Empty;
+
+    public string TranslationConsentTitle => Translator.LocalTranslation_ConsentTitle;
+    public string TranslationConsentAcceptText => Translator.LocalTranslation_Download;
+    public string TranslationConsentDeclineText => Translator.LocalTranslation_NotNow;
+    public string CancelTranslationDownloadText => Translator.LocalTranslation_CancelDownload;
+    public string TranslatedOnDeviceText => Translator.LocalTranslation_TranslatedOnDevice;
+
+    /// <summary>
+    /// One to three sentences of the open message, copied word for word, found on this device. Empty when the
+    /// switch is off, the message is junk or a newsletter, too short, or nothing stands out.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsKeySentencesVisible))]
+    public partial string[] KeySentences { get; set; } = [];
+
+    /// <summary>
+    /// Show the key-sentences card. Independent of <see cref="IsVisible"/>: it needs no provider. A provider summary
+    /// replaces it as soon as one is shown.
+    /// </summary>
+    public bool IsKeySentencesVisible => KeySentences.Length > 0 && SummaryState != WinoIntelligenceFeatureState.Done;
+
+    public string KeySentencesTitle => Translator.KeySentences_Title;
+    public string KeySentencesNote => Translator.KeySentences_Note;
 
     /// <summary>Whether the reader shows the translated body rather than the original.</summary>
     [ObservableProperty]
@@ -210,10 +290,11 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
 
         _isAttached = true;
         _messenger.Register<MailIntelligenceJobChanged>(this);
-        _messenger.Register<WinoIntelligenceAccessChanged>(this);
-        _messenger.Register<WinoIntelligenceEntitlementChanged>(this);
+        _messenger.Register<IntelligenceAccessChanged>(this);
         _messenger.Register<IntelligenceMetadataChanged>(this);
         _messenger.Register<IntelligenceVisibilityChanged>(this);
+        _messenger.Register<PreferenceChangedMessage>(this);
+        _messenger.Register<MailSortingStateChanged>(this);
     }
 
     /// <summary>Stops receiving intelligence messages.</summary>
@@ -224,10 +305,11 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
 
         _isAttached = false;
         _messenger.Unregister<MailIntelligenceJobChanged>(this);
-        _messenger.Unregister<WinoIntelligenceAccessChanged>(this);
-        _messenger.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        _messenger.Unregister<IntelligenceAccessChanged>(this);
         _messenger.Unregister<IntelligenceMetadataChanged>(this);
         _messenger.Unregister<IntelligenceVisibilityChanged>(this);
+        _messenger.Unregister<PreferenceChangedMessage>(this);
+        _messenger.Unregister<MailSortingStateChanged>(this);
     }
 
     public void Dispose()
@@ -316,6 +398,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         _inferenceProjection = null;
         _translationMap = null;
         IsShowingTranslation = false;
+        CancelKeySentences(clear: true);
     }
 
     /// <summary>Returns the translated body while a translation is shown, otherwise <paramref name="html"/>.</summary>
@@ -351,6 +434,15 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         {
             _currentMailItem?.RefreshIntelligenceTiles();
             IntelligenceTiles = _currentMailItem?.IntelligenceTiles;
+            OnPropertyChanged(nameof(TranslationConsentTitle));
+            OnPropertyChanged(nameof(TranslationConsentAcceptText));
+            OnPropertyChanged(nameof(TranslationConsentDeclineText));
+            OnPropertyChanged(nameof(CancelTranslationDownloadText));
+            OnPropertyChanged(nameof(TranslatedOnDeviceText));
+            OnPropertyChanged(nameof(KeySentencesTitle));
+            OnPropertyChanged(nameof(KeySentencesNote));
+            if (_pendingTranslationModels is { } pending)
+                TranslationConsentText = LocalTranslationText.Consent(pending);
             await RefreshSnapshotAsync();
         });
     }
@@ -430,12 +522,29 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
             ProcessingState = WinoIntelligenceProcessingState.Processed;
             await RefreshSnapshotAsync();
         }
+        catch (MailSortingPausedException paused)
+        {
+            // Nothing was sent: the message is still unsorted, and the text says why and what to do.
+            if (!IsCurrent(context.ContentKey))
+                return;
+            ProcessingState = WinoIntelligenceProcessingState.NotProcessed;
+            _dialogService.InfoBarMessage(Translator.MailSorting_SectionTitle, paused.Message, InfoBarMessageType.Warning);
+            await RefreshSnapshotAsync();
+        }
+        catch (MailSortingAnswerUnreadableException unreadable)
+        {
+            // The mail was sent but its answer could not be used: it stays unsorted and "Try again" is offered.
+            if (!IsCurrent(context.ContentKey))
+                return;
+            ProcessingState = WinoIntelligenceProcessingState.Failed;
+            _dialogService.InfoBarMessage(Translator.MailSorting_SectionTitle, unreadable.Message, InfoBarMessageType.Warning);
+        }
         catch (Exception exception)
         {
             if (!IsCurrent(context.ContentKey))
                 return;
             ProcessingState = WinoIntelligenceProcessingState.Failed;
-            _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, WinoAccountApiErrorTranslator.Translate(exception.Message), InfoBarMessageType.Error);
+            _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, exception.Message, InfoBarMessageType.Error);
         }
     }
 
@@ -443,11 +552,11 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     /// Translates the message into <see cref="SelectedTargetLanguage"/>. With a translation
     /// available this toggles between the original and the translated body instead.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanTranslate))]
     public async Task TranslateAsync()
     {
         var context = _intelligenceContext;
-        if (context is null)
+        if (context is null || IsTranslationDownloading)
             return;
         try
         {
@@ -456,7 +565,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         catch (Exception exception)
         {
             if (IsCurrent(context.ContentKey))
-                _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, WinoAccountApiErrorTranslator.Translate(exception.Message), InfoBarMessageType.Error);
+                _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, exception.Message, InfoBarMessageType.Error);
         }
     }
 
@@ -469,7 +578,74 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         _intelligenceCoordinator.CancelRequest(requestId);
         _translationRequestId = null;
         IsTranslationBusy = false;
-        TranslationStatusText = Translator.WinoIntelligence_TranslationCanceled;
+        SetTranslationStatus(Translator.WinoIntelligence_TranslationCanceled);
+    }
+
+    private bool CanTranslate() => !IsTranslationDownloading;
+
+    /// <summary>The user agreed to download the models named in <see cref="TranslationConsentText"/>: download them, then translate.</summary>
+    [RelayCommand(CanExecute = nameof(IsTranslationConsentVisible))]
+    public async Task AcceptTranslationDownloadAsync()
+    {
+        var context = _intelligenceContext;
+        var requirement = _pendingTranslationModels;
+        HideTranslationConsent();
+        if (context is null || requirement is null || IsTranslationDownloading)
+            return;
+
+        var requestId = Guid.NewGuid();
+        _installRequestId = requestId;
+        TranslationDownloadProgress = 0;
+        TranslationDownloadText = LocalTranslationText.Downloading(0, requirement.DownloadSizeInBytes);
+        SetTranslationStatus(string.Empty);
+        IsTranslationDownloading = true;
+
+        // Reported through the dispatcher rather than Progress<T>, which needs a synchronization context that not every head installs.
+        var progress = new DispatchedProgress(this, requestId);
+        WinoIntelligenceOperationResult<bool> result;
+        try
+        {
+            result = await _intelligenceCoordinator.InstallTranslationModelsAsync(context, requestId, requirement, progress);
+        }
+        finally
+        {
+            if (_installRequestId == requestId)
+            {
+                _installRequestId = null;
+                IsTranslationDownloading = false;
+            }
+        }
+
+        if (!IsCurrent(result.ContentKey))
+            return;
+        if (result.IsCanceled)
+        {
+            SetTranslationStatus(Translator.LocalTranslation_DownloadCanceled);
+            return;
+        }
+        if (!result.IsSuccess)
+        {
+            ShowTranslationError(result.Error ?? Translator.LocalTranslation_DownloadFailed);
+            return;
+        }
+
+        await TranslateAsync();
+    }
+
+    /// <summary>"Not now": nothing is downloaded and the message stays as it is.</summary>
+    [RelayCommand(CanExecute = nameof(IsTranslationConsentVisible))]
+    public void DeclineTranslationDownload()
+    {
+        HideTranslationConsent();
+        SetTranslationStatus(string.Empty);
+    }
+
+    /// <summary>Cancels the running model download; the model being downloaded is not installed.</summary>
+    [RelayCommand(CanExecute = nameof(IsTranslationDownloading))]
+    public void CancelTranslationDownload()
+    {
+        if (_installRequestId is { } requestId)
+            _intelligenceCoordinator.CancelRequest(requestId);
     }
 
     /// <summary>Copies the verification code of the message, when there is one.</summary>
@@ -491,6 +667,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         if (mailCopy is null || account is null || mailCopy.IsDraft || string.IsNullOrWhiteSpace(_currentRenderedHtml))
         {
             IsVisible = false;
+            CancelKeySentences(clear: true);
             return;
         }
 
@@ -533,6 +710,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
             };
         }
 
+        StartKeySentences(_intelligenceContext, mailCopy);
         await RefreshSnapshotAsync();
     }
 
@@ -560,7 +738,10 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     {
         IsSummaryAvailable = snapshot.IsSummaryAvailable;
         IsTranslateAvailable = snapshot.IsTranslateAvailable;
-        IsProcessingAvailable = snapshot.IsProcessingAvailable;
+        if (!snapshot.IsTranslateAvailable)
+            HideTranslationConsent();
+        // At the monthly ceiling sorting sends nothing, also on request: no button until next month or a higher ceiling.
+        IsProcessingAvailable = snapshot.IsProcessingAvailable && _sorting.State.PauseReason != MailSortingPauseReason.MonthlyLimit;
         ProcessingState = MapProcessingState(snapshot.ProcessingState);
         if (_currentMailItem?.MailCopy.IntelligenceMetadata is { } metadata)
             ApplyPassiveIntelligenceMetadata(metadata);
@@ -612,10 +793,17 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         if (_translationRequestId is { } translationRequestId)
             _intelligenceCoordinator.CancelRequest(translationRequestId);
         _translationRequestId = null;
+        if (_installRequestId is { } installRequestId)
+            _intelligenceCoordinator.CancelRequest(installRequestId);
+        _installRequestId = null;
+        IsTranslationDownloading = false;
+        HideTranslationConsent();
         IsTranslationBusy = false;
         HasTranslationResult = false;
         IsTranslationApplied = false;
-        TranslationStatusText = string.Empty;
+        IsTranslatedOnDevice = false;
+        SetTranslationStatus(string.Empty);
+        CancelKeySentences(clear: true);
         _intelligenceContextCancellation?.Cancel();
         _intelligenceContextCancellation?.Dispose();
         _intelligenceContextCancellation = null;
@@ -656,10 +844,11 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
             return;
         }
 
+        HideTranslationConsent();
         var requestId = Guid.NewGuid();
         _translationRequestId = requestId;
         IsTranslationBusy = true;
-        TranslationStatusText = Translator.WinoIntelligence_Translating;
+        SetTranslationStatus(Translator.WinoIntelligence_Translating);
         var sourceLanguage = string.IsNullOrWhiteSpace(SelectedSourceLanguage)
             ? null
             : SelectedSourceLanguage;
@@ -684,18 +873,123 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         }
         if (!IsCurrent(result.ContentKey) || result.IsCanceled)
             return;
-        if (!result.IsSuccess)
-            throw new InvalidOperationException(result.Error);
-        if (result.Value is null)
-            throw new InvalidOperationException("Translation response was empty.");
+        if (result.RequiredTranslationModels is { } required)
+        {
+            ShowTranslationConsent(required);
+            return;
+        }
+        if (!result.IsSuccess || result.Value is null)
+        {
+            ShowTranslationError(result.Error ?? Translator.WinoIntelligence_ActionFailed);
+            return;
+        }
         _translationMap = result.Value.Translations.ToDictionary(x => x.Id, x => x.Text, StringComparer.Ordinal);
         _translationMapLanguagePair = languagePair;
         _translationLanguage = targetLanguage;
         IsShowingTranslation = true;
         HasTranslationResult = true;
         IsTranslationApplied = true;
-        TranslationStatusText = $"{result.Value.DetectedSourceLanguage} → {targetLanguage}";
+        IsTranslatedOnDevice = result.IsTranslatedOnDevice;
+        var status = $"{result.Value.DetectedSourceLanguage} → {targetLanguage}";
+        if (result.IsTranslatedOnDevice)
+            status += $" · {Translator.LocalTranslation_TranslatedOnDevice}";
+        if (result.Notice is { } notice)
+            status += $" · {notice}";
+        SetTranslationStatus(status);
         await RequestRerenderAsync();
+    }
+
+    private void ShowTranslationConsent(LocalTranslationRequirement requirement)
+    {
+        _pendingTranslationModels = requirement;
+        TranslationConsentText = LocalTranslationText.Consent(requirement);
+        SetTranslationStatus(string.Empty);
+        IsTranslationConsentVisible = true;
+    }
+
+    private void HideTranslationConsent()
+    {
+        _pendingTranslationModels = null;
+        IsTranslationConsentVisible = false;
+        TranslationConsentText = string.Empty;
+    }
+
+    private void SetTranslationStatus(string text, bool isError = false)
+    {
+        TranslationStatusText = text;
+        HasTranslationError = isError;
+    }
+
+    // Also sent to the info bar, as before: not every header shows its status line in every state.
+    private void ShowTranslationError(string error)
+    {
+        SetTranslationStatus(error, isError: true);
+        _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, error, InfoBarMessageType.Error);
+    }
+
+    private void ApplyDownloadProgress(Guid requestId, LocalTranslationInstallProgress progress)
+    {
+        if (_installRequestId != requestId)
+            return;
+        TranslationDownloadProgress = progress.Fraction;
+        TranslationDownloadText = LocalTranslationText.Downloading(progress.BytesDone, progress.BytesTotal);
+    }
+
+    private sealed class DispatchedProgress(WinoIntelligenceHeaderPresenter owner, Guid requestId) : IProgress<LocalTranslationInstallProgress>
+    {
+        public void Report(LocalTranslationInstallProgress value)
+            => _ = owner._dispatcher.ExecuteOnUIThread(() => owner.ApplyDownloadProgress(requestId, value));
+    }
+
+    private void StartKeySentences(WinoIntelligenceContext context, MailCopy mailCopy)
+    {
+        // The same message again (new metadata, such as a junk verdict) keeps its card until the new answer replaces it.
+        CancelKeySentences(clear: false);
+        if (!_preferencesService.IsKeySentencesEnabled || string.IsNullOrWhiteSpace(context.Html))
+        {
+            KeySentences = [];
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _keySentencesCancellation = cancellation;
+        var request = new KeySentenceRequest(context.LocalAccountId, RemoteMessageIdentity.TryCreate(mailCopy), context.Html);
+        _ = LoadKeySentencesAsync(context.ContentKey, request, cancellation);
+    }
+
+    private async Task LoadKeySentencesAsync(string contentKey, KeySentenceRequest request, CancellationTokenSource cancellation)
+    {
+        string[] sentences;
+        try
+        {
+            var found = await _keySentenceService.ExtractAsync(request, cancellation.Token).ConfigureAwait(false);
+            sentences = [.. found.Select(static sentence => sentence.Text).Where(static text => !string.IsNullOrWhiteSpace(text)).Take(3)];
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // The card is optional: an extractor failure leaves it hidden instead of reaching the user.
+            sentences = [];
+        }
+
+        await _dispatcher.ExecuteOnUIThread(() =>
+        {
+            if (!ReferenceEquals(_keySentencesCancellation, cancellation) || !IsCurrent(contentKey))
+                return;
+            KeySentences = sentences;
+        });
+    }
+
+    private void CancelKeySentences(bool clear)
+    {
+        _keySentencesCancellation?.Cancel();
+        _keySentencesCancellation?.Dispose();
+        _keySentencesCancellation = null;
+        if (clear)
+            KeySentences = [];
     }
 
     private async Task RequestRerenderAsync()
@@ -764,7 +1058,8 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         IsTranslationBusy = false;
         HasTranslationResult = false;
         IsTranslationApplied = false;
-        TranslationStatusText = string.Empty;
+        IsTranslatedOnDevice = false;
+        SetTranslationStatus(string.Empty);
     }
 
     // A summary text set outside a request (a cached summary) is a finished summary.
@@ -786,17 +1081,11 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         _ = _dispatcher.ExecuteOnUIThread(async () => await RefreshSnapshotAsync());
     }
 
-    void IRecipient<WinoIntelligenceAccessChanged>.Receive(WinoIntelligenceAccessChanged message)
-    {
-        _intelligenceCoordinator.InvalidateAccess();
-        _ = _dispatcher.ExecuteOnUIThread(async () => await RefreshSnapshotAsync());
-    }
-
-    void IRecipient<WinoIntelligenceEntitlementChanged>.Receive(WinoIntelligenceEntitlementChanged message)
+    void IRecipient<IntelligenceAccessChanged>.Receive(IntelligenceAccessChanged message)
     {
         _ = _dispatcher.ExecuteOnUIThread(async () =>
         {
-            if (!message.Entitlement.CanAccessSurfaces)
+            if ((message.Available & (IntelligenceFeatures.Summary | IntelligenceFeatures.Translation | IntelligenceFeatures.Classification)) == IntelligenceFeatures.None)
             {
                 _intelligenceCoordinator.CancelContext(_intelligenceContext?.ContentKey ?? string.Empty);
                 IsVisible = false;
@@ -805,6 +1094,17 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
 
             await RefreshSnapshotAsync();
         });
+    }
+
+    /// <summary>Reaching the monthly ceiling, or leaving it, shows or hides the reader's sort button.</summary>
+    void IRecipient<MailSortingStateChanged>.Receive(MailSortingStateChanged message)
+    {
+        var atCeiling = message.State.PauseReason == MailSortingPauseReason.MonthlyLimit;
+        var snapshot = _intelligenceSnapshot;
+        if (snapshot is null || !snapshot.IsProcessingAvailable || IsProcessingAvailable != atCeiling)
+            return;
+
+        _ = _dispatcher.ExecuteOnUIThread(async () => await RefreshSnapshotAsync());
     }
 
     void IRecipient<IntelligenceMetadataChanged>.Receive(IntelligenceMetadataChanged message)
@@ -837,6 +1137,20 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
             IntelligenceTiles = mailItem.IntelligenceTiles;
             if (mailItem.MailCopy.IntelligenceMetadata is { } metadata)
                 ApplyPassiveIntelligenceMetadata(metadata);
+        });
+    }
+
+    void IRecipient<PreferenceChangedMessage>.Receive(PreferenceChangedMessage message)
+    {
+        if (message.PropertyName != nameof(IPreferencesService.IsKeySentencesEnabled))
+            return;
+
+        _ = _dispatcher.ExecuteOnUIThread(() =>
+        {
+            if (!_preferencesService.IsKeySentencesEnabled)
+                CancelKeySentences(clear: true);
+            else if (_intelligenceContext is { } context && _currentMailItem?.MailCopy is { } mailCopy)
+                StartKeySentences(context, mailCopy);
         });
     }
 

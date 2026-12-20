@@ -21,14 +21,14 @@ internal sealed class MainWindow : IDialogSurface
     {
         WinoStyle.Install(message => Log.Warning("Wino stylesheet: {Message}", message));
         Window = Adw.ApplicationWindow.New(application);
-        Window.Title = "Wino Mail";
+        Window.Title = ForkBranding.Mail;
         Window.SetDefaultSize(placement.Width, placement.Height);
         Window.SetSizeRequest(ShellMetrics.WindowMinimumWidth, ShellMetrics.WindowMinimumHeight);
         if (placement.IsMaximized) Window.Maximize();
         Window.SetContent(_toasts);
         _infoBars.Child = _backdrop.Root;
         _toasts.SetChild(_infoBars.Root);
-        ShowStatus(Program.ApplicationId, "Wino Mail", null, busy: true);
+        ShowStatus(Program.ApplicationId, ForkBranding.Mail, null, busy: true);
     }
 
     public Adw.ApplicationWindow Window { get; }

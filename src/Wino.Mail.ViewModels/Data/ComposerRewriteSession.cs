@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Wino.Core.Domain;
+using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Ai;
 using Wino.Core.Domain.Models.Intelligence;
@@ -25,6 +26,7 @@ namespace Wino.Mail.ViewModels.Data;
 public sealed partial class ComposerRewriteSession : ObservableObject
 {
     private readonly IWinoIntelligenceCoordinator? _coordinator;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
     private readonly Func<Task<string?>> _readDraftHtml;
     private readonly Func<string, Task> _renderDraftHtml;
     private readonly Func<Guid?> _accountId;
@@ -38,12 +40,14 @@ public sealed partial class ComposerRewriteSession : ObservableObject
 
     public ComposerRewriteSession(
         IWinoIntelligenceCoordinator? coordinator,
+        IIntelligenceAccessService intelligenceAccess,
         Func<Task<string?>> readDraftHtml,
         Func<string, Task> renderDraftHtml,
         Func<Guid?> accountId,
         Action<string> reportError)
     {
         _coordinator = coordinator;
+        _intelligenceAccess = intelligenceAccess;
         _readDraftHtml = readDraftHtml;
         _renderDraftHtml = renderDraftHtml;
         _accountId = accountId;
@@ -79,15 +83,16 @@ public sealed partial class ComposerRewriteSession : ObservableObject
 
     public string ToggleText => IsShowingRewrite ? Translator.WinoIntelligence_ShowOriginal : Translator.Composer_AiRewriteShowRewrite;
 
-    /// <summary>Re-evaluates eligibility with the same gate the reader uses.</summary>
-    public async Task RefreshAvailabilityAsync(CancellationToken cancellationToken = default)
+    /// <summary>Re-evaluates eligibility: an AI provider serves rewrite and a sender is chosen.</summary>
+    public Task RefreshAvailabilityAsync(CancellationToken cancellationToken = default)
     {
-        var accountId = _accountId();
-        var available = _coordinator is not null && accountId is { } id &&
-                        await _coordinator.IsDraftRewriteAvailableAsync(id, cancellationToken);
+        var available = _coordinator is not null && _accountId() is not null &&
+                        _intelligenceAccess.IsAvailable(IntelligenceFeatures.Rewrite);
         IsAvailable = available;
         if (!available)
             Reset();
+
+        return Task.CompletedTask;
     }
 
     [RelayCommand]

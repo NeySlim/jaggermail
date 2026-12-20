@@ -19,6 +19,7 @@ internal sealed partial class MailReaderView
 {
     private WinoIntelligenceHeaderPresenter? _intelligence;
     private WinoIntelligenceHeader? _intelligenceHeader;
+    private ReaderIntelligenceExtras? _intelligenceExtras;
     private bool _intelligenceDisposed;
 
     partial void BuildIntelligence()
@@ -27,8 +28,20 @@ internal sealed partial class MailReaderView
         // The suggestion strip offers the on-device code, as on Windows.
         presenter.OffersLocalCode = false;
         var header = _intelligenceHeader = new WinoIntelligenceHeader();
-        _intelligenceSlot.SetChild(header.Root);
+        var extras = _intelligenceExtras = new ReaderIntelligenceExtras();
+        // The header and, under it, the on-device consent, download, outcome line and key-sentences card. The key-sentences
+        // card shows without the header (no provider), so the slot follows both.
+        var column = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
+        column.Append(header.Root);
+        column.Append(extras.Root);
+        _intelligenceSlot.SetChild(column);
         Bindings.Own(header);
+        Bindings.Own(extras);
+        extras.AcceptRequested += () => Observe(presenter.AcceptTranslationDownloadCommand.ExecuteAsync(null));
+        extras.DeclineRequested += () => presenter.DeclineTranslationDownloadCommand.Execute(null);
+        extras.CancelDownloadRequested += () => presenter.CancelTranslationDownloadCommand.Execute(null);
+        // Opening or closing the header's translation panel decides where the translation outcome is printed.
+        WatchHeaderPanel(header.Root);
 
         header.ProcessRequested += () => Observe(presenter.RequestProcessingCommand.ExecuteAsync(null));
         header.CopyCodeRequested += () => Observe(presenter.CopyVerificationCodeCommand.ExecuteAsync(null));
@@ -69,7 +82,7 @@ internal sealed partial class MailReaderView
         });
         IntelligenceBeginItem(presenter);
 #if DEBUG
-        WhenDescribing(() => $"intelligence visible={_intelligenceSlot.GetVisible()} key='{presenter.ContentKey}' {_intelligenceHeader?.Describe()}");
+        WhenDescribing(() => $"intelligence visible={_intelligenceSlot.GetVisible()} header={_intelligenceHeader?.Root.GetVisible()} key='{presenter.ContentKey}' {_intelligenceHeader?.Describe()} {_intelligenceExtras?.Describe()}");
 #endif
     }
 
@@ -104,7 +117,7 @@ internal sealed partial class MailReaderView
     private void SyncIntelligenceHeader()
     {
         if (_intelligenceDisposed || _intelligence is not { } presenter || _intelligenceHeader is not { } header) return;
-        _intelligenceSlot.SetVisible(presenter.IsVisible);
+        header.Root.SetVisible(presenter.IsVisible);
         header.Apply(new WinoIntelligenceHeaderState(
             presenter.ContentKey ?? string.Empty,
             presenter.ProcessingState,
@@ -125,11 +138,32 @@ internal sealed partial class MailReaderView
             presenter.HasTranslationResult,
             presenter.IsTranslationApplied,
             presenter.TranslationStatusText ?? string.Empty));
+        var headerShowsStatus = presenter.IsVisible && header.IsExpanded && header.OpenPanel == WinoIntelligenceHeaderPanel.Translate
+            && (presenter.IsTranslationBusy || presenter.HasTranslationResult);
+        _intelligenceExtras?.Apply(presenter, headerShowsStatus);
+        _intelligenceSlot.SetVisible(presenter.IsVisible || _intelligenceExtras?.HasContent == true);
+    }
+
+    /// <summary>The header raises no event when its panels open or close: sync again after each click or key inside it.</summary>
+    private void WatchHeaderPanel(Gtk.Widget headerRoot)
+    {
+        var click = Gtk.GestureClick.New();
+        click.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        Bindings.Own(GtkSignals.Connect<Gtk.GestureClick, Gtk.GestureClick.ReleasedSignalArgs>(
+            h => click.OnReleased += h, h => click.OnReleased -= h, (_, _) => MainLoop.Post(SyncIntelligenceHeader)));
+        headerRoot.AddController(click);
+        var keys = Gtk.EventControllerKey.New();
+        keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        Bindings.Own(GtkSignals.Connect<Gtk.EventControllerKey, Gtk.EventControllerKey.KeyReleasedSignalArgs>(
+            h => keys.OnKeyReleased += h, h => keys.OnKeyReleased -= h, (_, _) => MainLoop.Post(SyncIntelligenceHeader)));
+        headerRoot.AddController(keys);
     }
 
 #if DEBUG
     internal WinoIntelligenceHeaderPresenter? DebugIntelligence => _intelligence;
 
     internal WinoIntelligenceHeader? DebugIntelligenceHeader => _intelligenceHeader;
+
+    internal ReaderIntelligenceExtras? DebugIntelligenceExtras => _intelligenceExtras;
 #endif
 }

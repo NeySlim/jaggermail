@@ -9,11 +9,13 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using SQLite;
+using Wino.AI;
 using Wino.Core.Domain.Entities.Intelligence;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Intelligence;
 using Wino.Mail.Contracts.Content;
 using Wino.Mail.Contracts.Intelligence;
+using Wino.Services.LocalAi;
 
 namespace Wino.Services;
 
@@ -22,7 +24,7 @@ namespace Wino.Services;
 /// a file delete rather than a migration against live mail.
 /// </summary>
 public sealed class MailIntelligenceStore(
-    IApplicationConfiguration applicationConfiguration) : IMailIntelligenceStore, IIntelligenceResultKeyRows, IAsyncDisposable
+    IApplicationConfiguration applicationConfiguration) : IMailIntelligenceStore, IAsyncDisposable
 {
     private const string DatabaseName = "WinoMailIntelligence.db";
 
@@ -59,9 +61,6 @@ public sealed class MailIntelligenceStore(
             await connection.CreateTableAsync<EnrichmentArtifactRow>().ConfigureAwait(false);
             await connection.CreateTableAsync<BriefingIgnoreRow>().ConfigureAwait(false);
             await connection.CreateTableAsync<BriefingViewStateRow>().ConfigureAwait(false);
-            await connection.CreateTableAsync<MailIntelligenceAccessRow>().ConfigureAwait(false);
-            await connection.CreateTableAsync<AccountIntelligenceSnapshotRow>().ConfigureAwait(false);
-            await connection.CreateTableAsync<IntelligenceResultKeyRow>().ConfigureAwait(false);
             await connection.CreateTableAsync<LocalInsightArtifactRow>().ConfigureAwait(false);
             await connection.CreateTableAsync<LocalAnalysisStateRow>().ConfigureAwait(false);
 
@@ -86,86 +85,23 @@ public sealed class MailIntelligenceStore(
         }
     }
 
-    // ---- legacy v2 jobs --------------------------------------------------------------
-    // Builds before the streamed route recorded server jobs in a MailIntelligenceJob table.
-    // Nothing creates it any more; the coordinator reads what is left once, deletes the jobs
-    // on the server and the table goes with the last row. Remove with the v2 cleanup.
+    // ---- imports -------------------------------------------------------------------
 
-    private const string LegacyJobTable = "MailIntelligenceJob";
-
-    public async Task<IReadOnlyList<LegacyMailIntelligenceJob>> GetLegacyJobsAsync(CancellationToken cancellationToken = default)
+    public async Task ImportAsync(
+        Guid localAccountId,
+        IReadOnlyList<MailClassificationResult> results,
+        CancellationToken cancellationToken = default)
     {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        if (!await LegacyJobTableExistsAsync(lease.Connection).ConfigureAwait(false))
-        {
-            return [];
-        }
-
-        var rows = await lease.Connection.QueryAsync<LegacyJobProjection>(
-            $"SELECT JobId, MailboxId, CreatedUtc FROM {LegacyJobTable}").ConfigureAwait(false);
-        return [.. rows.Select(static row => new LegacyMailIntelligenceJob(row.JobId, row.MailboxId, row.CreatedUtc))];
-    }
-
-    public async Task DeleteLegacyJobsAsync(IReadOnlyCollection<Guid> jobIds, CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        if (!await LegacyJobTableExistsAsync(lease.Connection).ConfigureAwait(false))
+        if (results.Count == 0)
         {
             return;
         }
 
-        await lease.Connection.RunInTransactionAsync(connection =>
-        {
-            foreach (var jobId in jobIds)
-            {
-                connection.Execute($"DELETE FROM {LegacyJobTable} WHERE JobId = ?", jobId);
-            }
-
-            if (connection.ExecuteScalar<int>($"SELECT COUNT(*) FROM {LegacyJobTable}") == 0)
-            {
-                connection.Execute($"DROP TABLE {LegacyJobTable}");
-            }
-        }).ConfigureAwait(false);
-    }
-
-    private static async Task<bool> LegacyJobTableExistsAsync(SQLiteAsyncConnection connection)
-        => await connection.ExecuteScalarAsync<int>(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", LegacyJobTable).ConfigureAwait(false) > 0;
-
-    private sealed class LegacyJobProjection
-    {
-        public Guid JobId { get; set; }
-        public Guid MailboxId { get; set; }
-        public DateTime CreatedUtc { get; set; }
-    }
-
-    // ---- imports -------------------------------------------------------------------
-
-    public async Task<MailIntelligenceImportResult> ImportClassificationPageAsync(
-        Guid localAccountId,
-        IReadOnlyList<ClassificationArtifact> artifacts,
-        IReadOnlyList<MailIntelligenceItemFailure> failures,
-        IReadOnlyDictionary<string, string> desiredHashes,
-        CancellationToken cancellationToken = default)
-    {
         using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-
-        var fresh = new List<ClassificationArtifact>();
-        var stale = 0;
-        foreach (var artifact in artifacts)
-        {
-            if (IsStale(artifact.Key, desiredHashes))
-            {
-                stale++;
-                continue;
-            }
-
-            fresh.Add(artifact);
-        }
 
         var now = DateTime.UtcNow;
         var existing = new Dictionary<string, ClassificationArtifactRow>(StringComparer.Ordinal);
-        foreach (var chunk in fresh.Select(static x => x.Key.RemoteMessageId).Distinct(StringComparer.Ordinal).Chunk(400))
+        foreach (var chunk in results.Select(static x => x.Classification.Key.RemoteMessageId).Distinct(StringComparer.Ordinal).Chunk(400))
         {
             foreach (var row in await QueryByIdsAsync<ClassificationArtifactRow>(lease.Connection, "ClassificationArtifact", localAccountId, chunk).ConfigureAwait(false))
             {
@@ -173,9 +109,25 @@ public sealed class MailIntelligenceStore(
             }
         }
 
+        // Mail the device analysed before its first classification has no row to hold the one-time code it found; its
+        // insights do, so the classifier row starts with that code instead of losing it.
+        var deviceActions = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var chunk in results.Select(static x => x.Classification.Key.RemoteMessageId).Where(id => !existing.ContainsKey(id)).Distinct(StringComparer.Ordinal).Chunk(400))
+        {
+            foreach (var row in await QueryByIdsAsync<LocalInsightArtifactRow>(lease.Connection, "LocalInsightArtifact", localAccountId, chunk).ConfigureAwait(false))
+            {
+                if (row.Json.Length > 0)
+                    deviceActions[row.RemoteMessageId] = LocalMailAction.Format(null, isPotentialJunk: false, LocalMailAction.FindOneTimeCode(TextAnalysisJson.Deserialize(row.Json)));
+            }
+        }
+
+        var enrichments = results.Select(static x => x.Enrichment).OfType<EnrichmentArtifact>().ToArray();
+        var firstEnriched = await LoadFirstImportedAsync<EnrichmentArtifactRow>(
+            lease.Connection, localAccountId, enrichments.Select(static x => x.Key.RemoteMessageId)).ConfigureAwait(false);
+
         await lease.Connection.RunInTransactionAsync(connection =>
         {
-            foreach (var artifact in fresh)
+            foreach (var artifact in results.Select(static x => x.Classification))
             {
                 existing.TryGetValue(artifact.Key.RemoteMessageId, out var current);
                 connection.InsertOrReplace(new ClassificationArtifactRow
@@ -195,43 +147,11 @@ public sealed class MailIntelligenceStore(
                     IsLocalOnly = false,
                     LocalScores = current?.LocalScores,
                     LocalPackVersion = current?.LocalPackVersion,
-                    LocalAction = current?.LocalAction,
+                    LocalAction = current is null ? deviceActions.GetValueOrDefault(artifact.Key.RemoteMessageId) : current.LocalAction,
                 }, typeof(ClassificationArtifactRow));
             }
-        }).ConfigureAwait(false);
 
-        return new MailIntelligenceImportResult(fresh.Count, stale, failures.Count);
-    }
-
-    public async Task<MailIntelligenceImportResult> ImportEnrichmentPageAsync(
-        Guid localAccountId,
-        IReadOnlyList<EnrichmentArtifact> artifacts,
-        IReadOnlyList<MailIntelligenceItemFailure> failures,
-        IReadOnlyDictionary<string, string> desiredHashes,
-        CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-
-        var fresh = new List<EnrichmentArtifact>();
-        var stale = 0;
-        foreach (var artifact in artifacts)
-        {
-            if (IsStale(artifact.Key, desiredHashes))
-            {
-                stale++;
-                continue;
-            }
-
-            fresh.Add(artifact);
-        }
-
-        var now = DateTime.UtcNow;
-        var existing = await LoadFirstImportedAsync<EnrichmentArtifactRow>(
-            lease.Connection, localAccountId, fresh.Select(x => x.Key.RemoteMessageId)).ConfigureAwait(false);
-
-        await lease.Connection.RunInTransactionAsync(connection =>
-        {
-            foreach (var artifact in fresh)
+            foreach (var artifact in enrichments)
             {
                 connection.InsertOrReplace(new EnrichmentArtifactRow
                 {
@@ -243,22 +163,11 @@ public sealed class MailIntelligenceStore(
                     Summary = artifact.Summary,
                     ActionsJson = SerializeActions(artifact.Actions),
                     CompletedUtc = artifact.CompletedUtc,
-                    FirstImportedUtc = existing.TryGetValue(artifact.Key.RemoteMessageId, out var first) ? first : now,
+                    FirstImportedUtc = firstEnriched.TryGetValue(artifact.Key.RemoteMessageId, out var first) ? first : now,
                 }, typeof(EnrichmentArtifactRow));
             }
         }).ConfigureAwait(false);
-
-        return new MailIntelligenceImportResult(fresh.Count, stale, failures.Count);
     }
-
-    /// <summary>
-    /// An artifact is stale when the caller knows a different hash for that message, which
-    /// means the content changed after the job was submitted.
-    /// </summary>
-    private static bool IsStale(MailArtifactKey key, IReadOnlyDictionary<string, string> desiredHashes)
-        => desiredHashes.Count > 0 &&
-           desiredHashes.TryGetValue(key.RemoteMessageId, out var desired) &&
-           !string.Equals(desired, key.ContentHash, StringComparison.OrdinalIgnoreCase);
 
     private static async Task<Dictionary<string, DateTime>> LoadFirstImportedAsync<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRow>(
@@ -639,101 +548,6 @@ public sealed class MailIntelligenceStore(
         await lease.Connection.InsertOrReplaceAsync(row, typeof(BriefingViewStateRow)).ConfigureAwait(false);
     }
 
-    // ---- access --------------------------------------------------------------------
-
-    public async Task SaveAccessAsync(
-        Guid localAccountId, Guid winoAccountId, Guid mailboxId, bool hasAiPack, bool hasConsent, CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        await lease.Connection.InsertOrReplaceAsync(new MailIntelligenceAccessRow
-        {
-            LocalAccountId = localAccountId,
-            WinoAccountId = winoAccountId,
-            MailboxId = mailboxId,
-            HasAiPack = hasAiPack,
-            HasIntelligenceConsent = hasConsent,
-            UpdatedUtc = DateTime.UtcNow,
-        }, typeof(MailIntelligenceAccessRow)).ConfigureAwait(false);
-    }
-
-    public async Task<(Guid MailboxId, bool HasAiPack, bool HasConsent)?> GetAccessAsync(
-        Guid localAccountId, CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        var row = await lease.Connection.Table<MailIntelligenceAccessRow>()
-            .Where(x => x.LocalAccountId == localAccountId)
-            .FirstOrDefaultAsync()
-            .ConfigureAwait(false);
-        return row is null ? null : (row.MailboxId, row.HasAiPack, row.HasIntelligenceConsent);
-    }
-
-    // ---- cached account snapshot ---------------------------------------------------
-
-    public async Task<string?> GetAccountSnapshotJsonAsync(Guid winoAccountId, CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        var row = await lease.Connection.Table<AccountIntelligenceSnapshotRow>()
-            .Where(x => x.WinoAccountId == winoAccountId)
-            .FirstOrDefaultAsync()
-            .ConfigureAwait(false);
-        return row?.Payload;
-    }
-
-    public async Task SaveAccountSnapshotJsonAsync(Guid winoAccountId, string payload, CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        await lease.Connection.InsertOrReplaceAsync(new AccountIntelligenceSnapshotRow
-        {
-            WinoAccountId = winoAccountId,
-            Payload = payload,
-            UpdatedUtc = DateTime.UtcNow,
-        }, typeof(AccountIntelligenceSnapshotRow)).ConfigureAwait(false);
-    }
-
-    public async Task DeleteAccountSnapshotsAsync(CancellationToken cancellationToken = default)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        await lease.Connection.ExecuteAsync("DELETE FROM AccountIntelligenceSnapshot").ConfigureAwait(false);
-    }
-
-    // ---- result keys ---------------------------------------------------------------
-
-    async Task<IReadOnlyList<IntelligenceResultKeyRow>> IIntelligenceResultKeyRows.GetAllAsync(CancellationToken cancellationToken)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        return await lease.Connection.Table<IntelligenceResultKeyRow>()
-            .OrderBy(x => x.CreatedUtc)
-            .ToListAsync()
-            .ConfigureAwait(false);
-    }
-
-    async Task<IntelligenceResultKeyRow?> IIntelligenceResultKeyRows.GetAsync(string keyId, CancellationToken cancellationToken)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        return await lease.Connection.Table<IntelligenceResultKeyRow>()
-            .Where(x => x.KeyId == keyId)
-            .FirstOrDefaultAsync()
-            .ConfigureAwait(false);
-    }
-
-    async Task IIntelligenceResultKeyRows.InsertAsync(IntelligenceResultKeyRow row, CancellationToken cancellationToken)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        await lease.Connection.InsertAsync(row, typeof(IntelligenceResultKeyRow)).ConfigureAwait(false);
-    }
-
-    async Task IIntelligenceResultKeyRows.DeleteAsync(string keyId, CancellationToken cancellationToken)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        await lease.Connection.DeleteAsync<IntelligenceResultKeyRow>(keyId).ConfigureAwait(false);
-    }
-
-    async Task IIntelligenceResultKeyRows.DeleteAllAsync(CancellationToken cancellationToken)
-    {
-        using var lease = await GetConnectionLeaseAsync(cancellationToken).ConfigureAwait(false);
-        await lease.Connection.ExecuteAsync("DELETE FROM IntelligenceResultKey").ConfigureAwait(false);
-    }
-
     // ---- lifecycle -----------------------------------------------------------------
 
     public async Task DeleteAccountAsync(Guid localAccountId, CancellationToken cancellationToken = default)
@@ -745,37 +559,9 @@ public sealed class MailIntelligenceStore(
             connection.Execute("DELETE FROM EnrichmentArtifact WHERE LocalAccountId = ?", localAccountId);
             connection.Execute("DELETE FROM BriefingIgnore WHERE LocalAccountId = ?", localAccountId);
             connection.Execute("DELETE FROM BriefingViewState WHERE LocalAccountId = ?", localAccountId);
-            connection.Execute("DELETE FROM MailIntelligenceAccess WHERE LocalAccountId = ?", localAccountId);
             connection.Execute("DELETE FROM LocalInsightArtifact WHERE LocalAccountId = ?", localAccountId);
             connection.Execute("DELETE FROM LocalAnalysisState WHERE LocalAccountId = ?", localAccountId);
         }).ConfigureAwait(false);
-    }
-
-    public async Task DeleteDatabaseAsync(CancellationToken cancellationToken = default)
-    {
-        await _operationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (_connection is not null)
-            {
-                await _connection.CloseAsync().ConfigureAwait(false);
-                _connection = null;
-            }
-
-            var path = GetDatabasePath();
-            foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
-            {
-                var file = path + suffix;
-                if (File.Exists(file))
-                {
-                    File.Delete(file);
-                }
-            }
-        }
-        finally
-        {
-            _operationLock.Release();
-        }
     }
 
     public async ValueTask DisposeAsync()

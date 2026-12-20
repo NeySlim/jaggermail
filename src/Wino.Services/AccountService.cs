@@ -41,7 +41,6 @@ public class AccountService : BaseDatabaseService, IAccountService
     private readonly IMailIntelligenceStore _localIntelligenceStore;
     private readonly ICardDavSynchronizationStore _cardDavSynchronizationStore;
     private readonly IDavCredentialStore _davCredentialStore;
-    private readonly Func<IPushRelayRegistrationService> _pushRelay;
     private readonly Func<IOAuthTokenService> _oauthTokenService;
 
     private readonly ILogger _logger = Log.ForContext<AccountService>();
@@ -60,7 +59,6 @@ public class AccountService : BaseDatabaseService, IAccountService
                           IMailIntelligenceStore localIntelligenceStore = null,
                           ICardDavSynchronizationStore cardDavSynchronizationStore = null,
                           IDavCredentialStore davCredentialStore = null,
-                          Func<IPushRelayRegistrationService> pushRelay = null,
                           Func<IOAuthTokenService> oauthTokenService = null) : base(databaseService, messenger)
     {
         _signatureService = signatureService;
@@ -76,7 +74,6 @@ public class AccountService : BaseDatabaseService, IAccountService
         _localIntelligenceStore = localIntelligenceStore;
         _cardDavSynchronizationStore = cardDavSynchronizationStore;
         _davCredentialStore = davCredentialStore;
-        _pushRelay = pushRelay;
         _oauthTokenService = oauthTokenService;
     }
 
@@ -387,20 +384,6 @@ public class AccountService : BaseDatabaseService, IAccountService
 
     public async Task DeleteAccountAsync(MailAccount account)
     {
-        // While the provider token still exists: the provider stops notifying the relay for this account.
-        if (_pushRelay is not null)
-        {
-            try
-            {
-                await _pushRelay().ReleaseAccountAsync(account).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                // Live notifications must never block removing an account.
-                _logger.Warning(ex, "Failed to release the relay registration of account {AccountId}. Continuing account deletion.", account.Id);
-            }
-        }
-
         if (_semanticIndexJobRegistry is not null)
             await _semanticIndexJobRegistry.CancelAndWaitAsync(account.Id).ConfigureAwait(false);
 

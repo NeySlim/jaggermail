@@ -4,10 +4,10 @@ namespace Wino.Agent.Runtime.Brain;
 
 /// <summary>
 /// One thing the brain knows (plan section 4.8). Ids are ULIDs; <see cref="ChangedAt"/> moves on every write; a
-/// delete sets <see cref="DeletedAt"/> (a tombstone, kept 90 days so sync can propagate it). A new entry with the
-/// same kind, subject and value replaces the old one (same id, <see cref="ChangedAt"/> moved). The brain never holds
-/// mail, event, task or contact content beyond a contact's address and display name, never a time-bound fact and
-/// never free text: values are concepts, closed-vocabulary preferences or reference keys.
+/// delete removes the entry. A new entry with the same kind, subject and value replaces the old one (same id,
+/// <see cref="ChangedAt"/> moved). The brain never holds mail, event, task or contact content beyond a contact's
+/// address and display name, never a time-bound fact and never free text: values are concepts, closed-vocabulary
+/// preferences or reference keys.
 /// </summary>
 public sealed class BrainEntry
 {
@@ -29,21 +29,13 @@ public sealed class BrainEntry
 
     public DateTimeOffset ChangedAt { get; set; }
 
-    public DateTimeOffset? DeletedAt { get; set; }
-
-    /// <summary>The device that last wrote the entry (sync ignores its own echo).</summary>
-    public string? DeviceId { get; set; }
-
-    [JsonIgnore]
-    public bool IsLive => DeletedAt is null;
-
     [JsonIgnore]
     public IReadOnlyList<string> Members => Kind == BrainEntryKind.Group ? Value.Split(';', StringSplitOptions.RemoveEmptyEntries) : [];
 
     public BrainEntry Clone() => new()
     {
         Id = Id, Kind = Kind, Subject = Subject.Clone(), Value = Value, Source = Source, SaidAs = [.. SaidAs],
-        CreatedAt = CreatedAt, ChangedAt = ChangedAt, DeletedAt = DeletedAt, DeviceId = DeviceId,
+        CreatedAt = CreatedAt, ChangedAt = ChangedAt,
     };
 }
 
@@ -149,8 +141,6 @@ public sealed class BrainDocument
     public const int CurrentVersion = 1;
 
     public int V { get; set; } = CurrentVersion;
-
-    public string DeviceId { get; set; } = "";
 
     public List<BrainEntry> Entries { get; set; } = [];
 }

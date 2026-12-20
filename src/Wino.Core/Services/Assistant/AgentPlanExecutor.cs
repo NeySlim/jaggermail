@@ -35,7 +35,7 @@ namespace Wino.Core.Services.Assistant;
 /// bubble with its strong parts marked with double asterisks. The executor never re-decides risk: the runtime's policy
 /// already did, and the plan was confirmed before it reaches here.
 /// </summary>
-public sealed partial class AgentPlanExecutor : IAgentPlanExecutor
+public sealed partial class AgentPlanExecutor : IAgentPlanExecutor, IAgentMailMatcher
 {
     private const int PageSize = 200;
     private const int ListedItems = 5;
@@ -497,6 +497,8 @@ public sealed partial class AgentPlanExecutor : IAgentPlanExecutor
         public ResolvedPlan Plan { get; } = plan;
         public Dictionary<int, StepOutcome> Outcomes { get; } = [];
         public Dictionary<int, List<MailCopy>> Mails { get; } = [];
+        /// <summary>A search text, with the text the mail list's own search finds the same mails with.</summary>
+        public Dictionary<string, string> LooserText { get; } = new(StringComparer.Ordinal);
         public Dictionary<int, List<EventTarget>> Events { get; } = [];
         public Dictionary<int, List<TaskTarget>> Tasks { get; } = [];
         public Dictionary<int, List<AccountContact>> Contacts { get; } = [];

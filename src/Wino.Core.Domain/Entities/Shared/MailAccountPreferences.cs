@@ -92,7 +92,7 @@ public partial class MailAccountPreferences
     public bool HideNotificationContent { get; set; }
 
     /// <summary>
-    /// Device-local: not part of Wino Account data sync. While false the app-wide hover actions apply
+    /// Device-local: not part of the backup. While false the app-wide hover actions apply
     /// and the three values below are ignored; they are written whenever the flag turns on.
     /// </summary>
     public bool HasCustomHoverActions { get; set; }
@@ -145,7 +145,7 @@ public partial class MailAccountPreferences
     /// </summary>
     public bool IsTaskbarBadgeEnabled { get; set; } = true;
 
-    /// <summary>Device-local: not part of Wino Account data sync.</summary>
+    /// <summary>Device-local: not part of the backup.</summary>
     public bool IsTrayIconBadgeEnabled { get; set; } = true;
 
     /// <summary>

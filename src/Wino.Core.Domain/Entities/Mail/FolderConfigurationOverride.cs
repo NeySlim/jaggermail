@@ -4,7 +4,7 @@ using SQLite;
 namespace Wino.Core.Domain.Entities.Mail;
 
 /// <summary>
-/// Folder navigation settings that arrived from a Wino Account import before the folder itself existed locally.
+/// Folder navigation settings that arrived from a backup import before the folder itself existed locally.
 /// A freshly imported account has no folders until it is re-authenticated and synchronized, so the desired
 /// layout is parked here and consumed by <see cref="Interfaces.IFolderService.InsertFolderAsync"/> as the
 /// synchronizers create the folders. Rows are deleted as soon as they are applied.

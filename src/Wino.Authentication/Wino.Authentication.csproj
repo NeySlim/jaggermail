@@ -13,11 +13,11 @@
 		<PackageReference Include="CommunityToolkit.Diagnostics" />
 		<PackageReference Include="CommunityToolkit.Mvvm" />
 		<PackageReference Include="Microsoft.Identity.Client" />
-		<PackageReference Include="Sentry.Serilog" />
+		<PackageReference Include="Serilog" />
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Assets\AuthorizationResult.html" LogicalName="Wino.Authentication.Assets.AuthorizationResult.html" />
-		<EmbeddedResource Include="Assets\WinoLogo.svg" LogicalName="Wino.Authentication.Assets.WinoLogo.svg" />
+		<EmbeddedResource Include="..\..\branding\jaggermail\logo\Mail.svg" LogicalName="Wino.Authentication.Assets.WinoLogo.svg" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Wino.Core.Domain\Wino.Core.Domain.csproj" />

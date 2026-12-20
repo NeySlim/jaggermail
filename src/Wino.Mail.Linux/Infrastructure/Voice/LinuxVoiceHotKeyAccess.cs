@@ -34,7 +34,7 @@ public sealed class LinuxVoiceHotKeyAccess
     /// <summary>Whether <see cref="OpenSystemSettings"/> can open the desktop's settings for these shortcuts.</summary>
     public bool CanOpenSystemSettings => _shortcuts.CanConfigure && _shortcuts.IsBound;
 
-    /// <summary>Whether Wino Assistant runs (the entitlement grants it); the shortcuts act only then.</summary>
+    /// <summary>Whether Wino Assistant runs (the Assistant feature is available); the shortcuts act only then.</summary>
     public bool IsActive => _controller is not null;
 
     /// <summary>The desktop's description of the keys for <paramref name="mode"/>, or null when it bound none.</summary>

@@ -5,7 +5,6 @@ public enum LocalAiState
 {
     Available,
     TurnedOff,
-    NotEntitled,
     Unsupported,
     RuntimeFailed
 }

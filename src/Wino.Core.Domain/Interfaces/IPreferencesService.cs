@@ -34,11 +34,6 @@ public interface IPreferencesService : INotifyPropertyChanged
     string DiagnosticId { get; set; }
 
     /// <summary>
-    /// Setting: Whether Microsoft Store update notifications should be shown.
-    /// </summary>
-    bool IsStoreUpdateNotificationsEnabled { get; set; }
-
-    /// <summary>
     /// Setting: App modes the user removed from the mode switcher. A mode no account provides
     /// is hidden regardless; this only covers modes the accounts would otherwise offer.
     /// </summary>
@@ -318,18 +313,6 @@ public interface IPreferencesService : INotifyPropertyChanged
     /// Setting: Interval in minutes for background email synchronization.
     /// </summary>
     int EmailSyncIntervalMinutes { get; set; }
-
-    /// <summary>
-    /// Setting: How mailbox changes reach the app, chosen once for the whole app on desktop. Reads
-    /// <see cref="SyncMethod.Relay"/> when nothing is stored. Platforms without the choice always read Relay.
-    /// </summary>
-    SyncMethod SyncMethod { get; set; }
-
-    /// <summary>
-    /// True once a sync method has been stored. An install that already has accounts but no stored value was
-    /// upgraded from a version without the relay; that is what triggers the Windows introduction window.
-    /// </summary>
-    bool IsSyncMethodConfigured { get; }
 
     /// <summary>
     /// Setting: Whether sending drafts should be held briefly so it can be undone.
@@ -730,6 +713,17 @@ public interface IPreferencesService : INotifyPropertyChanged
     /// </summary>
     string AiSummarizeLanguageCode { get; set; }
 
+    /// <summary>
+    /// Setting: Who translates messages. Null (the default) means on this device; otherwise the id of a configured AI
+    /// provider. Summary and rewrite keep the writing tools provider. There is no fallback from one engine to the other.
+    /// </summary>
+    Guid? AiTranslationProviderId { get; set; }
+
+    /// <summary>
+    /// Setting: Whether the reader shows the key sentences of the open message (found on this device). On by default.
+    /// </summary>
+    bool IsKeySentencesEnabled { get; set; }
+
     #endregion
 
     #region Shell
@@ -738,11 +732,6 @@ public interface IPreferencesService : INotifyPropertyChanged
     /// Setting: Whether the navigation pane is opened on the last session or not.
     /// </summary>
     bool IsNavigationPaneOpened { get; set; }
-
-    /// <summary>
-    /// Setting: Whether the Wino account profile button in the shell title bar should be hidden.
-    /// </summary>
-    bool IsWinoAccountButtonHidden { get; set; }
 
     #endregion
 

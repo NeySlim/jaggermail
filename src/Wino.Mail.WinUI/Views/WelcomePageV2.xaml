@@ -76,11 +76,6 @@
             <!--  The links wrap onto a second line when a translation is long.  -->
             <primitives:WinoWrapPanel HorizontalAlignment="Center" HorizontalSpacing="8">
                 <HyperlinkButton
-                    AutomationProperties.AutomationId="WelcomePageV2HyperlinkButton"
-                    AutomationProperties.Name="{x:Bind domain:Translator.WelcomeWindow_ImportFromWinoAccount}"
-                    Command="{x:Bind ViewModel.ImportFromWinoAccountCommand}"
-                    Content="{x:Bind domain:Translator.WelcomeWindow_RestoreLinkWinoAccount}" />
-                <HyperlinkButton
                     AutomationProperties.AutomationId="WelcomePageV2HyperlinkButton2"
                     AutomationProperties.Name="{x:Bind domain:Translator.WelcomeWindow_ImportFromJsonFile}"
                     Command="{x:Bind ViewModel.ImportFromJsonCommand}"

@@ -36,7 +36,8 @@ namespace Wino.Mail.ViewModels;
 public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
     IRecipient<IntelligenceVisibilityChanged>,
     IRecipient<IntelligenceMetadataChanged>,
-    IRecipient<WinoIntelligenceEntitlementChanged>,
+    IRecipient<IntelligenceAccessChanged>,
+    IRecipient<MailSortingStateChanged>,
     IDisposable
 {
     private readonly ILocalIntelligenceService _localService;
@@ -50,6 +51,7 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
     private readonly IClipboardService _clipboardService;
     private readonly IApplicationShellHost _shellHost;
     private readonly INotificationResponseNavigator _mailNavigator;
+    private readonly IMailSortingService _sorting;
 
     /// <summary>How many days the date strip offers, today included.</summary>
     public const int DayCount = 7;
@@ -95,6 +97,16 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
 
     public bool HasLoadError => !string.IsNullOrWhiteSpace(LoadError);
 
+    /// <summary>
+    /// Why no new entries arrive while automatic sorting is paused (a pause or the monthly ceiling), with what the user
+    /// can do; empty while sorting runs. Shown above the cards, which stay readable.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSortingNotice))]
+    public partial string SortingNoticeText { get; set; } = string.Empty;
+
+    public bool HasSortingNotice => !string.IsNullOrWhiteSpace(SortingNoticeText);
+
     public bool ShowContent => !IsLoading && !IsUnavailable && !IsEmpty && !IsFilteredEmpty && !HasLoadError;
 
     public bool ShowFilteredEmpty => !IsLoading && !IsUnavailable && IsFilteredEmpty && !HasLoadError;
@@ -113,6 +125,7 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
         IClipboardService clipboardService,
         IApplicationShellHost shellHost,
         INotificationResponseNavigator mailNavigator,
+        IMailSortingService sorting,
         IMessenger messenger)
     {
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
@@ -127,10 +140,13 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
         _clipboardService = clipboardService;
         _shellHost = shellHost;
         _mailNavigator = mailNavigator;
+        _sorting = sorting;
+        SortingNoticeText = DescribeSorting(sorting.State);
         IsShowingIgnored = preferencesService.IsDailyBriefingShowingIgnored;
         _messenger.Register<IntelligenceVisibilityChanged>(this);
         _messenger.Register<IntelligenceMetadataChanged>(this);
-        _messenger.Register<WinoIntelligenceEntitlementChanged>(this);
+        _messenger.Register<IntelligenceAccessChanged>(this);
+        _messenger.Register<MailSortingStateChanged>(this);
     }
 
     public event EventHandler? CloseRequested;
@@ -138,7 +154,11 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
     /// <summary>Runs each time the panel opens, so the briefing always starts at today.</summary>
     public async Task InitializeAsync()
     {
-        await _dispatcher.ExecuteOnUIThread(ResetDates).ConfigureAwait(false);
+        await _dispatcher.ExecuteOnUIThread(() =>
+        {
+            ResetDates();
+            SortingNoticeText = DescribeSorting(_sorting.State);
+        }).ConfigureAwait(false);
         _isInitialized = true;
         await _localService.MarkOpenedAsync().ConfigureAwait(false);
         await LoadAsync(refreshAccounts: true).ConfigureAwait(false);
@@ -654,9 +674,9 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
         }
     }
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
+    public void Receive(IntelligenceAccessChanged message)
     {
-        if (message.Entitlement.CanAccessSurfaces)
+        if (message.Available.HasFlag(IntelligenceFeatures.Classification))
         {
             return;
         }
@@ -665,8 +685,8 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
         _eligibleAccounts = [];
 
         // A panel that was never opened shows nothing to clear, and opening it later loads
-        // against the new entitlement. Startup also delivers this message before the UI
-        // dispatcher exists, where dispatching would throw into the entitlement refresh.
+        // against the new features. Startup may also deliver this message before the UI
+        // dispatcher exists, where dispatching would throw.
         if (!_isInitialized)
         {
             return;
@@ -681,6 +701,22 @@ public sealed partial class DailyBriefingPanelViewModel : ObservableObject,
             CloseRequested?.Invoke(this, EventArgs.Empty);
         });
     }
+
+    public void Receive(MailSortingStateChanged message)
+    {
+        var text = DescribeSorting(message.State);
+
+        // Startup may deliver this before the UI dispatcher exists; a panel that was never opened reads it when it opens.
+        if (!_isInitialized)
+        {
+            SortingNoticeText = text;
+            return;
+        }
+
+        _ = _dispatcher.ExecuteOnUIThread(() => SortingNoticeText = text);
+    }
+
+    private static string DescribeSorting(MailSortingState state) => state.IsPaused ? state.StatusText : string.Empty;
 
     public void Dispose()
     {

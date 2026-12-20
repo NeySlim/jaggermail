@@ -14,7 +14,7 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
 {
     public const string BackgroundOption = "--background";
 
-    private const string EntryName = "app.winomail.Mail.desktop";
+    private const string EntryName = ForkBranding.LinuxApplicationId + ".desktop";
 
     public static string AutostartFolder
     {
@@ -91,10 +91,10 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
     public static string CreateEntry(string command) => string.Join('\n',
         "[Desktop Entry]",
         "Type=Application",
-        "Name=Wino Mail",
+        "Name=" + ForkBranding.Mail,
         "Comment=Mail, calendar, contacts and To Do",
         $"Exec={command} {BackgroundOption}",
-        "Icon=app.winomail.Mail",
+        "Icon=" + ForkBranding.LinuxApplicationId,
         "Terminal=false",
         "NoDisplay=true",
         "X-GNOME-Autostart-enabled=true",
@@ -104,7 +104,7 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
     private static string ExecutableCommand()
     {
         if (InstalledEntryProgram() is { } installed) return installed;
-        var executable = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "wino-mail");
+        var executable = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, ForkBranding.LinuxCommand);
         return Quote(executable);
     }
 
@@ -158,7 +158,7 @@ public sealed class LinuxStartupIntegrationService(LinuxPaths paths, IDispatcher
 
     private async Task<StartupBehaviorResult> SetThroughPortalAsync(bool isEnabled, CancellationToken cancellationToken)
     {
-        var answer = await BackgroundPortal.RequestAsync(dispatcher, isEnabled, ["wino-mail", BackgroundOption], cancellationToken);
+        var answer = await BackgroundPortal.RequestAsync(dispatcher, isEnabled, [ForkBranding.LinuxCommand, BackgroundOption], cancellationToken);
         if (answer is not { } autostart) return StartupBehaviorResult.Fatal;
         try
         {

@@ -28,7 +28,6 @@ internal sealed partial class LinuxPageRegistry
         WinoPage.VirtualFoldersPage,
         WinoPage.VirtualFolderEditorPage,
         WinoPage.AccountUnreadBadgePage,
-        WinoPage.WinoAccountManagementPage,
         WinoPage.WinoIntelligencePage,
         WinoPage.WinoIntelligenceManagementPage,
         WinoPage.IntelligenceCoveragePage,

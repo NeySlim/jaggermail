@@ -149,7 +149,7 @@ public sealed class LinuxMicrophoneService : IMicrophoneService
                 MinimumRequest = uint.MaxValue,
                 FragmentSize = readBytes,
             };
-            return PulseAudio.pa_simple_new(null, "Wino Mail", PulseAudio.StreamRecord, device, "Wino Assistant", &spec, 0, &attributes, out error);
+            return PulseAudio.pa_simple_new(null, ForkBranding.Mail, PulseAudio.StreamRecord, device, "Wino Assistant", &spec, 0, &attributes, out error);
         }
 
         private void Run()

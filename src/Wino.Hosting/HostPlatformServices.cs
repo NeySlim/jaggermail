@@ -68,26 +68,3 @@ internal sealed class HostUnderlyingThemeService : IUnderlyingThemeService
 {
     public bool IsUnderlyingThemeDark() => false;
 }
-
-/// <summary>No store: nothing is owned or sold, and there are no updates.</summary>
-internal sealed class HostStoreService : IMicrosoftStoreService
-{
-    public bool HasAvailableUpdate => false;
-
-    public Task<bool> HasProductAsync(WinoAddOnProductType productType) => Task.FromResult(false);
-    public Task<System.Collections.Generic.IReadOnlyList<Wino.Core.Domain.Models.Accounts.WinoOwnedStoreProduct>> GetOwnedProductsAsync()
-        => Task.FromResult<System.Collections.Generic.IReadOnlyList<Wino.Core.Domain.Models.Accounts.WinoOwnedStoreProduct>>(System.Array.Empty<Wino.Core.Domain.Models.Accounts.WinoOwnedStoreProduct>());
-
-    public Task<StorePurchaseResult> PurchaseAsync(WinoAddOnProductType productType)
-        => Task.FromException<StorePurchaseResult>(new PlatformNotSupportedException("This host has no store."));
-
-    public Task<string?> GetCustomerCollectionsIdAsync(string serviceTicket, string publisherUserId) => Task.FromResult<string?>(null);
-
-    public Task PromptRatingDialogAsync() => Task.CompletedTask;
-
-    public Task LaunchStorePageForReviewAsync() => Task.CompletedTask;
-
-    public Task<bool> RefreshAvailabilityAsync() => Task.FromResult(false);
-
-    public Task<bool> StartUpdateAsync(IProgress<double>? progress = null) => Task.FromResult(false);
-}

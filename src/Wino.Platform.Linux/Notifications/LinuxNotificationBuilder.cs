@@ -132,7 +132,7 @@ public sealed class LinuxNotificationBuilder : INotificationBuilder
     private static Gio.Icon Icon(string? path)
     {
         if (path is not null && File.Exists(path)) return Gio.FileIcon.New(Gio.FileHelper.NewForPath(path));
-        return Gio.ThemedIcon.New("app.winomail.Mail");
+        return Gio.ThemedIcon.New(ForkBranding.LinuxApplicationId);
     }
 
     private void Withdraw(string id) => _ = _dispatcher.ExecuteOnUIThread(() =>
@@ -411,11 +411,6 @@ public sealed class LinuxNotificationBuilder : INotificationBuilder
             Gio.NotificationPriority.Normal, GenericCategory, [Open(), Dismiss()],
             new Dictionary<string, string> { [Constants.ToastModeKey] = Constants.ToastModeTasks }), NotificationKind.TaskReminder);
     }
-
-    public Task CreateLiveNotificationsTestNotificationAsync()
-        => ShowAsync(new LinuxNotificationRequest("live-notifications-test", Translator.NotificationSettings_PushRelay_Title,
-            Translator.NotificationSettings_PushRelay_TestReceived, null, Gio.NotificationPriority.Normal, GenericCategory, [Dismiss()],
-            new Dictionary<string, string> { [Constants.ToastModeKey] = Constants.ToastModeMail }), NotificationKind.Other);
 
     #endregion
 

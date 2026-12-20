@@ -338,8 +338,7 @@ VALUES
             Connection.CreateTableAsync<MailInvitationCalendarMapping>(),
             Connection.CreateTableAsync<ItemLink>(),
             Connection.CreateTableAsync<SentMailReceiptState>(),
-            Connection.CreateTableAsync<ReadReceiptResponse>(),
-            Connection.CreateTableAsync<WinoAccount>());
+            Connection.CreateTableAsync<ReadReceiptResponse>());
 
         await EnsureSchemaUpgradesAsync().ConfigureAwait(false);
         await EnsureIndexesAsync().ConfigureAwait(false);
@@ -351,8 +350,6 @@ VALUES
     private async Task EnsureSchemaUpgradesAsync()
     {
         await EnsureKeyboardShortcutSchemaAsync().ConfigureAwait(false);
-        await EnsureWinoAccountSchemaAsync().ConfigureAwait(false);
-        await Connection.ExecuteAsync("UPDATE WinoAccount SET DisplayName = Email WHERE DisplayName IS NULL OR DisplayName = ''").ConfigureAwait(false);
 
         if (_countedFolderSeedRequired)
         {
@@ -988,8 +985,6 @@ WHERE ImapUid > 0 AND COALESCE(ImapUidValidity, 0) = 0
                 .ConfigureAwait(false);
         }
 
-        await Connection.ExecuteAsync("DROP TABLE IF EXISTS WinoAccountAddOnCache").ConfigureAwait(false);
-
         await Connection.ExecuteAsync(@"
 UPDATE ContactCard
 SET SortKey = LOWER(COALESCE(
@@ -999,26 +994,6 @@ SET SortKey = LOWER(COALESCE(
     (SELECT p.Number FROM ContactPhoneNumber p WHERE p.ContactId = ContactCard.Id ORDER BY p.IsPrimary DESC, p.""Order"" LIMIT 1),
     ''))
 WHERE SortKey IS NULL OR SortKey = ''").ConfigureAwait(false);
-    }
-
-    private async Task EnsureWinoAccountSchemaAsync()
-    {
-        var columns = await Connection.GetTableInfoAsync(nameof(WinoAccount)).ConfigureAwait(false);
-        foreach (var column in new[] { nameof(WinoAccount.IsUnlimitedAccountsEnabled), nameof(WinoAccount.IsProEnabled), nameof(WinoAccount.HasAppleLogin), nameof(WinoAccount.HasMicrosoftLogin) })
-        {
-            if (columns.Any(c => c.Name == column)) continue;
-
-            await Connection.ExecuteAsync(
-                $"ALTER TABLE {nameof(WinoAccount)} ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
-                .ConfigureAwait(false);
-        }
-
-        if (!columns.Any(c => c.Name == nameof(WinoAccount.AcceptedAppPolicyVersion)))
-        {
-            await Connection.ExecuteAsync(
-                $"ALTER TABLE {nameof(WinoAccount)} ADD COLUMN {nameof(WinoAccount.AcceptedAppPolicyVersion)} INTEGER NULL")
-                .ConfigureAwait(false);
-        }
     }
 
     private async Task EnsureKeyboardShortcutSchemaAsync()
@@ -1135,7 +1110,6 @@ SET {nameof(KeyboardShortcut.Action)} =
         await Connection.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_MailAccountPreferences_AccountId ON MailAccountPreferences(AccountId)").ConfigureAwait(false);
         await Connection.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_CustomServerInformation_AccountId ON CustomServerInformation(AccountId)").ConfigureAwait(false);
         await Connection.ExecuteAsync($"CREATE UNIQUE INDEX IF NOT EXISTS IX_MailServerCertificateTrust_Endpoint ON {nameof(MailServerCertificateTrust)}({nameof(MailServerCertificateTrust.AccountId)}, {nameof(MailServerCertificateTrust.Protocol)}, {nameof(MailServerCertificateTrust.Host)}, {nameof(MailServerCertificateTrust.Port)})").ConfigureAwait(false);
-        await Connection.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_WinoAccount_Email ON WinoAccount(Email)").ConfigureAwait(false);
 
         // Calendar indexes
         await Connection.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_AccountCalendar_AccountId ON AccountCalendar(AccountId)").ConfigureAwait(false);

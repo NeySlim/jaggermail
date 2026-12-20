@@ -6,6 +6,7 @@ using System.Text;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 using Wino.Core.Domain;
+using Wino.Core.Domain.Translations;
 using Wino.Mail.WinUI.Activation;
 using Wino.NotificationHost.Contracts;
 
@@ -52,9 +53,9 @@ public sealed partial class WidgetsAndTilesService
 
         var changes = new[]
         {
-            UpdateLiveTile(AppEntryConstants.MailApplicationId, "Wino Mail", mail),
-            UpdateLiveTile(AppEntryConstants.CalendarApplicationId, "Wino Calendar", calendar),
-            UpdateLiveTile(AppEntryConstants.ToDoApplicationId, "Wino To Do", tasks)
+            UpdateLiveTile(AppEntryConstants.MailApplicationId, ForkBranding.Mail, mail),
+            UpdateLiveTile(AppEntryConstants.CalendarApplicationId, ForkBranding.Calendar, calendar),
+            UpdateLiveTile(AppEntryConstants.ToDoApplicationId, ForkBranding.Tasks, tasks)
         }.OfType<string>().ToList();
 
         return changes.Count == 0 ? null : "Live Tiles: " + string.Join("; ", changes);

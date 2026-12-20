@@ -4,11 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Messaging;
 using Wino.Core.Domain.Entities.Mail;
+using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Intelligence;
-using Wino.Core.Domain.Messaging.UI;
+using Wino.Mail.Contracts.Intelligence;
+using Wino.Services.LocalAi;
 
 namespace Wino.Services;
 
@@ -18,10 +19,7 @@ namespace Wino.Services;
 /// infers a due date, an action or a status: those were the least reliable parts of the
 /// previous design and the decision model cannot produce them.
 /// </summary>
-public sealed class LocalIntelligenceService : ILocalIntelligenceService,
-    IRecipient<IntelligenceMetadataChanged>,
-    IRecipient<IntelligenceVisibilityChanged>,
-    IDisposable
+public sealed class LocalIntelligenceService : ILocalIntelligenceService
 {
     /// <summary>
     /// How long before the requested day a message can have arrived and still appear on it,
@@ -33,22 +31,14 @@ public sealed class LocalIntelligenceService : ILocalIntelligenceService,
     private readonly IMailIntelligenceStore _store;
     private readonly IAccountService _accountService;
 
-    private readonly IMessenger _messenger;
-
     public LocalIntelligenceService(
         IDatabaseService databaseService,
         IMailIntelligenceStore store,
-        IAccountService accountService,
-        IMessenger messenger)
+        IAccountService accountService)
     {
-        _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         _databaseService = databaseService;
         _store = store;
         _accountService = accountService;
-        _messenger.Register<LocalIntelligenceService, IntelligenceMetadataChanged>(
-            this, static (recipient, message) => recipient.Receive(message));
-        _messenger.Register<LocalIntelligenceService, IntelligenceVisibilityChanged>(
-            this, static (recipient, message) => recipient.Receive(message));
     }
 
     public async Task<IReadOnlyList<DailyBriefingAccount>> GetEligibleAccountsAsync(CancellationToken cancellationToken = default)
@@ -163,7 +153,7 @@ public sealed class LocalIntelligenceService : ILocalIntelligenceService,
                     receivedAt,
                     classification.Labels,
                     classification.Priority,
-                    enrichment?.Actions ?? [],
+                    WithDeviceCode(enrichment?.Actions ?? [], classification.LocalAction, foldersById[mail.FolderId]),
                     enrichment?.Headline ?? string.Empty,
                     enrichment?.Summary ?? string.Empty,
                     classification.CompletedUtc,
@@ -196,6 +186,22 @@ public sealed class LocalIntelligenceService : ILocalIntelligenceService,
             day,
             [.. facts.OrderByDescending(static fact => fact.ReceivedAt)],
             ignoredCount);
+    }
+
+    /// <summary>
+    /// The provider writes a code in the briefing entry only when its classification hinted one, and only when its value
+    /// is written in the mail; the on-device model finds codes without any provider. Its code completes the card when the
+    /// entry has none, except in Junk, where the device's code is never offered.
+    /// </summary>
+    private static IReadOnlyList<MailSmartAction> WithDeviceCode(IReadOnlyList<MailSmartAction> actions, string? localAction, MailItemFolder folder)
+    {
+        if (actions.OfType<OneTimeCodeAction>().Any() || folder.SpecialFolderType == SpecialFolderType.Junk ||
+            LocalMailAction.Parse(localAction) is not { HasCode: true, Code: { } code })
+        {
+            return actions;
+        }
+
+        return [.. actions, new OneTimeCodeAction(string.Empty, code, string.Empty, null)];
     }
 
     private static IReadOnlySet<string> ResolveEnabledLabels(Core.Domain.Entities.Shared.MailAccount account)
@@ -297,39 +303,8 @@ public sealed class LocalIntelligenceService : ILocalIntelligenceService,
         }
     }
 
-    public async Task SaveAccessSnapshotAsync(LocalIntelligenceAccessSnapshot snapshot, CancellationToken cancellationToken = default)
-        => await _store.SaveAccessAsync(
-            snapshot.LocalAccountId,
-            snapshot.WinoAccountId,
-            snapshot.MailboxId ?? Guid.Empty,
-            snapshot.HasAiPack,
-            snapshot.HasIntelligenceConsent,
-            cancellationToken).ConfigureAwait(false);
-
-    public async Task<LocalIntelligenceAccessSnapshot?> GetAccessSnapshotAsync(Guid localAccountId, CancellationToken cancellationToken = default)
-    {
-        var access = await _store.GetAccessAsync(localAccountId, cancellationToken).ConfigureAwait(false);
-        if (access is not { } value)
-        {
-            return null;
-        }
-
-        return new LocalIntelligenceAccessSnapshot(
-            localAccountId,
-            Guid.Empty,
-            value.HasAiPack,
-            value.HasConsent,
-            value.MailboxId == Guid.Empty ? null : value.MailboxId,
-            DateTimeOffset.UtcNow);
-    }
-
-    public Task InvalidateAccessSnapshotsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
     /// <summary>
-    /// Only the user's own choice is decided here. The add-on, consent and the server mailbox id
-    /// belong to the coordinator: the persisted access row used to be required as well, but it is
-    /// only written by the first submission, so an account nobody had indexed by hand never
-    /// indexed anything automatically, and the row kept saying "consented" after consent ended.
+    /// Only the user's own choice is decided here; whether classification is available belongs to the coordinator.
     /// </summary>
     public async Task<bool> ShouldAutomaticallyProcessAsync(Guid localAccountId, CancellationToken cancellationToken = default)
     {
@@ -340,10 +315,4 @@ public sealed class LocalIntelligenceService : ILocalIntelligenceService,
             Preferences: { IsSemanticIndexingEnabled: true, AutomaticallyIndexNewMessages: true },
         };
     }
-
-    public void Receive(IntelligenceMetadataChanged message) { }
-
-    public void Receive(IntelligenceVisibilityChanged message) { }
-
-    public void Dispose() => _messenger.UnregisterAll(this);
 }

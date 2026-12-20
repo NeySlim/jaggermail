@@ -51,7 +51,6 @@ public enum WinoPage
     EmailTemplatesPage,
     CreateEmailTemplatePage,
     StoragePage,
-    WinoAccountManagementPage,
     WinoIntelligencePage,
     WelcomePageV2,
     WelcomeHostPage,
@@ -83,5 +82,6 @@ public enum WinoPage
     SharedMailboxesPage,
     VirtualFoldersPage,
     VirtualFolderEditorPage,
-    CommandPaletteSettingsPage
+    CommandPaletteSettingsPage,
+    AiProviderPage
 }

@@ -1,108 +1,64 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Serilog;
 using Wino.Core.Domain;
-using Wino.Core.Domain.Models.Accounts;
-using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
-using Wino.Core.Domain.Models.CardDav;
-using Wino.Core.Domain.Models.Connectivity;
-using Wino.Mail.ViewModels.Helpers;
-using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
-using Wino.Core.Domain.Models.Calendar;
-using Wino.Core.Domain.Models.Navigation;
-using Wino.Core.Domain.Models.Synchronization;
-using Wino.Core.Services;
-using Wino.Mail.ViewModels.Data;
-using Wino.Mail.ViewModels.Settings;
 using Wino.Core.Domain.Messaging.Client.Navigation;
 using Wino.Core.Domain.Messaging.UI;
+using Wino.Core.Domain.Models.Navigation;
 using Wino.Mail.ViewModels.Common;
 using Wino.Mail.ViewModels.Common.Data;
-using Wino.Services.Interfaces;
+using Wino.Mail.ViewModels.Data;
 
 namespace Wino.Mail.ViewModels;
 
-public partial class AccountManagementViewModel : AccountManagementPageViewModelBase,
+public partial class AccountManagementViewModel : CoreBaseViewModel,
     IRecipient<AccountLayoutChanged>,
     IRecipient<AccountCreatedMessage>,
     IRecipient<AccountRemovedMessage>
 {
     private readonly SemaphoreSlim _accountsReloadGate = new(1, 1);
+    private readonly IMailDialogService _dialogService;
+    private readonly IAccountService _accountService;
+    private readonly IKnownImapProviderCatalog _providerCatalog;
+    private readonly IPreferencesService _preferencesService;
+    private readonly IPlatformCapabilities _platformCapabilities;
 
-    private readonly IWinoAccountDataSyncService _syncService;
-    private readonly AppearanceSnapshotService _appearance;
-    private readonly IWinoLogger _winoLogger;
-    private readonly ISpecialImapProviderConfigResolver _specialImapProviderConfigResolver;
-    private readonly ICalDavClient _calDavClient;
-    private readonly IMicrosoftStoreService _storeService;
-    private readonly IWinoAppStorePurchaseService? _appStorePurchases;
-    private readonly IAppLockService _appLockService;
-
-    public IMailDialogService MailDialogService { get; }
-
-    private readonly ISynchronizationManager _synchronizationManager;
-
-    public AccountManagementViewModel(IMessenger messenger, ISynchronizationManager synchronizationManager, IMailDialogService dialogService,
-                                      INavigationService navigationService,
+    public AccountManagementViewModel(IMessenger messenger,
+                                      IMailDialogService dialogService,
                                       IAccountService accountService,
                                       IKnownImapProviderCatalog providerCatalog,
-                                      IWinoBillingService billingService,
-                                      IWinoAccountProfileService winoAccountProfileService,
-                                      IWinoAccountDataSyncService syncService,
-                                      AppearanceSnapshotService appearance,
-                                      IWinoLogger winoLogger,
-                                      ISpecialImapProviderConfigResolver specialImapProviderConfigResolver,
-                                      ICalDavClient calDavClient,
-                                      IMicrosoftStoreService storeService,
-                                      IAuthenticationProvider authenticationProvider,
                                       IPreferencesService preferencesService,
-                                      IPlatformCapabilities platformCapabilities,
-                                      IAppLockService appLockService,
-                                      IWinoAppStorePurchaseService? appStorePurchases = null) : base(messenger, dialogService, navigationService, accountService, providerCatalog, billingService, winoAccountProfileService, authenticationProvider, preferencesService, platformCapabilities)
+                                      IPlatformCapabilities platformCapabilities) : base(messenger)
     {
-        _synchronizationManager = synchronizationManager;
-        MailDialogService = dialogService;
-        _syncService = syncService;
-        _appearance = appearance;
-        _winoLogger = winoLogger;
-        _specialImapProviderConfigResolver = specialImapProviderConfigResolver;
-        _calDavClient = calDavClient;
-        _storeService = storeService;
-        _appStorePurchases = appStorePurchases;
-        _appLockService = appLockService;
+        _dialogService = dialogService;
+        _accountService = accountService;
+        _providerCatalog = providerCatalog;
+        _preferencesService = preferencesService;
+        _platformCapabilities = platformCapabilities;
     }
 
-    /// <summary>The App Store price line for Unlimited Accounts; empty outside App Store builds or until StoreKit answers.</summary>
+    public ObservableCollection<IAccountProviderDetailViewModel> Accounts { get; } = [];
+    public ObservableCollection<IAccountProviderDetailViewModel> StartupAccounts { get; } = [];
+
+    public bool HasAccountsDefined => Accounts.Any();
+    public bool CanReorderAccounts => Accounts.Sum(a => a.HoldingAccountCount) > 1;
+
     [ObservableProperty]
-    public partial string AppStoreUnlimitedAccountsPriceText { get; set; } = string.Empty;
+    public partial IAccountProviderDetailViewModel StartupAccount { get; set; }
 
-    public bool IsAppStoreRestoreAvailable => PlatformCapabilities.AppleAppStore && _appStorePurchases?.IsAvailable == true;
-
-    [RelayCommand]
-    private async Task RestoreAppStorePurchasesAsync()
+    partial void OnStartupAccountChanged(IAccountProviderDetailViewModel value)
     {
-        if (!IsAppStoreRestoreAvailable || _appStorePurchases is null) return;
-
-        await _appStorePurchases.RestoreAsync().ConfigureAwait(false);
-        await ManageStorePurchasesAsync().ConfigureAwait(false);
+        if (value != null)
+            _preferencesService.StartupEntityId = value.StartupEntityId;
     }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExportLocalDataCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportLocalDataCommand))]
-    public partial bool IsDataTransferInProgress { get; set; }
 
     [RelayCommand]
     private void CreateAccountGroup()
@@ -136,32 +92,11 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
     }
 
     [RelayCommand]
-    private async Task AddNewAccountAsync()
-    {
-        if (IsAccountCreationBlocked)
-        {
-            // Nothing is sold on this platform (Android v1): explain the limit and where Plus and Pro are sold, without a purchase button.
-            if (!PlatformCapabilities.Purchases)
-            {
-                await DialogService.ShowMessageAsync(string.Format(Translator.WinoPlan_AccountLimitMessage_NoPurchase, FREE_ACCOUNT_COUNT), Translator.DialogMessage_AccountLimitTitle, WinoCustomMessageDialogIcon.Warning);
-                return;
-            }
-
-            var product = await MailDialogService.ShowAccountLimitDialogAsync();
-            if (product is not { } productType) return;
-
-            await PurchasePlanAsync(productType);
-
-            return;
-        }
-
-        Messenger.Send(new BreadcrumbNavigationRequested(
+    private void AddNewAccount()
+        => Messenger.Send(new BreadcrumbNavigationRequested(
             Translator.WelcomeWizard_Step2Title,
-            AccountSetupNavigation.GetAddAccountPage(PlatformCapabilities),
+            AccountSetupNavigation.GetAddAccountPage(_platformCapabilities),
             ProviderSelectionNavigationContext.CreateForSettingsAddAccount()));
-    }
-
-    public Task StartAddNewAccountAsync() => AddNewAccountAsync();
 
     /// <summary>
     /// Opens account setup once for each account the user picked from other mail clients. Nothing is added before the
@@ -170,13 +105,7 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
     [RelayCommand]
     private async Task ImportFromOtherMailClientsAsync()
     {
-        if (IsAccountCreationBlocked)
-        {
-            await AddNewAccountAsync();
-            return;
-        }
-
-        var selected = await MailDialogService.ShowMailClientImportDialogAsync();
+        var selected = await _dialogService.ShowMailClientImportDialogAsync();
         if (selected is not { Count: > 0 })
             return;
 
@@ -186,109 +115,16 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
             ProviderSelectionNavigationContext.CreateForImport(ProviderSelectionHostMode.SettingsAddAccount, selected)));
     }
 
-    /// <summary>The Manage accounts panel's upgrade button sells Wino Plus, the plan that lifts the account limit.</summary>
     [RelayCommand]
-    private Task PurchaseUnlimitedAccountAsync() => PurchasePlanAsync(WinoAddOnProductType.PLUS);
-
-    /// <summary>The Manage accounts panel's Upgrade button: a dialog offering Wino Plus and Wino Pro for the current plan.</summary>
-    [RelayCommand]
-    private async Task UpgradeAsync()
+    private void NavigateAccountDetails(AccountProviderDetailViewModel accountDetails)
     {
-        var plan = await GetPlanForUpgradeAsync();
-        if (plan.HasPro)
-        {
-            await ManageStorePurchasesAsync();
-            return;
-        }
-
-        var product = await MailDialogService.ShowUpgradeDialogAsync(WinoUpgradeOffer.FromPlan(plan));
-        if (product is not { } productType) return;
-
-        await PurchasePlanAsync(productType);
-    }
-
-    private async Task<WinoPlanSnapshot> GetPlanForUpgradeAsync()
-    {
-        try
-        {
-            return await BillingService.GetPlanAsync();
-        }
-        catch (Exception ex)
-        {
-            _winoLogger.CaptureException(ex, nameof(GetPlanForUpgradeAsync));
-            return new WinoPlanSnapshot(HasUnlimitedAccountProduct, false, Array.Empty<WinoOwnedStoreProduct>());
-        }
-    }
-
-    private async Task PurchasePlanAsync(WinoAddOnProductType productType)
-    {
-        var outcome = await WinoPlanPurchase.PurchaseAsync(productType, new WinoPlanPurchaseContext(
-            Messenger, PlatformCapabilities, MailDialogService, BillingService, WinoAccountProfileService, _storeService, _appStorePurchases, _winoLogger));
-
-        if (outcome == WinoPlanPurchaseOutcome.StorePurchased)
-            await ManageStorePurchasesAsync().ConfigureAwait(false);
-        else if (outcome == WinoPlanPurchaseOutcome.SignInRequired)
-            await ExecuteUIThread(() => NavigationService.Navigate(WinoPage.WinoAccountManagementPage));
-    }
-
-    private async Task ValidateSpecialImapConnectivityAsync(CustomServerInformation serverInformation)
-    {
-        while (true)
-        {
-            var connectivityResult = await _synchronizationManager
-                .TestImapConnectivityAsync(serverInformation)
-                .ConfigureAwait(false);
-
-            if (!connectivityResult.IsCertificateUIRequired)
-            {
-                if (!connectivityResult.IsSuccess)
-                    throw new InvalidOperationException(connectivityResult.FailedReason ?? Translator.IMAPSetupDialog_ConnectionFailedMessage);
-                break;
-            }
-
-            await ServerCertificateTrustFlow.AcceptAsync(
-                connectivityResult.CertificateFailure,
-                connectivityResult.FailedReason,
-                serverInformation,
-                serverInformation.AccountId,
-                ShowCertificatePromptAsync).ConfigureAwait(false);
-        }
-
-        if (serverInformation.CalendarSupportMode != ImapCalendarSupportMode.CalDav)
+        if (accountDetails?.Account == null)
             return;
 
-        if (string.IsNullOrWhiteSpace(serverInformation.CalDavServiceUrl))
-            throw new InvalidOperationException(Translator.ImapCalDavSettingsPage_CalDavUrlRequired);
-
-        while (true)
-        {
-            var settings = new CalDavConnectionSettings
-            {
-                ServiceUri = new Uri(serverInformation.CalDavServiceUrl, UriKind.Absolute),
-                Username = serverInformation.CalDavUsername,
-                Password = serverInformation.CalDavPassword,
-                EndpointTrust = DavEndpointTrust.For(serverInformation, MailServerProtocol.CalDav)
-            };
-
-            try
-            {
-                await _calDavClient.DiscoverCalendarsAsync(settings).ConfigureAwait(false);
-                return;
-            }
-            catch (Exception ex) when (ServerCertificateTrustFlow.TryGetFailure(ex, out var failure))
-            {
-                await ServerCertificateTrustFlow.AcceptAsync(
-                    failure,
-                    null,
-                    serverInformation,
-                    serverInformation.AccountId,
-                    ShowCertificatePromptAsync).ConfigureAwait(false);
-            }
-        }
+        Messenger.Send(new BreadcrumbNavigationRequested(GetAccountDetailsTitle(accountDetails.Account),
+                                                         WinoPage.AccountDetailsPage,
+                                                         accountDetails.Account.Id));
     }
-
-    private Task<bool> ShowCertificatePromptAsync(ServerCertificateTrustPrompt prompt)
-        => ExecuteUIThreadAsync(() => MailDialogService.ShowServerCertificateTrustDialogAsync(prompt));
 
     [RelayCommand]
     private void EditMergedAccounts(MergedAccountProviderDetailViewModel mergedAccountProviderDetailViewModel)
@@ -299,132 +135,7 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanReorderAccounts))]
-    private Task ReorderAccountsAsync() => MailDialogService.ShowAccountReorderDialogAsync(availableAccounts: Accounts);
-
-    [RelayCommand(CanExecute = nameof(CanTransferLocalData))]
-    private async Task ExportLocalDataAsync()
-    {
-        if (!await ExecuteUIThreadAsync(_appLockService.RequestVerificationAsync).ConfigureAwait(false))
-        {
-            return;
-        }
-
-        try
-        {
-            // Write to exactly the path the platform returns. On macOS this is the URL of the save
-            // panel, the only location the sandbox grants; on Windows it is the picked folder plus this name.
-            var suggestedFileName = WinoAccountSyncFileExportResult.CreateFileName(DateTime.Now);
-            var exportPath = await ExecuteUIThreadAsync(
-                () => MailDialogService.PickFilePathAsync(suggestedFileName))
-                .ConfigureAwait(false);
-
-            if (string.IsNullOrWhiteSpace(exportPath))
-            {
-                return;
-            }
-
-            await ExecuteUIThread(() => IsDataTransferInProgress = true);
-
-            var exportResult = await _syncService.ExportToFileAsync(new() { Appearance = _appearance.Capture() }, PromptSyncSecretAsync).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(exportPath, exportResult.Content).ConfigureAwait(false);
-
-            DialogService.InfoBarMessage(
-                Translator.GeneralTitle_Info,
-                $"{BuildExportSuccessMessage(exportResult.ExportResult)} {string.Format(Translator.WinoAccount_Management_LocalDataSaved, exportPath)}",
-                InfoBarMessageType.Success);
-        }
-        catch (Exception ex)
-        {
-            DialogService.InfoBarMessage(
-                Translator.GeneralTitle_Error,
-                WinoAccountApiErrorTranslator.Describe(ex),
-                InfoBarMessageType.Error);
-        }
-        finally
-        {
-            await ExecuteUIThread(() => IsDataTransferInProgress = false);
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanTransferLocalData))]
-    private async Task ImportLocalDataAsync()
-    {
-        try
-        {
-            var fileContent = await ExecuteUIThreadAsync(
-                () => MailDialogService.PickWindowsFileContentAsync(".winosnap"))
-                .ConfigureAwait(false);
-
-            if (fileContent.Length == 0)
-            {
-                return;
-            }
-
-            await ExecuteUIThread(() => IsDataTransferInProgress = true);
-
-            var result = await _syncService.ImportFromFileAsync(fileContent, PromptSyncSecretAsync).ConfigureAwait(false);
-            if (result.Appearance != null)
-            {
-                await ExecuteUIThread(() => _appearance.Apply(result.Appearance));
-            }
-
-            await InitializeAccountsAsync().ConfigureAwait(false);
-
-            var messageType = result.FailedPreferenceCount > 0
-                ? InfoBarMessageType.Warning
-                : InfoBarMessageType.Success;
-
-            DialogService.InfoBarMessage(
-                result.FailedPreferenceCount > 0 ? Translator.GeneralTitle_Warning : Translator.GeneralTitle_Info,
-                BuildImportMessage(result),
-                messageType);
-        }
-        catch (JsonException)
-        {
-            DialogService.InfoBarMessage(
-                Translator.GeneralTitle_Error,
-                Translator.WinoAccount_Management_LocalDataInvalidFile,
-                InfoBarMessageType.Error);
-        }
-        catch (Exception ex)
-        {
-            DialogService.InfoBarMessage(
-                Translator.GeneralTitle_Error,
-                WinoAccountApiErrorTranslator.Describe(ex),
-                InfoBarMessageType.Error);
-        }
-        finally
-        {
-            await ExecuteUIThread(() => IsDataTransferInProgress = false);
-        }
-    }
-
-    private bool CanTransferLocalData() => !IsDataTransferInProgress;
-
-    private Task<string?> PromptSyncSecretAsync(SyncSnapshotSecretRequest request)
-        => ExecuteUIThreadAsync(() => MailDialogService.ShowWinoAccountSyncSecretDialogAsync(request));
-
-    public override void OnNavigatedFrom(NavigationMode mode, object? parameters)
-    {
-        base.OnNavigatedFrom(mode, parameters);
-
-        Accounts.CollectionChanged -= AccountCollectionChanged;
-
-        PropertyChanged -= PagePropertyChanged;
-    }
-
-    private void AccountCollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-    {
-        ReorderAccountsCommand.NotifyCanExecuteChanged();
-    }
-
-    private void PagePropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(StartupAccount) && StartupAccount != null)
-        {
-            PreferencesService.StartupEntityId = StartupAccount.StartupEntityId;
-        }
-    }
+    private Task ReorderAccountsAsync() => _dialogService.ShowAccountReorderDialogAsync(availableAccounts: Accounts);
 
     public override async void OnNavigatedTo(NavigationMode mode, object? parameters)
         => await InitializeAsync(mode, parameters);
@@ -433,8 +144,8 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
     {
         base.OnNavigatedTo(mode, parameters);
 
-        Accounts.CollectionChanged -= AccountCollectionChanged;
-        Accounts.CollectionChanged += AccountCollectionChanged;
+        Accounts.CollectionChanged -= AccountsChanged;
+        Accounts.CollectionChanged += AccountsChanged;
 
         await InitializeAccountsAsync();
 
@@ -443,12 +154,16 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
         {
             NavigateToRequestedAccountDetails(accountDetailsContext);
         }
-
-        PropertyChanged -= PagePropertyChanged;
-        PropertyChanged += PagePropertyChanged;
     }
 
-    public override async Task InitializeAccountsAsync()
+    public override void OnNavigatedFrom(NavigationMode mode, object? parameters)
+    {
+        base.OnNavigatedFrom(mode, parameters);
+
+        Accounts.CollectionChanged -= AccountsChanged;
+    }
+
+    public async Task InitializeAccountsAsync()
     {
         // Reloads can overlap (navigation and account messages); each clears and refills the list.
         await _accountsReloadGate.WaitAsync().ConfigureAwait(false);
@@ -470,7 +185,7 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
             Accounts.Clear();
         }).ConfigureAwait(false);
 
-        var accounts = await AccountService.GetAccountsAsync().ConfigureAwait(false);
+        var accounts = await _accountService.GetAccountsAsync().ConfigureAwait(false);
 
         // Group accounts and display merged ones at the top.
         var groupedAccounts = accounts.GroupBy(a => a.MergedInboxId);
@@ -485,114 +200,104 @@ public partial class AccountManagementViewModel : AccountManagementPageViewModel
                 {
                     foreach (var account in accountGroup)
                     {
-                        var accountDetails = GetAccountProviderDetails(account);
-
-                        Accounts.Add(accountDetails);
+                        Accounts.Add(GetAccountProviderDetails(account));
                     }
                 }
                 else
                 {
                     var mergedInbox = accountGroup.First(a => a.MergedInboxId == mergedInboxId).MergedInbox;
 
-                    var holdingAccountProviderDetails = accountGroup.Select(a => GetAccountProviderDetails(a)).ToList();
-                    var mergedAccountViewModel = new MergedAccountProviderDetailViewModel(mergedInbox, holdingAccountProviderDetails);
-
-                    Accounts.Add(mergedAccountViewModel);
+                    var holdingAccountProviderDetails = accountGroup.Select(GetAccountProviderDetails).ToList();
+                    Accounts.Add(new MergedAccountProviderDetailViewModel(mergedInbox, holdingAccountProviderDetails));
                 }
             }
-
-            // Handle startup entity.
-            if (PreferencesService.StartupEntityId != null)
-            {
-                StartupAccount = Accounts.FirstOrDefault(a => a.StartupEntityId == PreferencesService.StartupEntityId);
-            }
         });
+    }
 
+    private AccountProviderDetailViewModel GetAccountProviderDetails(MailAccount account)
+        => new(_providerCatalog.GetProviderDetail(account.ProviderType), account);
 
-        await ManageStorePurchasesAsync().ConfigureAwait(false);
+    private void NavigateToRequestedAccountDetails(AccountDetailsNavigationContext navigationContext)
+    {
+        var accountDetails = FindAccountDetails(navigationContext.AccountId);
+        if (accountDetails?.Account == null)
+            return;
 
-        if (IsAppStoreRestoreAvailable && _appStorePurchases is not null)
+        Messenger.Send(new BreadcrumbNavigationRequested(GetAccountDetailsTitle(accountDetails.Account),
+                                                         WinoPage.AccountDetailsPage,
+                                                         navigationContext));
+    }
+
+    private void AccountsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(HasAccountsDefined));
+        ReorderAccountsCommand.NotifyCanExecuteChanged();
+        RefreshStartupAccounts();
+        RestoreStartupAccountSelection();
+    }
+
+    private void RefreshStartupAccounts()
+    {
+        StartupAccounts.Clear();
+
+        foreach (var account in Accounts.Where(IsStartupEligible))
         {
-            var price = await _appStorePurchases.GetDisplayPriceAsync(WinoAddOnProductType.PLUS).ConfigureAwait(false);
-            await ExecuteUIThread(() => AppStoreUnlimitedAccountsPriceText = price is null
-                ? string.Empty
-                : string.Format(Translator.WinoAccount_Management_UnlimitedAppStorePrice, price));
+            StartupAccounts.Add(account);
         }
     }
 
-    private static string BuildExportSuccessMessage(Wino.Core.Domain.Models.Accounts.WinoAccountSyncExportResult result)
+    private void RestoreStartupAccountSelection()
     {
-        var parts = new Collection<string>();
+        if (_preferencesService.StartupEntityId is not { } startupEntityId)
+            return;
 
-        if (result.IncludedPreferences)
+        var startupAccount = Accounts.FirstOrDefault(account =>
+            account.StartupEntityId == startupEntityId && IsStartupEligible(account));
+
+        if (startupAccount == null)
+            return;
+
+        // Reordering removes and reinserts items, which can clear ComboBox.SelectedItem before the item returns.
+        if (!ReferenceEquals(StartupAccount, startupAccount))
         {
-            parts.Add(Translator.WinoAccount_Management_ExportPreferencesSucceeded);
+            StartupAccount = startupAccount;
+            return;
         }
 
-        if (result.IncludedAccounts)
-        {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ExportAccountsSucceeded, result.ExportedMailboxCount));
-        }
-
-        if (result.ExportedAccountDataCount > 0)
-        {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ExportAccountDataSucceeded, result.ExportedAccountDataCount));
-        }
-
-        if (result.ExportedAppDataCount > 0)
-        {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ExportAppDataSucceeded, result.ExportedAppDataCount));
-        }
-
-        if (parts.Count == 0)
-        {
-            parts.Add(Translator.WinoAccount_Management_ExportSucceeded);
-        }
-
-        return string.Join(" ", parts);
+        OnPropertyChanged(nameof(StartupAccount));
     }
 
-    private static string BuildImportMessage(Wino.Core.Domain.Models.Accounts.WinoAccountSyncImportResult result)
+    private AccountProviderDetailViewModel FindAccountDetails(Guid accountId)
     {
-        var parts = new Collection<string>();
-
-        if (result.HadRemotePreferences)
+        foreach (var account in Accounts)
         {
-            parts.Add(result.FailedPreferenceCount > 0
-                ? string.Format(Translator.WinoAccount_Management_ImportPartial, result.AppliedPreferenceCount, result.FailedPreferenceCount)
-                : string.Format(Translator.WinoAccount_Management_ImportPreferencesSucceeded, result.AppliedPreferenceCount));
+            if (account is AccountProviderDetailViewModel accountDetails && accountDetails.Account.Id == accountId)
+                return accountDetails;
+
+            if (account is MergedAccountProviderDetailViewModel mergedAccountDetails)
+            {
+                var holdingAccount = mergedAccountDetails.HoldingAccounts
+                    .FirstOrDefault(item => item.Account.Id == accountId);
+                if (holdingAccount != null)
+                    return holdingAccount;
+            }
         }
 
-        if (result.ImportedMailboxCount > 0)
-        {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ImportAccountsSucceeded, result.ImportedMailboxCount));
-        }
+        return null;
+    }
 
-        if (result.SkippedDuplicateMailboxCount > 0)
-        {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ImportDuplicateAccountsSkipped_Device, result.SkippedDuplicateMailboxCount));
-        }
+    private static string GetAccountDetailsTitle(MailAccount account)
+        => !string.IsNullOrWhiteSpace(account?.Name)
+            ? account.Name
+            : !string.IsNullOrWhiteSpace(account?.Address) ? account.Address : Translator.AccountDetailsPage_Title;
 
-        if (result.AppliedAccountDataCount > 0)
+    private static bool IsStartupEligible(IAccountProviderDetailViewModel account)
+    {
+        return account switch
         {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ImportAccountDataSucceeded, result.AppliedAccountDataCount));
-        }
-
-        if (result.AppliedAppDataCount > 0)
-        {
-            parts.Add(string.Format(Translator.WinoAccount_Management_ImportAppDataSucceeded, result.AppliedAppDataCount));
-        }
-
-        if (parts.Count == 0)
-        {
-            parts.Add(Translator.WinoAccount_Management_ImportEmpty);
-        }
-
-        if (result.ImportedMailboxCount > 0)
-        {
-            parts.Add(Translator.WinoAccount_Management_ImportReloginReminder);
-        }
-
-        return string.Join(" ", parts);
+            AccountProviderDetailViewModel accountViewModel => accountViewModel.Account.IsMailAccessGranted,
+            MergedAccountProviderDetailViewModel mergedAccountViewModel => mergedAccountViewModel.HoldingAccounts.Any(a => a.Account.IsMailAccessGranted),
+            _ => true
+        };
     }
 }

@@ -11,9 +11,9 @@ namespace Wino.Mail.Linux.Infrastructure.Voice;
 
 /// <summary>
 /// Wino Assistant's lifetime on Linux (macOS AppDelegate.Voice): <see cref="VoiceAssistantActivation"/> creates the
-/// bubble window, its shortcuts and the shared <see cref="VoiceBubbleController"/> while the entitlement grants access
-/// and tears them down when it ends or the app stops. Nothing here opens the microphone; the controller does that only
-/// when the user starts a request.
+/// bubble window, its shortcuts and the shared <see cref="VoiceBubbleController"/> while the Assistant feature is available
+/// and tears them down when it ends or the app stops. Requests are typed: the voice action exists only with
+/// <see cref="AssistantDictation"/>.
 /// </summary>
 internal sealed class LinuxVoiceCoordinator(IServiceProvider services, IDispatcher dispatcher, IMessenger messenger, IPreferencesService preferences,
     LinuxGlobalShortcuts shortcuts, LinuxVoiceHotKeyAccess access) : IApplicationLifecycleHook
@@ -99,7 +99,7 @@ internal sealed class LinuxVoiceCoordinator(IServiceProvider services, IDispatch
     {
         var enabled = _host is not null && preferences.IsVoiceControlEnabled;
         var application = Gio.Application.GetDefault();
-        AppActions.SetEnabled(application, AppActions.AssistantVoice, enabled);
+        AppActions.SetEnabled(application, AppActions.AssistantVoice, enabled && AssistantDictation.IsAvailable);
         AppActions.SetEnabled(application, AppActions.AssistantText, enabled);
     }
 }

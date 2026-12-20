@@ -14,7 +14,6 @@ public static class SettingAvailability
     public static bool IsAvailable(PlatformSetting setting, IPlatformCapabilities capabilities) => setting switch
     {
         PlatformSetting.AppModeTaskbarIdentity => capabilities.AppModeTaskbarIdentity,
-        PlatformSetting.StoreUpdateNotifications => capabilities.MicrosoftStore,
         PlatformSetting.LaunchAtSignIn => capabilities.StartupIntegration,
         PlatformSetting.CloseBehavior => capabilities.Tray,
         PlatformSetting.HoverActions => capabilities.PointerHover,
@@ -22,7 +21,6 @@ public static class SettingAvailability
         PlatformSetting.SnoozeWhilePresenting => capabilities.PresentationDetection,
         PlatformSetting.SyncIntervals => capabilities.ConfigurableSyncIntervals,
         PlatformSetting.BadgeLaunchNavigation => capabilities.BadgeLaunchNavigation,
-        PlatformSetting.SyncMethod => capabilities.ConfigurableSyncIntervals,
         PlatformSetting.LocalAi => capabilities.LocalAi,
         _ => true
     };

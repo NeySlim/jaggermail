@@ -9,9 +9,6 @@ public enum PlatformSetting
     /// <summary>The window's taskbar identity follows the app mode (Windows packaged app entries).</summary>
     AppModeTaskbarIdentity,
 
-    /// <summary>Notifications about Microsoft Store updates.</summary>
-    StoreUpdateNotifications,
-
     /// <summary>Launch Wino when the user signs in.</summary>
     LaunchAtSignIn,
 
@@ -32,9 +29,6 @@ public enum PlatformSetting
 
     /// <summary>Open the folder the unread badge counts when the app is launched.</summary>
     BadgeLaunchNavigation,
-
-    /// <summary>The app-wide choice between timer-based and relay-based sync. Mobile always uses the relay.</summary>
-    SyncMethod,
 
     /// <summary>The AI Features switch (Wino's local models).</summary>
     LocalAi

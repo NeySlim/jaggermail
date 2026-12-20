@@ -66,6 +66,7 @@ public partial class MailListPageViewModel : MailBaseViewModel,
     IRecipient<RefreshUnreadCountsMessage>,
     IRecipient<IntelligenceMetadataChanged>,
     IRecipient<IntelligenceVisibilityChanged>,
+    IRecipient<IntelligenceAccessChanged>,
     IRecipient<LanguageChanged>,
     IRecipient<PreferenceChangedMessage>,
     IRecipient<AccountMailActionsUpdated>,
@@ -84,9 +85,8 @@ public partial class MailListPageViewModel : MailBaseViewModel,
     private readonly Dictionary<Guid, MailCopy[]> prunedSiblingsByRemovedId = [];
 
     public MailListStore MailCollection { get; } = new();
-    private readonly IWinoAccountIntelligenceSnapshotService? _entitlementService;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
     private readonly ILocalAiAvailability? _localAiAvailability;
-    private bool _canAccessIntelligence;
 
     [ObservableProperty]
     public partial MailListProjectionOptions MailListOptions { get; set; } = new();
@@ -287,23 +287,19 @@ public partial class MailListPageViewModel : MailBaseViewModel,
     private async Task<IReadOnlyList<IMailItemFolder>> LoadSearchAccountFoldersAsync(Guid accountId)
         => (await _folderService.GetFoldersAsync(accountId).ConfigureAwait(false)).Cast<IMailItemFolder>().ToList();
 
-    /// <summary>
-    /// <paramref name="canAccess"/> is the Wino Intelligence entitlement. Smart label chips the on-device model wrote show
-    /// without it while the AI Features are available.
-    /// </summary>
-    public Task ApplyIntelligenceEntitlementAsync(bool canAccess)
+    private void RefreshIntelligenceTiles()
     {
-        _canAccessIntelligence = canAccess;
         var canShow = CanShowIntelligenceTiles();
         foreach (var item in MailCollection.Items)
             item.CanShowIntelligence = canShow;
-
-        return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Classification shows the tiles. Smart label chips the on-device model wrote show without it while the AI Features
+    /// are available.
+    /// </summary>
     private bool CanShowIntelligenceTiles()
-        => _canAccessIntelligence ||
-           _entitlementService?.CurrentEntitlement.CanAccessSurfaces == true ||
+        => _intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification) ||
            _localAiAvailability?.IsAvailable == true;
 
     [ObservableProperty]
@@ -426,8 +422,8 @@ public partial class MailListPageViewModel : MailBaseViewModel,
                                  IAutomaticReplyService automaticReplyService,
                                  AutomaticReplyNoticeDismissals automaticReplyNoticeDismissals,
                                  IVirtualFolderService virtualFolderService,
+                                 IIntelligenceAccessService intelligenceAccess,
                                  IMailShellClient shellMenuProvider = null,
-                                 IWinoAccountIntelligenceSnapshotService entitlementService = null,
                                  IAppLockService appLockService = null,
                                  IMailSnoozeService snoozeService = null,
                                  IIgnoredThreadService ignoredThreads = null,
@@ -465,7 +461,7 @@ public partial class MailListPageViewModel : MailBaseViewModel,
         _mailTransferService = mailTransferService;
         _draftSyncRetryService = draftSyncRetryService;
         _providers = providers;
-        _entitlementService = entitlementService;
+        _intelligenceAccess = intelligenceAccess;
         AutomaticRepliesNotice = new AutomaticReplyNoticeViewModel(
             messenger, automaticReplyService, accountService, mailDialogService, automaticReplyNoticeDismissals, appLockService, ExecuteUIThread);
 
@@ -4150,18 +4146,43 @@ public partial class MailListPageViewModel : MailBaseViewModel,
 
             if (message.IsLocalOnly && message.Scope != IntelligenceMetadataChangeScope.Messages)
             {
-                await ExecuteUIThread(() =>
-                {
-                    var canShow = CanShowIntelligenceTiles();
-                    foreach (var item in MailCollection.Items)
-                        item.CanShowIntelligence = canShow;
-                });
+                await ExecuteUIThread(RefreshIntelligenceTiles);
             }
         }
         catch (Exception exception)
         {
             _logger.Error(exception, "Failed to refresh visible intelligence metadata.");
         }
+    }
+
+    /// <summary>
+    /// Rows loaded while sorting was off carry no labels or priority: read them again for every visible row, so turning
+    /// sorting on (or off) shows on the list at once.
+    /// </summary>
+    public async void Receive(IntelligenceAccessChanged message)
+    {
+        try
+        {
+            var visibleMails = ((IEnumerable<MailItemViewModel>)MailCollection.Items)
+                .Select(static item => item.MailCopy)
+                .Where(static mail => mail is not null)
+                .ToArray();
+
+            if (visibleMails.Length > 0)
+            {
+                await _mailService.HydrateIntelligenceMetadataAsync(visibleMails).ConfigureAwait(false);
+                await MailCollection.UpdateMailCopiesAsync(
+                    visibleMails,
+                    EntityUpdateSource.Server,
+                    MailCopyChangeFlags.IntelligenceMetadata).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Failed to refresh visible intelligence metadata after an access change.");
+        }
+
+        await ExecuteUIThread(RefreshIntelligenceTiles);
     }
 
     public async void Receive(IntelligenceVisibilityChanged message)
@@ -4216,6 +4237,7 @@ public partial class MailListPageViewModel : MailBaseViewModel,
         Messenger.Register<RefreshUnreadCountsMessage>(this);
         Messenger.Register<IntelligenceMetadataChanged>(this);
         Messenger.Register<IntelligenceVisibilityChanged>(this);
+        Messenger.Register<IntelligenceAccessChanged>(this);
         Messenger.Register<LanguageChanged>(this);
         Messenger.Register<PreferenceChangedMessage>(this);
         Messenger.Register<AccountMailActionsUpdated>(this);
@@ -4243,6 +4265,7 @@ public partial class MailListPageViewModel : MailBaseViewModel,
         Messenger.Unregister<RefreshUnreadCountsMessage>(this);
         Messenger.Unregister<IntelligenceMetadataChanged>(this);
         Messenger.Unregister<IntelligenceVisibilityChanged>(this);
+        Messenger.Unregister<IntelligenceAccessChanged>(this);
         Messenger.Unregister<LanguageChanged>(this);
         Messenger.Unregister<PreferenceChangedMessage>(this);
         Messenger.Unregister<AccountMailActionsUpdated>(this);

@@ -23,14 +23,19 @@ public sealed class AgentRuntime : IAgentRuntime
     private readonly IAgentDomainQueries _queries;
     private readonly IAgentClock _clock;
     private readonly IAgentPrompter? _prompter;
+    private readonly IAgentMailMatcher? _matcher;
+    private readonly IAgentPlanWording? _wording;
     private readonly AgentBrain _brain;
 
-    public AgentRuntime(IReadingClient reader, IAgentDomainQueries queries, IAgentBrainStorage storage, IAgentClock clock, IAgentPrompter? prompter = null, TimeProvider? time = null)
+    public AgentRuntime(IReadingClient reader, IAgentDomainQueries queries, IAgentBrainStorage storage, IAgentClock clock, IAgentPrompter? prompter = null, TimeProvider? time = null,
+        IAgentMailMatcher? matcher = null, IAgentPlanWording? wording = null)
     {
         _reader = reader;
         _queries = queries;
         _clock = clock;
         _prompter = prompter;
+        _matcher = matcher;
+        _wording = wording;
         _brain = new AgentBrain(storage, time);
     }
 
@@ -41,5 +46,5 @@ public sealed class AgentRuntime : IAgentRuntime
 
     public Task InitializeAsync(CancellationToken ct) => _brain.LoadAsync(ct);
 
-    public IAgentSession OpenSession(AgentSessionOptions? options = null) => new AgentSession(_reader, _queries, _brain, _clock, _prompter, options);
+    public IAgentSession OpenSession(AgentSessionOptions? options = null) => new AgentSession(_reader, _queries, _brain, _clock, _prompter, options, _matcher, _wording);
 }

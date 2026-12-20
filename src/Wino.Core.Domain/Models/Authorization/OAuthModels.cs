@@ -8,15 +8,20 @@ namespace Wino.Core.Domain.Models.Authorization;
 
 public static class OAuthRedirect
 {
-    /// <summary>
-    /// Every head already routes host auth-complete; the path keeps OAuth callbacks away from Wino Account sign-in.
-    /// </summary>
+    public const string CallbackScheme = "wino";
+    public const string CallbackHost = "auth-complete";
     public const string CallbackPath = "/oauth";
 
-    public static readonly Uri CustomSchemeRedirectUri = new($"{Accounts.WinoAccountExternalAuth.CallbackScheme}://{Accounts.WinoAccountExternalAuth.CallbackHost}{CallbackPath}");
+    public static readonly Uri CustomSchemeRedirectUri = new($"{CallbackScheme}://{CallbackHost}{CallbackPath}");
+
+    /// <summary>A <c>wino://auth-complete</c> address the operating system handed to the app, whatever its path.</summary>
+    public static bool IsCallback(Uri? uri)
+        => uri is { IsAbsoluteUri: true }
+           && string.Equals(uri.Scheme, CallbackScheme, StringComparison.OrdinalIgnoreCase)
+           && string.Equals(uri.Host, CallbackHost, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsOAuthCallback(Uri? uri)
-        => Accounts.WinoAccountExternalAuth.IsCallback(uri)
+        => IsCallback(uri)
            && uri is not null
            && string.Equals(uri.AbsolutePath.TrimEnd('/'), CallbackPath, StringComparison.OrdinalIgnoreCase);
 }

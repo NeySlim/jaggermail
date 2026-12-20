@@ -93,6 +93,9 @@ internal static class ShortcutsOverview
         foreach (var key in LinuxKeymap.All)
         {
             if (key.Group != group) continue;
+            // The assistant keys act only while Wino Assistant runs and is switched on; otherwise the overview promises nothing.
+            if (key.Action is LinuxKeymap.AssistantText or LinuxKeymap.AssistantVoice
+                && !(application.LookupAction(key.Action) is Gio.SimpleAction assistant && assistant.GetEnabled())) continue;
             var accelerators = key.Scope == LinuxKeyScope.Global && application.LookupAction(key.Action) is not null
                 ? application.GetAccelsForAction(AppActions.Detailed(key.Action))
                 : key.Accelerators;

@@ -36,10 +36,7 @@ public class ConfigurationService : IConfigurationService
     }
 
     public T Get<T>(string key, T defaultValue = default!)
-        => GetCached(key, isRoaming: false, defaultValue);
-
-    public T GetRoaming<T>(string key, T defaultValue = default!)
-        => GetCached(key, isRoaming: true, defaultValue);
+        => GetCached(key, defaultValue);
 
     public void Set(string key, object value)
     {
@@ -47,15 +44,9 @@ public class ConfigurationService : IConfigurationService
         SetInternal(key, value, ApplicationData.Current.LocalSettings.Values);
     }
 
-    public void SetRoaming(string key, object value)
+    private static T GetCached<T>(string key, T defaultValue)
     {
-        InvalidateCache(key);
-        SetInternal(key, value, ApplicationData.Current.RoamingSettings.Values);
-    }
-
-    private static T GetCached<T>(string key, bool isRoaming, T defaultValue)
-    {
-        var cacheKey = new CacheKey(key, typeof(T), isRoaming);
+        var cacheKey = new CacheKey(key, typeof(T));
         if (_cache.TryGetValue(cacheKey, out var cachedValue))
         {
             // An absent setting is cached as the sentinel so the caller's own default wins.
@@ -65,11 +56,7 @@ public class ConfigurationService : IConfigurationService
                 : (T)cachedValue!;
         }
 
-        var collection = isRoaming
-            ? ApplicationData.Current.RoamingSettings.Values
-            : ApplicationData.Current.LocalSettings.Values;
-
-        if (!TryGetStored<T>(key, collection, out var storedValue))
+        if (!TryGetStored<T>(key, ApplicationData.Current.LocalSettings.Values, out var storedValue))
         {
             _cache[cacheKey] = MissingValue;
             return defaultValue;
@@ -138,5 +125,5 @@ public class ConfigurationService : IConfigurationService
     private static void SetInternal(string key, object value, IPropertySet collection)
         => collection[key] = value?.ToString();
 
-    private readonly record struct CacheKey(string Key, Type Type, bool IsRoaming);
+    private readonly record struct CacheKey(string Key, Type Type);
 }

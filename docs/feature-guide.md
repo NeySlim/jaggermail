@@ -15,7 +15,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 
 - UI labels are the English strings from `src/Wino.Core.Domain/Translations/en_US/resources.json`.
 - "Where" paths start at the platform's Settings entry:
-  - **Windows:** "Settings" in the app switcher at the bottom of the navigation pane. The Settings pane has Home, Manage Accounts, Wino Account and Wino Intelligence, then the groups General, Mail, Calendar, People and To Do.
+  - **Windows:** "Settings" in the app switcher at the bottom of the navigation pane. The Settings pane has Home, Manage Accounts and Wino Intelligence, then the groups General, Mail, Calendar, People and To Do.
   - **macOS:** app menu > "Settings…" (Cmd+,). This opens a Settings window with the same sidebar. There is no Home page; the window opens on General.
   - **iPhone and iPad:** tap the account picture to open the drawer, then "Settings" at its foot. Settings opens as a sheet with the same sections.
   - **Android:** the "Settings" row at the foot of the drawer (phone), the rail (tablet), or the mode card (wide windows).
@@ -51,20 +51,20 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ### Install
 - **What:** Get Wino Mail for your device.
 - **Where:**
-  - Windows: Microsoft Store, or a sideload package that updates through App Installer.
+  - Windows: an MSIX package built from the repository; it does not update itself.
   - macOS: a notarized DMG that updates itself with Sparkle (app menu > "Check for Updates…"). A Mac App Store package is also built, but the website says the store listing is coming soon.
   - iPhone and iPad: App Store (release status unverified).
   - Android: Google Play is the target. Not published yet; the app is tested from local APKs.
-  - Linux (beta, amd64 only): `.deb`, an Arch Linux package and the AUR package `wino-mail-bin`, and a Fedora RPM. Header "More" menu > "Check for Updates…"; on Arch it opens the download page.
+  - Linux (beta, amd64 only): `.deb`, an Arch Linux package and a Fedora RPM. The app does not check for updates.
 - **Needs:** Nothing. The app is free.
 - **Code:** `docs/releases.md`, `docs/releases-linux.md`, `docs/releases-android.md`
 
 ### Welcome screen
 - **What:** The first screen you see. It shows "Welcome to Wino Mail" and "Get started by adding an account", with links under "Already have a setup? Import from".
 - **Where:**
-  - Windows, macOS, Linux: the links are "Your Wino Account", "Backup file" and "Other mail clients".
-  - iPhone, iPad, Android: "Your Wino Account" and "Backup file". The backup file link shows even though these platforms have no Backup and restore page; whether it works there is unverified.
-- **Needs:** Restoring from a Wino Account needs a signed-in Wino Account with a backup.
+  - Windows, macOS, Linux: the links are "Backup file" and "Other mail clients".
+  - iPhone, iPad, Android: "Backup file". The link shows even though these platforms have no Backup and restore page; whether it works there is unverified.
+- **Needs:** Nothing.
 - **Code:** `src/Wino.Mail.WinUI/Views/WelcomePageV2.xaml`, `src/Wino.Mail.ViewModels/WelcomePageV2ViewModel.cs`, `src/Wino.Mail.Linux/Views/Onboarding/WelcomeView.cs`
 
 ### Add an account
@@ -73,8 +73,8 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - All platforms: Welcome screen > "Get started by adding an account", or Settings > Manage Accounts > "Add Account". On Android the Add Account action is the “+” button in the Manage Accounts app bar.
   - The address-first page ("Where is your mailbox?") has "Choose the provider", "Set up manually" and "Advanced setup".
   - The review step ("Choose what this account is used for") opens with the account name as its headline: a large field with the placeholder "Name this account" and the line "Only you see this name. It tells your accounts apart in Wino.", with the color button beside it. There is no default name. The Continue or "Sign in with …" button stays enabled; pressing it without a name (or with a name another account already has) shakes the field and shows it in red with the reason ("Enter a name for this account." or "An account with the same name already exists.") until the name is changed.
-- **Needs:** More mail accounts than the free limit need a plan (see Free vs paid).
-- **Code:** `src/Wino.Mail.WinUI/Views/Account/AccountSetupPage.xaml`, `src/Wino.Mail.ViewModels/Data/AccountSetupNavigation.cs`, `src/Wino.Core.Domain/Constants.cs` (`FreeAccountLimit = 3`)
+- **Needs:** Nothing. There is no limit on the number of accounts.
+- **Code:** `src/Wino.Mail.WinUI/Views/Account/AccountSetupPage.xaml`, `src/Wino.Mail.ViewModels/Data/AccountSetupNavigation.cs`
 
 ### Supported providers
 - **What:** The kinds of account Wino can connect.
@@ -110,66 +110,10 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **Code:** `src/Wino.Core/Services/MailClientImport/MailClientAccountImportService.cs`, `src/Wino.Mail.WinUI/Dialogs/MailClientImportDialog.xaml`
 
 ### Restore a backup
-- **What:** Restores your accounts and settings from a backup file or from your Wino Account.
-- **Where:** All platforms: Welcome screen > "Your Wino Account" / "Backup file". Windows, macOS and Linux also have Settings > General > Backup and restore.
-- **Needs:** Restoring from a Wino Account needs that account signed in.
+- **What:** Restores your accounts and settings from an encrypted backup file.
+- **Where:** All platforms: Welcome screen > "Backup file". Windows, macOS and Linux also have Settings > General > Backup and restore.
+- **Needs:** The backup file and its passphrase.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/BackupRestorePage.xaml`
-
----
-
-## Wino Account
-
-### Wino Account
-- **What:** An optional, free account. It is needed to buy add-ons on the website, to move your setup to another device and for Wino Intelligence. Your mail stays with your mail provider; a Wino Account never sees your mailbox passwords or tokens.
-- **Where:**
-  - All platforms: Settings > Wino Account.
-  - Windows: also the Wino Account button in the title bar. Personalization has "Hide Wino account button in title bar".
-  - Linux: also the account popover in the header.
-- **Needs:** Free.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/WinoAccountManagementPage.xaml`, `src/Wino.Mail.ViewModels/Common/WinoAccountManagementPageViewModel.cs`
-
-### Sign in and create an account
-- **What:** "Sign In" or "Create Account" with email and password ("Forgot password", email confirmation). You can also use "Sign in with Microsoft", "Sign in with Google" or "Sign in with Apple".
-- **Where:** Settings > Wino Account > "Sign In" / "Create Account". How the provider sign-ins work per platform:
-  - Windows and Linux: all three open your browser.
-  - macOS: Google opens a web sign-in sheet. Apple is native in App Store builds and opens the browser in DMG builds.
-  - iPhone and iPad: native Google and Apple sign-in.
-  - Android: Google through the system account picker; Apple and Microsoft in the browser.
-  - Each button shows only when that provider is available.
-- **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Dialogs/WinoAccountLoginDialog.xaml`, `src/Wino.Services/WinoAccountExternalSignInService.cs`, `src/Wino.Mail.Linux/Views/Account/WinoAccountLoginDialog.cs`
-
-### Manage your Wino Account
-- **What:** On the Wino Account page you can:
-  - Change or remove your profile photo ("Change photo", "Remove photo").
-  - "Edit display name".
-  - "Change password".
-  - "Sign out".
-  - "Delete Wino Account".
-  - See your plan and buy Plus, Pro or Wino Intelligence under "Plan and add-ons".
-  - Use "Refresh purchases".
-- **Where:** All platforms: Settings > Wino Account.
-- **Needs:** Signed in.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/WinoAccountManagementPage.xaml`
-
-### Free vs paid
-- **What:** Wino Mail is free with Mail, Calendar, Contacts and To Do, up to the free mail account limit. Optional plans: **Wino Plus**, **Wino Pro**, the **Wino Pro Upgrade** (offered instead of Pro to Plus owners) and the **Wino Intelligence** subscription. More mail accounts need Plus or Pro; the [AI Features](#ai-features) need Pro. The earlier Unlimited Accounts add-on is no longer sold in this version; an existing purchase counts as Pro. Plans bought with a Wino Account follow you to every device where you sign in. A store purchase works without a Wino Account and belongs to the store account until it is redeemed.
-- **Where:** Settings > Wino Account > "Plan and add-ons": the plan line ("Free · 2 of 3 mail accounts", "Wino Plus" or "Wino Pro"), Wino Plus ("Get Plus" with the account usage meter, or "Unlocked"), Wino Pro ("Get Pro", "Upgrade to Pro" for Plus owners, or "Unlocked") and Wino Intelligence. A store purchase that is not in the Wino Account yet shows "Microsoft Store purchase found" or "App Store purchase found", naming what was found, with "Redeem". "Refresh purchases" ("Restore Purchases" in App Store builds) reads the plan again. Adding a mail account past the free limit shows "Account Limit Reached" with "Get Plus" and "Get Pro". Settings > Manage Accounts shows "Upgrade" until Wino Pro is owned (on Windows, macOS and Linux a Plus owner sees it without the free account usage meter; on iOS it goes once the account limit is lifted). On Windows, macOS and Linux it opens "Upgrade Wino Mail" with Wino Plus ("Get Plus") and Wino Pro ("Get Pro", marked "Includes everything in Wino Plus"); when Plus is already owned, Plus shows "Unlocked" and Pro offers "Upgrade to Pro". On iOS "Upgrade" buys Wino Plus directly. Settings > General > "AI Features" says "The AI features are part of Wino Pro." with "See plans" when the plan has no Pro. Per platform:
-  - Windows: Plus and Pro cards, also while signed out, above "What you get with a Wino Account" (store purchases need no Wino Account). "Choose where to buy" offers the Microsoft Store or Wino Account web checkout. A Store purchase can be redeemed into the Wino Account. Checkout answers "already owned", "use the upgrade", "upgrade not available" (redeem the store Plus first) and "no longer sold" with their own messages.
-  - macOS: Plus and Pro cards, also while signed out. "Choose where to buy": App Store builds offer the Apple App Store and show its price beside the button; there is also Wino Account checkout. "App Store purchase found" > "Redeem".
-  - iPhone and iPad: a "Plan and add-ons" group with the plan row and Wino Plus and Wino Pro rows that open their pages, also while signed out. Apple App Store or "Stripe with Wino Account"; "App Store purchase found" > "Redeem".
-  - Android: nothing is sold (no Google Play Billing yet). The Plan, Wino Plus and Wino Pro rows show "Unlocked" or "Not owned", with a footer that says where Plus and Pro are sold; the account limit message says the same. "Refresh purchases" works.
-  - Linux: Wino Account web checkout only, while signed in. "Plan and add-ons" shows the plan line, the Wino Plus and Wino Pro rows and Wino Intelligence. There is no redeem row (no store).
-- **Needs:** Website purchases need a free Wino Account. Store purchases belong to the store account until redeemed.
-- **Code:** `src/Wino.Core.Domain/Models/Accounts/WinoPlanRules.cs`, `src/Wino.Core.Domain/WinoLaunch.cs`, `src/Wino.Services/WinoBillingService.cs` (`GetPlanAsync`, `HasProAsync`), `src/Wino.Services/WinoStorePurchaseRedeemService.cs`, `src/Wino.Services/WinoAppStorePurchaseService.cs`, `src/Wino.Mail.ViewModels/Common/WinoPlanPurchase.cs`, `src/Wino.Core.Domain/Models/Accounts/WinoUpgradeOffer.cs` and `AccountManagementViewModel.UpgradeCommand` (the Upgrade dialog: `UpgradeDialog` on Windows and Linux, `UpgradeSheet` on macOS), `src/Wino.Mail.ViewModels/Common/WinoAccountManagementPageViewModel.cs`, `src/Wino.Mail.ViewModels/AccountManagementViewModel.cs`, `src/Wino.Platform.Windows/Services/MicrosoftStoreService.cs`, `src/Wino.Mail.WinUI/Views/Settings/WinoAccountManagementPage.xaml`, `src/Wino.Mail.WinUI/Dialogs/AccountLimitDialog.xaml`, `src/Wino.Mail.WinUI/Dialogs/UnlimitedAccountsPurchaseChannelDialog.xaml`, `src/Wino.Mail.MacOS/Views/Settings/WinoAccountSettings/WinoAccountManagementPageViewController.AddOns.cs`, `src/Wino.Mail.UIKit/Views/Settings/WinoAccountSettings/WinoAccountManagementPageViewController.AddOns.cs`, `src/Wino.Mail.Android/Views/Settings/WinoAccountSettings/WinoAccountManagementPageFragment.Plan.cs`, `src/Wino.Mail.Linux/Views/Settings/WinoAccount/WinoAccountPage.AddOns.cs`, `src/Wino.Mail.Linux/Infrastructure/GtkDialogService.Purchases.cs`
-
-### Move to a new device
-- **What:** One click sends your whole Wino setup to your Wino Account; one click brings it back on the next device ("Move to a new PC in one click").
-- **Where:**
-  - Windows, macOS, Linux: Settings > Wino Account > "Backup and restore", or Settings > General > Backup and restore > "Wino Account".
-  - iPhone, iPad, Android: restore only, from the Welcome screen > "Your Wino Account". Whether these platforms can upload a backup is unverified.
-- **Needs:** Wino Account. A sync password protects the backup.
-- **Code:** `src/Wino.Mail.WinUI/Dialogs/WinoAccountSyncExportDialog.xaml`, `src/Wino.Mail.WinUI/Dialogs/WinoAccountSyncSecretDialog.xaml`
 
 ---
 
@@ -235,7 +179,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **Code:** `src/Wino.Mail.WinUI/Dialogs/AccountReorderDialog.xaml`
 
 ### Protocol diagnostics (per account)
-- **What:** Record the account's server traffic, then "Export protocol logs" ("Save archive") or "Upload to Sentry" for support.
+- **What:** Record the account's server traffic, then "Export protocol logs" ("Save archive") to share with support.
 - **Where:**
   - Windows, macOS, Linux: (account) > "Troubleshooting".
   - iPhone, iPad, Android: Account details ("Protocol diagnostics").
@@ -247,7 +191,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ## Mail
 
 ### Mail synchronization
-- **What:** Wino syncs mail on a schedule and when you refresh.
+- **What:** Wino syncs mail on a schedule and when you refresh. IMAP accounts also listen with IDLE, and Exchange accounts with server notifications, so their new mail arrives at once.
   - Settings > Mail > Preferences > "Email sync interval" sets the schedule on Windows, macOS and Linux. On iPhone, iPad and Android the system decides when the app runs, and the intervals are fixed.
   - Android has no Sync button; pull to refresh.
   - Per account, "Mail synchronization period" can be widened later; "Downloading older mail…" shows while it works.
@@ -999,24 +943,36 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ## Wino Intelligence
 
 ### Wino Intelligence overview
-- **What:** An optional monthly subscription. It covers the daily briefing, smart labels and priority, summaries, translations, rewrites, and Wino Assistant. Allowances as the app states them:
-  - 2,500 indexed messages a month (smart labels and the briefing).
-  - 200 summaries a month.
-  - 300 translations a month.
-  - 150 rewrites a month.
-  - Wino Assistant: 200 requests a month, 50 of them spoken.
-  - Usage shows as "Usage - {used}/{limit} used"; "This month's allowance … is used up" when one runs out.
-- **Where:** All platforms: Settings > Wino Intelligence ("Get Wino Intelligence", "Subscribe", "Manage subscription").
-- **Needs:** A Wino Account and the subscription. The page also explains the subscription to signed-out users. Android offers sign-in and "Learn more" but no checkout.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/WinoIntelligencePage.xaml`, `src/Wino.Core.Domain/Models/Intelligence/IntelligenceOfferCatalog.cs`
+- **What:** The hub for the AI features: smart labels and priority, the daily briefing, summaries, translations, rewrites and Wino Assistant. Each feature works through an AI provider of the user's own (see [AI providers](#ai-providers)); until one is set up the page says "No AI provider is set up yet." and the features, their settings pages and their buttons are hidden, except [translation on this device](#translation-on-this-device) and [key sentences](#key-sentences), which need no provider. Today a provider brings summary and rewrite, and translation when it is chosen under "Translation"; smart labels and the daily briefing come with [automatic sorting](#automatic-sorting), once a provider is chosen for it and agreed to; Wino Assistant works once a provider is chosen for it in its own block and agreed to (see [Wino Assistant](#wino-assistant)). The page also holds "Default translation language" and "Summary language". Jaggermail shows "Wino Intelligence" and "Wino Assistant" as "Jagger Intelligence" and "Jagger Assistant" (`ForkBranding`).
+- **Where:** Windows and Linux: Settings > Wino Intelligence.
+- **Needs:** An AI provider.
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/WinoIntelligencePage.xaml`, `src/Wino.Mail.Linux/Views/Settings/Intelligence/WinoIntelligencePage.cs`, `src/Wino.Mail.ViewModels/Common/IntelligenceSettingsPageViewModel.cs`, `src/Wino.Services/Intelligence/IntelligenceAccessService.cs`
 
-### AI provider access (consent)
-- **What:** Nothing is processed until you allow "AI provider access" ("Allowed" / "Not allowed") and turn on indexing for at least one mailbox. You can withdraw the permission at any time ("Review privacy policy").
-- **Where:**
-  - All platforms: Settings > Wino Intelligence > "Privacy".
-  - A consent sheet opens the first time.
-- **Needs:** Wino Intelligence.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/WinoIntelligencePage.xaml`, `docs/mail-intelligence.md`
+### AI providers
+- **What:** The AI services the user brings. Three kinds:
+  - "Model on this computer or network": Ollama, LM Studio, llama.cpp, vLLM, OpenRouter or another server compatible with the OpenAI API. "Server address" (default `http://localhost:11434/v1`; an address without `/v1` works too), an optional "API key", and "Model".
+  - "Claude": Anthropic's models with the user's own API key, model `claude-opus-5-5` by default. The page explains that the text of the mails you summarize, translate or rewrite is sent to Anthropic and billed to your API account, separate from a claude.ai subscription, and links to the Claude Console ("Open the Claude Console to create a key").
+  - "ChatGPT with my subscription": the user's own ChatGPT plan, no API key. "Continue with ChatGPT" (a text-only button, no ChatGPT logo) opens the system browser on OpenAI's sign-in; the app waits for the answer on this computer, with "Cancel". The page then shows "Connected" and the account, "What is sent to OpenAI" with "I agree" (nothing is sent before), "Use your ChatGPT plan" with "Learn more", "Using ChatGPT plan" with "Manage usage" (ChatGPT settings, Usage), the model chosen from the account's own list, and "Disconnect", which deletes the sign-in from this device and asks OpenAI to end it (if OpenAI does not confirm, the page says so); the account stays saved, so "Continue with ChatGPT" signs in to it again, and "Forget this account" deletes it too (needed to use another ChatGPT account). Removing the last ChatGPT provider forgets the account. The first time the plan is used a "You're using your ChatGPT plan" notice opens with "Got it"; "Usage limit reached" opens with "Manage usage" when the plan's limit is hit. When the plan may not be used, the page offers "Use an OpenAI API key instead". One ChatGPT account per device; leaving a new ChatGPT page without saving signs out again and says so in an info bar. Summaries, translations and rewrites are only made when the user asks; nothing runs in the background with this account unless it is chosen for [automatic sorting](#automatic-sorting) and the user agrees there.
+  - Well-known services by key, listed under "Add a provider": OpenAI, Mistral, Gemini, Grok, DeepSeek and OpenRouter, then Ollama, LM Studio and llama.cpp on this computer. Each one fills the name and address of a "Model on this computer or network" provider, which stays editable; a cloud service needs its key, has a link to the page where that service creates keys ("Open the {company} page to create a key") and says who receives the mail text. Mistral and Gemini also say that their API terms reserve the API to professional use.
+  - The provider page has "Name", "Server address" (first kind only), "API key" (a password box that never shows the stored key; it says "A key is stored. Type a new one to replace it." and offers "Remove the key"), "Model" (editable, with "Load models"), "Test" (one very short request without any mail content), "Stop", "Save" and "Remove this provider" (with a confirmation). An `http://` address that is neither this computer nor HTTPS shows a warning that the mail text travels unencrypted.
+  - The hub lists the providers ("Providers": name, model or address, "Used for the writing tools", "Setup not finished"), adds one ("Add a provider"), and chooses the "Provider for the writing tools", including "None". The first provider added becomes that provider; removing it leaves none, never another one.
+  - Errors say what to do, for example "The server at {address} does not answer. Check that it is running and that the address is correct."
+  - The list and the choice are kept in the app preferences; each API key is kept in the device's secure storage only (never in the preferences, the logs or a backup) and is deleted with its provider.
+- **Where:** Windows and Linux: Settings > Wino Intelligence > "Providers" (a provider row, or "Add a provider").
+- **Needs:** For Claude, an Anthropic API key. For a cloud service by key, that service's API key. For ChatGPT, a ChatGPT plan that allows its use in other apps and a browser on this computer. For the other kind, a running server.
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/AiProviderPage.xaml`, `src/Wino.Mail.Linux/Views/Settings/Intelligence/AiProviderPage.cs`, `src/Wino.Mail.ViewModels/Common/AiProviderPageViewModel.cs` (ChatGPT: `AiProviderPageViewModel.ChatGpt.cs`), `src/Wino.Core.Domain/Models/Ai/AiProviderPreset.cs`, `src/Wino.Services/Intelligence/AiProviderService.cs` (connectors: `OpenAiCompatibleConnector.cs`, `ClaudeConnector.cs`, `ChatGpt/ChatGptConnector.cs`; ChatGPT sign-in: `ChatGpt/ChatGptAccountService.cs`; prompts: `MailTextPrompts.cs`; writing tools: `MailTextGenerator.cs`)
+
+### Automatic sorting
+- **What:** New mail gets smart labels, a priority and, when it matters, a daily briefing entry (headline, summary and ready actions such as a code to copy, a payment or a parcel), made by a provider the user chooses for it.
+  - The "Automatic sorting" block of the Wino Intelligence page has "Provider for sorting" (separate from the writing tools; "None (sorting off)" by default), a status sentence, "Monthly ceiling" (1,000 messages a month by default; "No limit" is offered except for ChatGPT) with this month's count, and "Resume" when sorting is paused.
+  - Choosing a provider shows the agreement "Sort new mail automatically with {provider}?": what is sent (sender, subject, date and the beginning of the text, no attachment), to which address, for which accounts and folders, the ceiling, that older mail goes only on request, and how to stop; for ChatGPT also OpenAI's express-agreement sentence. Nothing is sent before "Agree and sort new mail". "Withdraw agreement" stops it; choosing None, another provider, or changing the provider's address withdraws it too, and choosing again asks again.
+  - Only mail that arrives after the agreement is sent by itself. Older mail is sent when the user starts it from an account's Smart Labels page, after a confirmation ("Sort older mail?") with the count, what was already sorted and what the month has left.
+  - At the ceiling, or when the provider fails, refuses the key, has no credit or keeps answering unreadable text, sorting pauses and the status says why; a server that fails is tried again by itself a few times, then waits for "Resume". Mail that waited is sent when sorting goes on.
+  - Sorting is offered for Outlook, Gmail and IMAP accounts; POP3 and Exchange accounts say "Sorting is not available for this kind of account." When no account sorts new mail, the status says so.
+  - Labels, priorities, links and amounts the model invents are not kept; links from the model are never kept. A mail that gives the model orders is sorted alone and never put in the briefing.
+- **Where:** Windows and Linux: Settings > Wino Intelligence > "Automatic sorting"; per account: (account) > Mail > "Smart Labels".
+- **Needs:** An AI provider (see [AI providers](#ai-providers)) and the user's agreement. Tried only against a local imitation of an OpenAI-compatible server, not yet against a real model.
+- **Code:** `src/Wino.Services/Intelligence/MailSortingService.cs`, `src/Wino.Services/Intelligence/ProviderMailClassifier.cs`, `src/Wino.Services/Intelligence/MailSortingPrompts.cs`, `src/Wino.Services/Intelligence/MailSortingAnswers.cs`, `src/Wino.Services/MailIntelligenceCoordinator.Automatic.cs`, `src/Wino.Mail.ViewModels/Common/IntelligenceSettingsPageViewModel.Sorting.cs`, `src/Wino.Mail.Linux/Views/Settings/Intelligence/WinoIntelligencePage.Sorting.cs`; details in [mail-intelligence.md](mail-intelligence.md#automatic-sorting)
 
 ### Smart Labels
 - **What:** Labels and priority on incoming mail ("Labels in the mail list", "Needs reply").
@@ -1024,7 +980,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - Per mailbox: "Index this account's mail", "What gets indexed" ("Pick folders", "Choose what to index"), "New mail" ("Automatic" or "On-demand"), "Cancel indexing", "Include in daily briefing", and "Indexed data on this device" ("Delete").
   - Path: Settings > Wino Intelligence > "Smart Labels and Daily Briefing" > (account), or (account) > Mail > "Smart Labels".
   - A single message can be indexed from the reader ("Index message").
-- **Needs:** Wino Intelligence and AI provider access. The website says up to 10 mailboxes; the app's limit is unverified. With AI Features (Pro), mail the on-device model reads that Intelligence will classify automatically keeps no local labels (see [Smart labels on this device](#smart-labels-on-this-device)); the two work together, Intelligence adding better labels and priority on top.
+- **Needs:** [Automatic sorting](#automatic-sorting) set up and agreed to; Outlook, Gmail and IMAP accounts. With AI Features, mail the on-device model reads that Intelligence will classify automatically keeps no local labels (see [Smart labels on this device](#smart-labels-on-this-device)); the two work together, Intelligence adding better labels and priority on top.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/MailClassificationPage.xaml`, `src/Wino.Mail.WinUI/Views/Account/WinoIntelligenceManagementPage.xaml`, `src/Wino.Mail.WinUI/Views/Account/IntelligenceCoveragePage.xaml`
 
 ### Daily briefing
@@ -1036,7 +992,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - Android: the app bar action in Mail, Calendar, People and To Do; a bottom sheet on phones, a side sheet on tablets.
   - Linux: the header button, in Mail, Calendar, People and To Do.
   - All platforms: also from Settings > Wino Intelligence > "Smart Labels and Daily Briefing" > "Open daily briefing".
-- **Needs:** Wino Intelligence, with Smart Labels indexing on.
+- **Needs:** [Automatic sorting](#automatic-sorting) set up and agreed to, and Smart Labels indexing on.
 - **Code:** `src/Wino.Mail.MacOS/Views/Extras/DailyBriefingPanelViewController.cs`, `src/Wino.Mail.Linux/Views/Extras/DailyBriefingPanel.cs`, `src/Wino.Mail.Android/Views/Extras/AndroidDailyBriefingPresenter.cs`
 
 ### Summaries and translations
@@ -1044,33 +1000,55 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **Where:**
   - Windows, macOS, iPhone, iPad, Linux: the reader.
   - Android: summarize is in the reader; the reader's intelligence card is not built.
-- **Needs:** Wino Intelligence; each use counts against the monthly allowance.
-- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailRenderingPage.Insights.cs`
+- **Needs:** Summarize: an AI provider chosen for the writing tools (see [AI providers](#ai-providers)). Translate: the engine chosen under "Translation" on the Wino Intelligence page, "On this device" by default (see [Translation on this device](#translation-on-this-device)) or a provider. If the chosen provider was removed, the reader and the page say "The provider chosen for translation is no longer set up. Choose another one in Intelligence settings."; Wino never switches engines by itself. A message already in the target language gives "This message is already in {language}." and nothing is sent.
+- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailRenderingPage.Insights.cs`, `src/Wino.Mail.ViewModels/Intelligence/WinoIntelligenceHeaderPresenter.cs`, `src/Wino.Services/WinoIntelligenceCoordinator.cs`
 
 ### Rewrite
 - **What:** "Rewrite" a draft for tone and clarity, then "Keep" or "Regenerate".
 - **Where:** The composer on Windows, macOS, iPhone, iPad and Linux. Android is unverified.
-- **Needs:** Wino Intelligence.
+- **Needs:** An AI provider chosen for the writing tools (see [AI providers](#ai-providers)).
 - **Code:** `src/Wino.Mail.WinUI/Views/Mail/ComposePage.xaml`, `src/Wino.Mail.Linux/Views/Mail/Compose/ComposeView.Rewrite.cs`
 
+### Translation on this device
+- **What:** "Translate" in the reader works with no AI provider, with Mozilla's Firefox Translations models run by the app on the processor. The mail never leaves the device.
+  - The first time a language pair is used, the reader header asks "Translate on this device?" with the languages, the size in MB and Mozilla as the source, then "Download and translate" or "Not now". A pair with no direct model goes through English; when both of its sets of files are missing the text says so and gives the total. Nothing is downloaded before the user agrees.
+  - While downloading: "Downloading language files: {done} of {total} MB" with a progress bar and "Cancel download". "Cancel download" gives "Download canceled. Nothing was installed."; leaving the message also cancels the download. Either way nothing is installed, also for a pair through English whose first set of files had finished.
+  - After a translation the status line says "Translated on this device" (Windows also shows it with a laptop icon under the header). A paragraph in another language whose files are not installed stays as it is, and the line says how many paragraphs could not be translated.
+  - Errors say what happened: a pair that is not offered ("Translating from {0} to {1} is not available on this device."), a language that could not be recognized, a damaged file (deleted, "Translate again to download it again."), a failed download, a full disk.
+  - Settings > Wino Intelligence > "Translation" chooses "On this device" or a provider. "Installed languages" lists each direction with its size and version, a "Remove" button and the total, or "No language files downloaded yet.".
+- **Where:** Windows and Linux: the reader's Wino Intelligence header (Translate), and Settings > Wino Intelligence > "Translation" and "Installed languages". macOS, iPhone, iPad and Android have no screen for the download question, so translation there needs a provider (`LocalTranslationService.IsSupported` is false).
+- **Needs:** About 35 MB per direction (about 71 MB through English), downloaded once from Mozilla's servers (`firefox-settings-attachments.cdn.mozilla.net`) into the app's local data folder.
+- **Code:** `src/Wino.Mail.Translation/` (engine), `src/Wino.Services/LocalAi/Translation/` (catalogue, download, model folder), `src/Wino.Services/WinoIntelligenceCoordinator.cs` (router), `src/Wino.Mail.ViewModels/Intelligence/WinoIntelligenceHeaderPresenter.cs`, `src/Wino.Mail.ViewModels/Common/IntelligenceSettingsPageViewModel.cs`, `src/Wino.Mail.WinUI/Views/Mail/MailRenderingPage.xaml`, `src/Wino.Mail.Linux/Views/Mail/ReaderIntelligenceExtras.cs`; the catalogue is regenerated with `scripts/maintenance/translation/generate-firefox-catalog.cs` (see [mail intelligence](mail-intelligence.md#on-device-translation)).
+
+### Key sentences
+- **What:** A "Key sentences" card under the reader's Wino Intelligence header with up to three sentences of the open message, "Copied word for word from the message.". They are found on the device, with no AI provider and no download, from the current message only (not the quoted history or the signature). No card for a short message, when nothing stands out, or for a message the local model marked as a newsletter or junk. A summary from the provider replaces the card. Jaggermail's French title is "L'essentiel".
+- **Where:** Windows and Linux: the reader. The switch is Settings > Wino Intelligence > "Key sentences" (on by default).
+- **Needs:** Nothing.
+- **Code:** `src/Wino.Services/LocalAi/KeySentences/`, `src/Wino.Mail.ViewModels/Intelligence/WinoIntelligenceHeaderPresenter.cs`, `src/Wino.Mail.WinUI/Views/Mail/MailRenderingPage.xaml`, `src/Wino.Mail.Linux/Views/Mail/ReaderIntelligenceExtras.cs`
+
 ### Wino Assistant
-- **What:** Type or speak a request ("find a message", "move mail", "add an event or task") and Wino does it from a floating bubble. Settings:
-  - "Voice shortcut", "Typing shortcut".
-  - "Microphone" ("Test").
-  - "Bubble position" (not on Linux: Wayland lets the compositor place the bubble).
-  - "How Wino answers".
-  - "Run requests without asking".
+- **What:** Type a request ("show the mails from Paul", "move the invoices to Factures", "write to Marie Dupont") in a floating bubble; Wino shows the steps it will take and runs them only after "Yes". Steps that only show something (a search, a page) run at once.
+  - Windows and Linux (Jaggermail): the request goes to an AI provider the user chooses in the "Wino Assistant" block of the Wino Intelligence page ("Provider for Wino Assistant", "None" by default). Choosing one shows what is sent and to which address; nothing is sent before the user agrees. Choosing None or another provider, changing its address or removing it, and signing out of ChatGPT withdraw the agreement; after a new ChatGPT sign-in it is asked again.
+  - What is sent: the typed words, the names of the mail accounts and of the user's own folders (a folder name that looks like an order is left out), today's date with the last seven days and the week and month starts, the app language and how many mails are selected (not which ones). Never mails, senders, subjects, contacts or addresses.
+  - The answer only says what to do; people, folders and mails are found on the device. An answer is refused whole when it names a person, address, folder or well-known folder (inbox, trash, junk, drafts, sent, archive, in English or French) the user did not type, an action the app does not support, or more than 5 commands. The model can say a request is out of scope (replies, events, tasks).
+  - Limits: at most 2000 mails per step; at most 10 drafts sent at once (each listed with its subject and recipients); emptying a folder is refused above 2000 mails, and refused when the folder received mail after the steps were shown. A delete of mail already in the trash, or of drafts, is shown as deleted for good, with the count.
+  - Searching: words are found with or without their accents and capitals, in the subject, the preview and the sender's name or address ("reunion" finds "Réunion" and "RÉUNION"). The steps keep the words as typed; the mail list's search opens with the words as the mails write them, with "_" for a letter they write in different ways ("R_union").
+  - Confirmation: steps that send, delete for good or empty a folder ask a second time; Yes and Continue do nothing for 600 ms after they appear. The focus starts on No on Windows and on the bubble on Linux. "Cancel" stays visible while the request is read.
+  - After the steps ran, "Remember that “Paul” means Paul Martin?" can follow: the result stays above the question, Enter answers neither Yes nor No, and a new request closes the question unanswered.
+  - Settings: "Provider for Wino Assistant", "Typing shortcut", "Bubble position" (not on Linux: Wayland lets the compositor place the bubble), "How Wino answers". "Voice shortcut" and "Microphone" show only once dictation exists (not yet). "Run requests without asking" is gone on Windows and Linux.
+  - Windows: the bubble exists for the app's whole life, with or without the tray icon; it opens beside the tray icon when there is one.
 - **Where:**
-  - Windows, macOS: Settings > Wino Intelligence > "Wino Assistant", plus the global shortcuts.
-  - Linux: Settings > Wino Intelligence > "Wino Assistant". The desktop owns the keys (GlobalShortcuts portal): Wino proposes Ctrl+Alt+P to speak and Ctrl+Alt+A to type, the page shows the keys the desktop assigned, a switch per shortcut and "Change in system settings". Without the portal the same keys work while Wino Mail is in front. The microphone needs PulseAudio or PipeWire (libpulse).
+  - Windows: Settings > Wino Intelligence > "Wino Assistant", plus the global shortcut.
+  - macOS: the settings page exists, but no screen chooses the assistant's provider or shows the agreement, so the assistant stays off.
+  - Linux: Settings > Wino Intelligence > "Wino Assistant". The desktop owns the keys (GlobalShortcuts portal): Wino proposes Ctrl+Alt+A to type, the page shows the key the desktop assigned, a switch and "Change in system settings"; the voice key is bound only once dictation exists. Without the portal the same key works while Wino Mail is in front.
   - iPhone, iPad, Android: not available.
-- **Needs:** Wino Intelligence. 200 requests a month, 50 spoken.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/VoiceControlSettingsPage.xaml`, `src/Wino.Mail.MacOS/AppDelegate.Voice.cs`, `src/Wino.Mail.Linux/Infrastructure/Voice/`, `src/Wino.Mail.Linux/Views/Settings/Intelligence/VoiceControlSettingsPage.cs`
+- **Needs:** An AI provider (see [AI providers](#ai-providers)) chosen for the assistant and agreed to. Tried only against a local imitation of an OpenAI-compatible server, not yet against a real model; screens not seen running.
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/VoiceControlSettingsPage.xaml`, `src/Wino.Mail.WinUI/Services/Voice/AssistantBubbleOwner.cs`, `src/Wino.Mail.MacOS/AppDelegate.Voice.cs`, `src/Wino.Mail.Linux/Infrastructure/Voice/`, `src/Wino.Mail.Linux/Views/Settings/Intelligence/VoiceControlSettingsPage.cs`, `src/Wino.Services/Intelligence/AssistantProviderService.cs`, `src/Wino.Services/Intelligence/ProviderReadingClient.cs`, `src/Wino.Services/Intelligence/AssistantReadingPrompts.cs`, `src/Wino.Services/Intelligence/AssistantReadingAnswers.cs`, `src/Wino.Agent.Runtime/Session/AgentSession.cs`; details in [mail-intelligence.md](mail-intelligence.md#wino-assistant)
 
 ### What Wino remembers
-- **What:** The assistant's memory of people, accounts, folders and defaults. You can review it, "Forget" items, "Delete everything", and turn on "Sync across devices" (password protected).
+- **What:** The assistant's memory of people, accounts, folders and defaults. You can review it, "Forget" items, and "Delete everything". The memory stays on this device.
 - **Where:** Windows, macOS and Linux: Settings > Wino Intelligence > Wino Assistant > "What Wino remembers".
-- **Needs:** Wino Intelligence.
+- **Needs:** An AI provider with the assistant.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/VoiceBrainPage.xaml`, `src/Wino.Mail.Linux/Views/Settings/Intelligence/VoiceBrainPage.cs`
 
 ---
@@ -1078,14 +1056,14 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ## Local AI
 
 ### AI Features
-- **What:** One switch, "AI Features" ("Wino's own small language model ran on your machine to provide better user experience across the app"), on by default. It turns Wino's on-device models on or off; today it covers the attachment content check, the dates found in messages and the checks when you send. The text model is built into the app and reads all seven supported languages (English, Turkish, German, Russian, Spanish, French and Italian) at once, so there is no language choice and nothing is downloaded. Nothing is sent to a server and there is no consent dialog. When the device cannot run the models the card shows "AI Features aren't supported on this device." (warning) or "AI Features couldn't start on this device." (error), and the switch is disabled. Without Pro, Windows, macOS and Linux show "The AI features are part of Wino Pro." with "See plans".
+- **What:** One switch, "AI Features" ("Wino's own small language model ran on your machine to provide better user experience across the app"), on by default. It turns Wino's on-device models on or off; today it covers the attachment content check, the dates found in messages and the checks when you send. The text model is built into the app and reads all seven supported languages (English, Turkish, German, Russian, Spanish, French and Italian) at once, so there is no language choice and nothing is downloaded. Nothing is sent to a server and there is no consent dialog. When the device cannot run the models the card shows "AI Features aren't supported on this device." (warning) or "AI Features couldn't start on this device." (error), and the switch is disabled.
 - **Where:**
   - Windows: Settings > General > General > "AI Features".
   - Linux (x64): Settings > General > "AI Features".
   - macOS (Apple silicon): Settings > General > "AI Features". Intel Macs have no card.
-  - iPhone and iPad: no switch; the device runs the attachment content check for Pro users.
+  - iPhone and iPad: no switch; the device runs the attachment content check.
   - Android: no.
-- **Needs:** Wino Pro (see [Free vs paid](#free-vs-paid)), and a device that can run ONNX Runtime: Windows x64 or ARM64, macOS on Apple silicon, Linux x64, iPhone and iPad. The models ship inside the app (`Models/Nlu` for the text model, about 37 MB, and `Models/Magika`); Android ships neither. Opening the page starts the runtime once, so a device that cannot run it shows the message right away. Turning the switch off unloads the models; Windows also unloads them when it reports high memory use, and macOS when the system reports memory pressure.
+- **Needs:** A device that can run ONNX Runtime: Windows x64 or ARM64, macOS on Apple silicon, Linux x64, iPhone and iPad. The models ship inside the app (`Models/Nlu` for the text model, about 37 MB, and `Models/Magika`); Android ships neither. Opening the page starts the runtime once, so a device that cannot run it shows the message right away. Turning the switch off unloads the models; Windows also unloads them when it reports high memory use, and macOS when the system reports memory pressure.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/AppPreferencesPage.xaml`, `src/Wino.Mail.MacOS/Views/Settings/AppPreferencesPageViewController.cs`, `src/Wino.Mail.Linux/Views/Settings/AppPreferencesPage.cs`, `src/Wino.Mail.Rendering.Apple/MailEngineMemoryPressure.cs`, `src/Wino.Mail.ViewModels/AppPreferencesPageViewModel.cs`, `src/Wino.Services/LocalAi/WinoAiServices.cs`, `src/Wino.Services/LocalAi/LocalAiAvailability.cs`, `src/Wino.Services/LocalAi/WinoAiRuntimeState.cs`, `src/Wino.Services/LocalAi/LocalAiService.cs`, `src/Wino.Mail.WinUI/App.LocalAi.cs`, the Wino.AI packages (repository Wino-AI)
 
 ### Smart labels on this device
@@ -1095,7 +1073,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - macOS (Apple silicon) and Linux: the mail list rows (pending check).
   - iPhone and iPad: only mail that is opened; pending check.
   - Android: no.
-- **Needs:** AI Features on (Pro) and the local model on the device; no Wino Intelligence. IMAP, Gmail and Outlook accounts (Exchange and POP3 mail has no message identity for the store). Turning AI Features off hides the local chips without deleting them.
+- **Needs:** AI Features on and the local model on the device; no Wino Intelligence. IMAP, Gmail and Outlook accounts (Exchange and POP3 mail has no message identity for the store). Turning AI Features off hides the local chips without deleting them.
 - **Code:** `src/Wino.Services/LocalAi/LocalMailAnalysisService.cs`, `src/Wino.Services/MailIntelligenceStore.cs`, `src/Wino.Services/MailService.cs` (`HydrateIntelligenceMetadataAsync`), `src/Wino.Services/LocalAi/LocalMailLabels.cs` (`LocalMailAction`), `src/Wino.Mail.ViewModels/Data/MailIntelligenceTileFactory.cs`, `src/Wino.Mail.ViewModels/Intelligence/WinoIntelligenceHeaderPresenter.cs` (`VerificationCode`), `src/Wino.Mail.ViewModels/MailListPageViewModel.cs`, `src/Wino.Mail.ViewModels/Helpers/StoredInsightPlacement.cs`, `src/Wino.Mail.Rendering/EngineMailMessageReader.Insights.cs`
 
 ### Dates found in messages
@@ -1105,7 +1083,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - macOS (Apple silicon): the reading pane and pop-out reader.
   - Linux: the reading pane and pop-out reader.
   - iPhone, iPad and Android: no (no local model; there is no rule-based fallback).
-- **Needs:** AI Features on (Pro), the local model on the device, and "Dates in messages" on.
+- **Needs:** AI Features on, the local model on the device, and "Dates in messages" on.
 - **Code:** `src/Wino.Mail.Rendering/EngineMailMessageReader.Insights.cs`, `src/Wino.Mail.ViewModels/Helpers/DetectedDateMapping.cs`, `src/Wino.Mail.ViewModels/MailRenderingPageViewModel.ActionCards.cs`, `src/Wino.Mail.WinUI/Views/Mail/MailRenderingPage.Insights.cs`, `src/Wino.Mail.MacOS/Views/Mail/MailRenderingPageViewController.ContextMenu.cs`, `src/Wino.Mail.Linux/Views/Mail/MailReaderView.ContextMenu.cs`
 
 ### Suggestion pills
@@ -1117,7 +1095,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - macOS (Apple silicon): the same two places, in the accent colour.
   - Linux: the same two places, in the accent colour.
   - iPhone, iPad and Android: no.
-- **Needs:** AI Features on (Pro) and the local model on the device.
+- **Needs:** AI Features on and the local model on the device.
 - **Code:** `src/Wino.Mail.ViewModels/Suggestions/SuggestionPillSet.cs`, `src/Wino.Mail.ViewModels/ToDoPageViewModel.QuickAddPills.cs`, `src/Wino.Mail.ViewModels/Calendar/CalendarPageViewModel.QuickEventPills.cs`, `src/Wino.Mail.WinUI/Controls/SuggestionPillBar.xaml`, `src/Wino.Mail.WinUI/Styles/WinoPill.xaml`
 
 ### Suggestion chips
@@ -1139,7 +1117,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - Dates and times you write get a dotted underline about half a second after you stop typing. Right-clicking one shows the date with "Add to calendar" (a new event with the subject; the draft is saved first) and "Create task".
   - At Send, when the text mentions an attachment and nothing is attached (pictures in the text do not count), "Check before sending" lists "No attachment" ("The message mentions an attachment, but nothing is attached.") with "Attach files"; "Send anyway" sends.
 - **Where:** Windows, macOS (Apple silicon) and Linux: the composer. iPhone, iPad and Android: no.
-- **Needs:** AI Features on (Pro), and the local model on the device. The attachment check also needs Settings > Mail > Rendering > "Check before sending".
+- **Needs:** AI Features on, and the local model on the device. The attachment check also needs Settings > Mail > Rendering > "Check before sending".
 - **Code:** `src/Wino.Mail.Rendering/EngineMailEditorSession.Analysis.cs`, `src/Wino.Mail.ViewModels/ComposePageViewModel.LocalAi.cs`, `src/Wino.Mail.ViewModels/ComposePageViewModel.DraftChecks.cs`, `src/Wino.Mail.WinUI/Rendering/EngineMailEditorView.ContextMenu.cs`, `src/Wino.Mail.WinUI/Dialogs/DraftCheckDialog.xaml`, `src/Wino.Mail.WinUI/ShellWindow.xaml.cs` (keyed info bar), `src/Wino.Mail.MacOS/Views/Mail/Compose/MacEngineEditor.ContextMenu.cs`, `src/Wino.Mail.MacOS/Infrastructure/AppKitDialogService.Rendering.cs`, `src/Wino.Mail.MacOS/Infrastructure/MacInfoBarMessageRelay.cs`, `src/Wino.Mail.MacOS/Infrastructure/InlineInfoBarPresenter.cs`
 
 ---
@@ -1177,17 +1155,6 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **Needs:** Nothing.
 - **Code:** `src/Wino.Mail.WinUI/Views/Account/AccountMailSettingsPage.xaml`
 
-### Live notifications (push relay)
-- **What:** Get updates as soon as mail reaches your server, instead of waiting for the next sync ("Realtime Push Notifications"). If live updates drop, the page shows "Live updates are disconnected" with "Reconnect now".
-- **Where:**
-  - Windows: Settings > General > Notifications > "Realtime Push Notifications".
-  - iPhone, iPad: always on. "Send test notification" is on the Notifications page, and new-mail alerts show the real sender and subject.
-  - macOS: live updates over a socket while the app runs (no push).
-  - Android: Firebase push is built but not yet relied on (unverified).
-  - Linux: not available yet.
-- **Needs:** Nothing. No Wino Account is needed (the owner confirmed it was dropped; the "Sign in to your Wino Account to use live notifications." string and `PushRelayAvailability.SignInRequired` are leftovers).
-- **Code:** `src/Wino.Core.Domain/Enums/PushRelayEnums.cs`, `docs/push-relay-design.md`, `src/Wino.Mail.iOS.NotificationService/NotificationService.cs`
-
 ---
 
 ## Desktop integration
@@ -1208,7 +1175,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/WidgetsLiveTilesSettingsPage.xaml`, `src/Wino.WidgetHost/WinoWidgetProvider.cs`
 
 ### Startup and close behavior
-- **What:** "Start minimized when you sign in" (launch at sign-in), "App close behavior" (keep running in the tray or menu bar), "Store update notifications" (Windows), and "Display Language".
+- **What:** "Start minimized when you sign in" (launch at sign-in), "App close behavior" (keep running in the tray or menu bar) and "Display Language".
 - **Where:**
   - Settings > General > General on every platform.
   - Launch at sign-in: Windows, macOS, Linux.
@@ -1227,14 +1194,14 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 
 ### Updates and What's New
 - **What:** "What's New" shows the highlights of each version. Windows, macOS and Linux show each highlight with a picture of their own app and leave out a highlight their platform does not have; iPhone, iPad and Android show every highlight with the Windows picture. Update options:
-  - Windows: an "Update available" bar with "Update and restart" (sideload builds); the Store updates Store installs.
+  - Windows: none in the app.
   - macOS: "Check for Updates…" (DMG).
-  - Linux: "Check for Updates…".
+  - Linux: none in the app.
 - **Where:**
   - Settings > General > About > "What's New", on all platforms.
   - Linux: also the header "More" menu.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Services/WhatsNewService.cs` (platform filter and picture lookup), `src/Wino.Mail.WinUI/Assets/WhatsNew` (notes, Windows pictures, `macos/` and `linux/` pictures), `src/Wino.Mail.WinUI/Views/Misc/WhatsNewPage.xaml`, `src/Wino.Platform.Windows/Services/AppInstallerUpdater.cs`, `src/Wino.Mail.MacOS/AppDelegate.Updates.cs`
+- **Code:** `src/Wino.Services/WhatsNewService.cs` (platform filter and picture lookup), `src/Wino.Mail.WinUI/Assets/WhatsNew` (notes, Windows pictures, `macos/` and `linux/` pictures), `src/Wino.Mail.WinUI/Views/Misc/WhatsNewPage.xaml`, `src/Wino.Mail.MacOS/AppDelegate.Updates.cs`
 
 ---
 
@@ -1250,8 +1217,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - "Window Backdrop" (Windows).
   - "Folder navigation": "One account at a time" (the default) or "All accounts as a tree". Windows and macOS (an expandable card holding the choice and "Compact account menu"), Linux (two choice cards above "Compact account menu"), Android (a "Folder navigation" row opening the two choices and "Compact account menu"), iPhone and iPad (a choice row directly above it).
   - "Compact account menu": account rows show only the name, in both folder navigation layouts. It sits with the Folder navigation choice on every platform.
-  - "Hide Wino account button in title bar" (Windows).
-- **Where:** All platforms: Settings > General > Personalization. Backdrop and the title bar button are Windows only.
+- **Where:** All platforms: Settings > General > Personalization. Backdrop is Windows only.
 - **Needs:** Nothing.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/PersonalizationPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/ApplicationThemeGalleryPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/ApplicationThemeEditorPage.xaml`
 
@@ -1287,7 +1253,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - macOS: compose only, on Apple silicon.
   - iPhone and iPad: compose only.
   - Android and Linux: no.
-- **Needs:** Pro, and AI Features on where the switch exists (Settings > General > General on Windows). Without Pro there is no check on any platform.
+- **Needs:** AI Features on where the switch exists (Settings > General > General on Windows).
 - **Code:** `src/Wino.Services/ContentTypeDetectionService.cs` (Magika from the Wino.AI package), `src/Wino.Services/AttachmentFileService.cs`, `src/Wino.Mail.ViewModels/Common/Attachments/AttachmentViewModelBase.cs`
 
 ### Privacy & security page
@@ -1331,7 +1297,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
     - Cmd+, opens Settings on macOS; Ctrl+comma on Linux.
     - Cmd+1 to Cmd+4 switch modes on macOS.
     - Opt+Cmd+F searches on macOS.
-  - **Global shortcuts** (Windows, macOS): the companion shortcut and the Wino Assistant voice and typing shortcuts. On Linux the Wino Assistant shortcuts (Ctrl+Alt+P, Ctrl+Alt+A) go through the desktop's GlobalShortcuts portal and also work as fixed keys while Wino Mail is in front.
+  - **Global shortcuts** (Windows, macOS): the companion shortcut and the Wino Assistant typing shortcut; the voice shortcut only once dictation exists. On Linux the typing shortcut (Ctrl+Alt+A) goes through the desktop's GlobalShortcuts portal and also works as a fixed key while Wino Mail is in front.
 - **Where:**
   - Windows, macOS, Linux, iPad: Settings > General > Keyboard Shortcuts.
   - iPhone, Android: not available.
@@ -1343,7 +1309,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - **Empty box:** "Pinned" (up to 8, in your order), "Recent" (the 3 last used), then "Suggested": each account with up to 3 folders (Inbox, then your most used and pinned folders, in folder pane order), then "Go to", "Quick actions", "Create" and "Settings". 20 items at most.
   - **Typing:** every match. Folders are grouped under their account; typing an account's name lists its special and pinned folders first. Letters in order also match from three letters ("inbx"). Pinned and often used items rank higher.
   - **Dates:** "today", "tomorrow", a weekday, "next friday", "dec 25", "25 dec" or 2026-12-25 adds "Open …", which shows that day in Calendar.
-  - **Wino Assistant:** from three letters, "Ask Wino Assistant: “…”" opens the assistant with the text, when Wino Intelligence and voice control are on.
+  - **Wino Assistant:** from three letters, "Ask Wino Assistant: “…”" opens the assistant with the text, when the assistant has a provider agreed to and its switch is on.
   - **Prefixes:** `>` quick actions, modes and create items; `@` folders; `#` settings pages and settings.
   - **Quick actions:** dark or light theme, element theme, conversation threading, preview text, mail spacing, mark as read, calendar view, display language, pause notifications for 1 hour, synchronize all accounts, lock Wino now, show today in Calendar, What's new, open the logs folder. Switches flip in place and the palette stays open; a choice opens an inline list that applies at once.
   - **Keys:** Up and Down move, Enter runs, Esc clears the text and then closes, Tab on a folder limits the search to its account, Ctrl+P (Cmd+P) pins or unpins, Alt+Up and Alt+Down (Option on the Mac) reorder pins.
@@ -1359,7 +1325,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ## Troubleshooting
 
 ### Logs and diagnostics
-- **What:** "Enable Logs", then "Share" or "Upload Logs" to send them to support with your "Diagnostic ID". The About page also has links to Website, GitHub, Discord Channel, "Rate in Store", "Donate via PayPal" and Privacy Policy.
+- **What:** "Enable Logs", then "Share" to send them to support with your "Diagnostic ID". The About page also has links to GitHub and Discord Channel.
 - **Where:** All platforms: Settings > General > About > "Diagnostics".
 - **Needs:** Nothing.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/AboutPage.xaml`
@@ -1385,7 +1351,6 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ### Sync problems
 - **What:**
   - A folder that doesn't sync shows "Disabled Folder: This folder is disabled for synchronization."; turn it back on in "Customize folder list" / "Synchronize".
-  - Live notifications show "Live updates are disconnected" with "Reconnect now".
   - "Can't find what you are looking for? Try online search." searches the server.
 - **Where:** The message list, Settings > General > Notifications, and the account's Mail page.
 - **Needs:** Nothing.

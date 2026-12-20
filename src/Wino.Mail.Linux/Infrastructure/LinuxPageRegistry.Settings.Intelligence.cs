@@ -8,6 +8,7 @@ internal sealed partial class LinuxPageRegistry
     partial void RegisterSettingsIntelligencePages()
     {
         Register<WinoIntelligencePage>(WinoPage.WinoIntelligencePage, LinuxPageHost.Settings);
+        Register<AiProviderPage>(WinoPage.AiProviderPage, LinuxPageHost.Settings);
         Register<MailClassificationPage>(WinoPage.MailClassificationPage, LinuxPageHost.Settings);
         Register<WinoIntelligenceManagementPage>(WinoPage.WinoIntelligenceManagementPage, LinuxPageHost.Settings);
         Register<IntelligenceCoveragePage>(WinoPage.IntelligenceCoveragePage, LinuxPageHost.Settings);

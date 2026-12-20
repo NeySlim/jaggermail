@@ -27,9 +27,6 @@ public interface ILocalIntelligenceService
     Task UnignoreBriefingItemAsync(Guid localAccountId, string remoteMessageId,
         CancellationToken cancellationToken = default);
 
-    Task SaveAccessSnapshotAsync(LocalIntelligenceAccessSnapshot snapshot, CancellationToken cancellationToken = default);
-    Task<LocalIntelligenceAccessSnapshot?> GetAccessSnapshotAsync(Guid localAccountId, CancellationToken cancellationToken = default);
-    Task InvalidateAccessSnapshotsAsync(CancellationToken cancellationToken = default);
     Task<DailyBriefingUnseenState> GetUnseenStateAsync(CancellationToken cancellationToken = default);
     Task MarkOpenedAsync(CancellationToken cancellationToken = default);
     Task MarkViewedAsync(CancellationToken cancellationToken = default);

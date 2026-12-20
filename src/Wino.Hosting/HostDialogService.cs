@@ -150,17 +150,8 @@ internal sealed class HostDialogService(HostInteractionLog log, HostDialogAnswer
     public Task<KeyboardShortcutDialogResult> ShowKeyboardShortcutDialogAsync(KeyboardShortcut? existingShortcut = null)
         => DismissAsync(nameof(ShowKeyboardShortcutDialogAsync), null, KeyboardShortcutDialogResult.Canceled());
 
-    public Task<WinoAccount?> ShowWinoAccountRegistrationDialogAsync() => DismissAsync<WinoAccount?>(nameof(ShowWinoAccountRegistrationDialogAsync), null, null);
-
-    public Task<WinoAccount?> ShowWinoAccountLoginDialogAsync() => DismissAsync<WinoAccount?>(nameof(ShowWinoAccountLoginDialogAsync), null, null);
-
-    public Task<bool> ShowWinoAccountExportDialogAsync() => DismissAsync(nameof(ShowWinoAccountExportDialogAsync), null, false);
-
-    public Task<string?> ShowWinoAccountSyncSecretDialogAsync(SyncSnapshotSecretRequest request)
-        => DismissAsync<string?>(nameof(ShowWinoAccountSyncSecretDialogAsync), null, null);
-
-    public Task<UnlimitedAccountsPurchaseChannel?> ShowUnlimitedAccountsPurchaseChannelDialogAsync()
-        => DismissAsync<UnlimitedAccountsPurchaseChannel?>(nameof(ShowUnlimitedAccountsPurchaseChannelDialogAsync), null, null);
+    public Task<string?> ShowBackupPassphraseDialogAsync(BackupPassphraseRequest request)
+        => DismissAsync<string?>(nameof(ShowBackupPassphraseDialogAsync), null, null);
 
     public Task<bool> ShowOpenLinkConfirmationAsync(string? linkText, Uri originalUri, Uri cleanedUri, int removedParameterCount, string? browserName)
         => DismissAsync(nameof(ShowOpenLinkConfirmationAsync), cleanedUri.ToString(), false);

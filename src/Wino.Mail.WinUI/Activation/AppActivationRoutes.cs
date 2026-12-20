@@ -19,8 +19,7 @@ internal enum AppActivationPath
     StandardLaunch,
     ShareTarget,
     MailToProtocol,
-    BillingSuccessProtocol,
-    WinoAccountAuthCallbackProtocol,
+    AuthCallbackProtocol,
     SecondaryEntryBootstrap,
     FileImport,
     AppNotification,
@@ -31,7 +30,6 @@ internal enum AppActivationPath
 
 internal enum NotificationActivationPath
 {
-    StoreUpdate,
     Dismiss,
     CalendarNavigation,
     CalendarSnooze,
@@ -64,7 +62,7 @@ internal readonly record struct LaunchActivationRoute(
     WinoApplicationMode ActivationMode = WinoApplicationMode.Mail,
     IReadOnlyList<string>? FilePaths = null,
     NotificationHostActivation? ForwardedNotificationActivation = null,
-    Uri? WinoAccountAuthCallback = null)
+    Uri? AuthCallback = null)
 {
     public bool RequiresAppHostInfrastructure => Path switch
     {
@@ -88,7 +86,7 @@ internal readonly record struct RedirectedActivationRoute(
     IReadOnlyList<string>? FilePaths = null,
     NotificationHostActivation? ForwardedNotificationActivation = null,
     NotificationActivationRoute NotificationRoute = default,
-    Uri? WinoAccountAuthCallback = null);
+    Uri? AuthCallback = null);
 
 internal static class ActivationPathNames
 {
@@ -101,8 +99,7 @@ internal static class ActivationPathNames
             AppActivationPath.StandardLaunch => "standard launch",
             AppActivationPath.ShareTarget => "share target",
             AppActivationPath.MailToProtocol => "mailto protocol",
-            AppActivationPath.BillingSuccessProtocol => "billing success protocol",
-            AppActivationPath.WinoAccountAuthCallbackProtocol => "Wino Account sign-in callback protocol",
+            AppActivationPath.AuthCallbackProtocol => "sign-in callback protocol",
             AppActivationPath.SecondaryEntryBootstrap => "secondary entry bootstrap",
             AppActivationPath.FileImport => "file import",
             AppActivationPath.AppNotification => "app notification",
@@ -115,7 +112,6 @@ internal static class ActivationPathNames
     public static string GetDisplayName(NotificationActivationPath path)
         => path switch
         {
-            NotificationActivationPath.StoreUpdate => "store update notification",
             NotificationActivationPath.Dismiss => "notification dismiss",
             NotificationActivationPath.CalendarNavigation => "calendar notification navigation",
             NotificationActivationPath.CalendarSnooze => "calendar notification snooze",

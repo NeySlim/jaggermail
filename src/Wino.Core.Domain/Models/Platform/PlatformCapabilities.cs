@@ -2,7 +2,7 @@ using Wino.Core.Domain.Interfaces;
 
 namespace Wino.Core.Domain.Models.Platform;
 
-/// <summary>Immutable platform availability; independent of account entitlements.</summary>
+/// <summary>Immutable platform availability.</summary>
 public sealed record PlatformCapabilities(
     bool Printing = false,
     bool PdfExport = false,
@@ -14,12 +14,8 @@ public sealed record PlatformCapabilities(
     bool Tray = false,
     bool GlobalHotkeys = false,
     bool GeneralActivation = false,
-    bool MicrosoftStore = false,
-    bool AppleAppStore = false,
-    bool RemoteNotifications = false,
     bool KeyboardShortcuts = false,
     bool FileBackup = false,
-    bool Purchases = false,
     bool AppModeTaskbarIdentity = false,
     bool PointerHover = false,
     bool MailListDensity = false,

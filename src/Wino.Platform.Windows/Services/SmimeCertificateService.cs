@@ -7,6 +7,7 @@ using System.Runtime.Versioning;
 using MimeKit.Cryptography;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
+using Wino.Core.Domain.Translations;
 using Wino.Services.Interfaces;
 
 namespace Wino.Platform.Windows.Services;
@@ -14,7 +15,7 @@ namespace Wino.Platform.Windows.Services;
 [SupportedOSPlatform("windows")]
 public class SmimeCertificateService : ISmimeCertificateService
 {
-    private const string CertificateFriendlyName = "Wino Mail Certificate";
+    private const string CertificateFriendlyName = ForkBranding.Mail + " Certificate";
 
     public SecureMimeContext CreateContext(CancellationToken cancellationToken = default)
     {

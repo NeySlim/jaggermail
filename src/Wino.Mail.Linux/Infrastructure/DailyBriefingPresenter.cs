@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Messaging.UI;
-using Wino.Core.Domain.Models.Intelligence;
 using Wino.Mail.Linux.Views.Extras;
 using Wino.Mail.ViewModels;
 
@@ -11,44 +10,38 @@ namespace Wino.Mail.Linux.Infrastructure;
 
 /// <summary>
 /// Supplies the Daily briefing panel to the shell and tracks the header button the way the Windows ShellWindow and the
-/// macOS presenter do: the briefing is offered only while the signed-in Wino Account can use Intelligence surfaces, and
-/// it is unseen only when an account is eligible and the local store has unseen content (shared
-/// <see cref="DailyBriefingAvailability"/>). The panel is created once and kept.
+/// macOS presenter do: the briefing is offered only while mail classification is available, and it is unseen only when
+/// an account is eligible and the local store has unseen content (shared <see cref="DailyBriefingAvailability"/>). The
+/// panel is created once and kept.
 /// </summary>
 internal sealed class DailyBriefingPresenter : IDailyBriefingPresenter,
     IRecipient<DailyBriefingStateChanged>,
     IRecipient<IntelligenceMetadataChanged>,
-    IRecipient<WinoIntelligenceAccessChanged>,
-    IRecipient<WinoIntelligenceEntitlementChanged>,
-    IRecipient<WinoAccountProfileUpdatedMessage>,
-    IRecipient<WinoAccountProfileDeletedMessage>
+    IRecipient<IntelligenceAccessChanged>
 {
     private readonly IServiceProvider _services;
     private readonly IDispatcher _dispatcher;
     private readonly IWinoLogger _logger;
     private readonly ILocalIntelligenceService _localIntelligence;
-    private readonly IWinoAccountIntelligenceSnapshotService _entitlements;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
     private DailyBriefingPanel? _panel;
     private Action? _close;
     private bool _hasUnseenItems;
     private bool _hasAccess;
 
     public DailyBriefingPresenter(IServiceProvider services, IDispatcher dispatcher, IWinoLogger logger, IMessenger messenger,
-        ILocalIntelligenceService localIntelligence, IWinoAccountIntelligenceSnapshotService entitlements)
+        ILocalIntelligenceService localIntelligence, IIntelligenceAccessService intelligenceAccess)
     {
         _services = services;
         _dispatcher = dispatcher;
         _logger = logger;
         _localIntelligence = localIntelligence;
-        _entitlements = entitlements;
+        _intelligenceAccess = intelligenceAccess;
         // Typed registrations: RegisterAll reflects over the interfaces, which Native AOT cannot keep.
         messenger.Register<DailyBriefingPresenter, DailyBriefingStateChanged>(this, static (r, m) => r.Receive(m));
         messenger.Register<DailyBriefingPresenter, IntelligenceMetadataChanged>(this, static (r, m) => r.Receive(m));
-        messenger.Register<DailyBriefingPresenter, WinoIntelligenceAccessChanged>(this, static (r, m) => r.Receive(m));
-        messenger.Register<DailyBriefingPresenter, WinoIntelligenceEntitlementChanged>(this, static (r, m) => r.Receive(m));
-        messenger.Register<DailyBriefingPresenter, WinoAccountProfileUpdatedMessage>(this, static (r, m) => r.Receive(m));
-        messenger.Register<DailyBriefingPresenter, WinoAccountProfileDeletedMessage>(this, static (r, m) => r.Receive(m));
-        _ = RefreshStateAsync(refreshEntitlement: true);
+        messenger.Register<DailyBriefingPresenter, IntelligenceAccessChanged>(this, static (r, m) => r.Receive(m));
+        _ = RefreshStateAsync();
     }
 
     public bool HasUnseenItems => _hasUnseenItems
@@ -85,30 +78,13 @@ internal sealed class DailyBriefingPresenter : IDailyBriefingPresenter,
         if (!message.IsLocalOnly)
             _ = RefreshStateAsync();
     }
-    public void Receive(WinoIntelligenceAccessChanged message) => _ = RefreshStateAsync();
-    public void Receive(WinoAccountProfileUpdatedMessage message) => _ = RefreshStateAsync();
-    public void Receive(WinoAccountProfileDeletedMessage message) => _ = RefreshStateAsync();
+    public void Receive(IntelligenceAccessChanged message) => _ = RefreshStateAsync();
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
-    {
-        if (message.Entitlement.CanAccessSurfaces)
-        {
-            _ = RefreshStateAsync();
-            return;
-        }
-        _ = Publish(hasAccess: false, unseen: false);
-    }
-
-    private async Task RefreshStateAsync(bool refreshEntitlement = false)
+    private async Task RefreshStateAsync()
     {
         try
         {
-            if (refreshEntitlement)
-            {
-                try { await _entitlements.RefreshEntitlementAsync().ConfigureAwait(false); }
-                catch (Exception exception) { _logger.CaptureException(exception, nameof(DailyBriefingPresenter)); }
-            }
-            var state = await DailyBriefingAvailability.ReadAsync(_entitlements, _localIntelligence).ConfigureAwait(false);
+            var state = await DailyBriefingAvailability.ReadAsync(_intelligenceAccess, _localIntelligence).ConfigureAwait(false);
             await Publish(state.IsAvailable, state.HasUnseenItems).ConfigureAwait(false);
         }
         catch (Exception exception)
@@ -127,7 +103,7 @@ internal sealed class DailyBriefingPresenter : IDailyBriefingPresenter,
     });
 
 #if DEBUG
-    /// <summary>Shows the header button without an entitlement, so agents can reach the panel's real unavailable state.</summary>
+    /// <summary>Shows the header button without mail classification, so agents can reach the panel's real unavailable state.</summary>
     internal bool DebugForceAvailable { get; private set; }
 
     internal void DebugSetForceAvailable(bool on)

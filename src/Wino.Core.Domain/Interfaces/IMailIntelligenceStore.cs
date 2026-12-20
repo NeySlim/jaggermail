@@ -16,31 +16,11 @@ public interface IMailIntelligenceStore : IInitializeAsync
 {
     bool DatabaseExists { get; }
 
-    // Jobs an earlier build submitted with the v2 job protocol. Removable once no installed
-    // build can still hold them.
-    Task<IReadOnlyList<LegacyMailIntelligenceJob>> GetLegacyJobsAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>Forgets these legacy jobs, and drops their table once none is left.</summary>
-    Task DeleteLegacyJobsAsync(IReadOnlyCollection<Guid> jobIds, CancellationToken cancellationToken = default);
-
     /// <summary>
-    /// Imports Classification artifacts in a single transaction. An artifact whose hash does not match
-    /// the caller's desired hash for that message is skipped rather than stored.
+    /// Stores the classifier's results in one transaction. A message classified again keeps its first arrival time
+    /// and the on-device model's scores.
     /// </summary>
-    Task<MailIntelligenceImportResult> ImportClassificationPageAsync(
-        Guid localAccountId,
-        IReadOnlyList<ClassificationArtifact> artifacts,
-        IReadOnlyList<MailIntelligenceItemFailure> failures,
-        IReadOnlyDictionary<string, string> desiredHashes,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Imports Enrichment artifacts in their own transaction, separate from Classification.</summary>
-    Task<MailIntelligenceImportResult> ImportEnrichmentPageAsync(
-        Guid localAccountId,
-        IReadOnlyList<EnrichmentArtifact> artifacts,
-        IReadOnlyList<MailIntelligenceItemFailure> failures,
-        IReadOnlyDictionary<string, string> desiredHashes,
-        CancellationToken cancellationToken = default);
+    Task ImportAsync(Guid localAccountId, IReadOnlyList<MailClassificationResult> results, CancellationToken cancellationToken = default);
 
     // Artifacts.
     Task<IReadOnlyDictionary<string, ClassificationArtifact>> GetClassificationArtifactsAsync(
@@ -49,7 +29,7 @@ public interface IMailIntelligenceStore : IInitializeAsync
     Task<IReadOnlyDictionary<string, EnrichmentArtifact>> GetEnrichmentArtifactsAsync(
         Guid localAccountId, IReadOnlyCollection<string> remoteMessageIds, CancellationToken cancellationToken = default);
 
-    /// <summary>The messages that have a server artifact. Rows only the on-device model wrote do not count.</summary>
+    /// <summary>The messages the classifier processed. Rows only the on-device model wrote do not count.</summary>
     Task<IReadOnlySet<string>> GetProcessedMessageIdsAsync(
         Guid localAccountId, IReadOnlyCollection<string> remoteMessageIds, CancellationToken cancellationToken = default);
 
@@ -57,7 +37,7 @@ public interface IMailIntelligenceStore : IInitializeAsync
 
     /// <summary>
     /// Stores what the on-device model found, in one transaction. A message without a row gets a local-only row; a
-    /// server row keeps its labels and only takes the local scores and pack version. A write without labels creates no
+    /// classifier row keeps its labels and only takes the local scores and pack version. A write without labels creates no
     /// label row: its insight row, empty when nothing was found, records the analysis.
     /// </summary>
     Task SaveLocalAnalysisAsync(Guid localAccountId, IReadOnlyList<LocalAnalysisWrite> writes, CancellationToken cancellationToken = default);
@@ -74,8 +54,8 @@ public interface IMailIntelligenceStore : IInitializeAsync
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// True when the on-device model analysed mail of the account without writing its labels (mail Intelligence was
-    /// going to classify) and no server row replaced them yet.
+    /// True when the on-device model analysed mail of the account without writing its labels (the classifier was
+    /// going to classify) and no classifier row replaced them yet.
     /// </summary>
     Task<bool> HasLabelFreeAnalysisAsync(Guid localAccountId, CancellationToken cancellationToken = default);
 
@@ -96,16 +76,6 @@ public interface IMailIntelligenceStore : IInitializeAsync
     Task MarkBriefingViewedAsync(Guid localAccountId, CancellationToken cancellationToken = default);
     Task MarkBriefingOpenedAsync(Guid localAccountId, CancellationToken cancellationToken = default);
 
-    // Access.
-    Task SaveAccessAsync(Guid localAccountId, Guid winoAccountId, Guid mailboxId, bool hasAiPack, bool hasConsent, CancellationToken cancellationToken = default);
-    Task<(Guid MailboxId, bool HasAiPack, bool HasConsent)?> GetAccessAsync(Guid localAccountId, CancellationToken cancellationToken = default);
-
-    // Cached account snapshot.
-    Task<string?> GetAccountSnapshotJsonAsync(Guid winoAccountId, CancellationToken cancellationToken = default);
-    Task SaveAccountSnapshotJsonAsync(Guid winoAccountId, string payload, CancellationToken cancellationToken = default);
-    Task DeleteAccountSnapshotsAsync(CancellationToken cancellationToken = default);
-
     // Lifecycle.
     Task DeleteAccountAsync(Guid localAccountId, CancellationToken cancellationToken = default);
-    Task DeleteDatabaseAsync(CancellationToken cancellationToken = default);
 }

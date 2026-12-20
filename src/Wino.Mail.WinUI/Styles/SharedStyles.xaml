@@ -17,7 +17,7 @@
 
     <!--
         Sign in with Microsoft or Google: a standard button stretched to its column with the provider mark and text
-        centred, as the brand guidelines ask. The Wino Account dialogs and account setup share it.
+        centred, as the brand guidelines ask. Account setup uses it.
     -->
     <Style
         x:Key="SocialSignInButtonStyle"

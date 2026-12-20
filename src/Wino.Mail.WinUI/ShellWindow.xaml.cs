@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
@@ -48,13 +47,10 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
     IRecipient<InfoBarMessageRequested>,
     IRecipient<InfoBarCloseRequested>,
     IRecipient<TitleBarShellContentUpdated>,
-    IRecipient<WinoAccountProfileUpdatedMessage>,
-    IRecipient<WinoAccountProfileDeletedMessage>,
     IRecipient<DailyBriefingStateChanged>,
     IRecipient<DailyBriefingOpenRequested>,
     IRecipient<IntelligenceMetadataChanged>,
-    IRecipient<WinoIntelligenceAccessChanged>,
-    IRecipient<WinoIntelligenceEntitlementChanged>,
+    IRecipient<IntelligenceAccessChanged>,
     IRecipient<WhatsNewOpened>,
     IRecipient<WhatsNewOpenRequested>,
     IRecipient<AccountSynchronizationProgressUpdatedMessage>,
@@ -65,13 +61,10 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
     public IPreferencesService PreferencesService { get; } = WinoApplication.Current.Services.GetService<IPreferencesService>() ?? throw new Exception("PreferencesService not registered in DI container.");
     private WindowsShellPreferences ShellPreferences { get; } = WinoApplication.Current.Services.GetService<WindowsShellPreferences>() ?? throw new Exception("WindowsShellPreferences not registered in DI container.");
     public INavigationService NavigationService { get; } = WinoApplication.Current.Services.GetService<INavigationService>() ?? throw new Exception("NavigationService not registered in DI container.");
-    private IMailDialogService MailDialogService { get; } = WinoApplication.Current.Services.GetRequiredService<IMailDialogService>();
-    private IWinoAccountProfileService WinoAccountProfileService { get; } = WinoApplication.Current.Services.GetRequiredService<IWinoAccountProfileService>();
-    private IWinoAccountIntelligenceSnapshotService EntitlementService { get; } = WinoApplication.Current.Services.GetRequiredService<IWinoAccountIntelligenceSnapshotService>();
+    private IIntelligenceAccessService IntelligenceAccess { get; } = WinoApplication.Current.Services.GetRequiredService<IIntelligenceAccessService>();
     private ILocalIntelligenceService LocalIntelligenceService { get; } = WinoApplication.Current.Services.GetRequiredService<ILocalIntelligenceService>();
     private IWhatsNewService WhatsNewService { get; } = WinoApplication.Current.Services.GetRequiredService<IWhatsNewService>();
     private IWinoWindowManager WindowManager { get; } = WinoApplication.Current.Services.GetRequiredService<IWinoWindowManager>();
-    private IRelayHealth? RelayHealth { get; } = WinoApplication.Current.Services.GetService<IRelayHealth>();
     private IAppLockService AppLockService { get; }
 
     private bool _isAppLocked;
@@ -108,7 +101,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         _pointerPressedHandler = OnPointerPressed;
         RegisterRecipients();
         StatePersistanceService.StatePropertyChanged += StatePersistenceServiceChanged;
-        PreferencesService.PreferenceChanged += PreferencesServiceChanged;
 
         // A lock session lasts as long as this window. Decided before any shell content can load.
         _isAppLocked = AppLockService.IsLocked;
@@ -118,7 +110,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         MinHeight = 420;
         ConfigureTitleBar();
         UpdateShellTitles();
-        UpdateWinoAccountButtonVisibility();
         ApplyTitleBarSearchHost();
         ApplyShellSynchronizationProvider();
 
@@ -127,14 +118,9 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
 
         _ = RefreshDailyBriefingStateAsync();
         _ = RefreshWhatsNewButtonAsync();
-        if (!_isAppLocked)
-            _ = ShowRelayIntroductionTipIfPendingAsync();
-        AttachRelayFallbackIndicator();
-        _ = EntitlementService.RefreshEntitlementAsync();
 
         // Handle window closing event for terminate vs background/tray behavior.
         Closed += OnWindowClosed;
-        Activated += OnWindowActivated;
 
         // Use the AppWindow.Closing event to handle the close request
         AppWindow.Closing += OnAppWindowClosing;
@@ -291,10 +277,7 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
 
         // The side pane manages its own visibility; it stays closed because nothing can open it while locked.
         if (_isAppLocked)
-        {
             SidePaneHost.Close();
-            RelayIntroductionTip.IsOpen = false;
-        }
 
         UpdateShellTitles();
         RefreshBackButtonVisibility();
@@ -349,8 +332,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
 
         if (!ShellInfoBar.IsOpen && _pendingInfoBarMessages.TryDequeue(out var infoBarMessage))
             ShowInfoBarMessage(infoBarMessage);
-
-        _ = ShowRelayIntroductionTipIfPendingAsync();
 
         if (_isWhatsNewPending)
         {
@@ -491,18 +472,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         DispatcherQueue.TryEnqueue(() => CloseInfoBarMessage(message.CloseKey));
     }
 
-    public void Receive(WinoAccountProfileUpdatedMessage message)
-    {
-        DispatcherQueue.TryEnqueue(() => UpdateWinoAccountState(message.Account));
-        _ = RefreshDailyBriefingStateAsync();
-    }
-
-    public void Receive(WinoAccountProfileDeletedMessage message)
-    {
-        DispatcherQueue.TryEnqueue(() => UpdateWinoAccountState(null));
-        _ = RefreshDailyBriefingStateAsync();
-    }
-
     public async void Receive(DailyBriefingStateChanged message) => await RefreshDailyBriefingStateAsync();
 
     public void Receive(DailyBriefingOpenRequested message)
@@ -515,6 +484,10 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
                 return;
             }
 
+            // Same rule as the Linux head: no pane while sorting is not available (no provider, no agreement).
+            if (!IntelligenceAccess.IsAvailable(IntelligenceFeatures.Classification))
+                return;
+
             _ = OpenDailyBriefingPaneAsync();
         });
     }
@@ -526,13 +499,13 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
             await RefreshDailyBriefingStateAsync();
     }
 
-    public async void Receive(WinoIntelligenceAccessChanged message) => await RefreshDailyBriefingStateAsync();
-
-    public void Receive(WinoIntelligenceEntitlementChanged message)
+    public void Receive(IntelligenceAccessChanged message)
     {
+        var hasAccess = message.Available.HasFlag(IntelligenceFeatures.Classification);
+
         DispatcherQueue.TryEnqueue(() =>
         {
-            _hasDailyBriefingAccess = message.Entitlement.CanAccessSurfaces;
+            _hasDailyBriefingAccess = hasAccess;
             if (!_hasDailyBriefingAccess)
             {
                 SidePaneHost.Close(ShellSidePaneKind.DailyBriefing);
@@ -543,123 +516,12 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
             SynchronizeTitleBarSearchBox();
         });
 
-        if (message.Entitlement.CanAccessSurfaces)
+        if (hasAccess)
             _ = RefreshDailyBriefingStateAsync();
     }
 
     public void Receive(WhatsNewOpened message)
         => DispatcherQueue.TryEnqueue(() => WhatsNewButton.Visibility = Visibility.Collapsed);
-
-    /// <summary>
-    /// An install that already had accounts when instant push arrived gets one teaching tip, anchored to the Wino Account
-    /// button. The service keeps such installs on timer-based sync until the user turns instant push on; fresh installs
-    /// start on it and never see the tip.
-    /// </summary>
-    private async Task ShowRelayIntroductionTipIfPendingAsync()
-    {
-        try
-        {
-            var introduction = WinoApplication.Current.Services.GetRequiredService<IRelayIntroductionService>();
-            if (!await introduction.IsIntroductionPendingAsync().ConfigureAwait(false))
-                return;
-
-            DispatcherQueue.TryEnqueue(OpenRelayIntroductionTip);
-        }
-        catch (Exception exception)
-        {
-            Serilog.Log.Error(exception, "The instant push introduction check failed.");
-        }
-    }
-
-    private void OpenRelayIntroductionTip()
-    {
-        if (_isAppLocked)
-            return;
-
-        // Anchored to the account button when it is shown; otherwise the tip opens in the top right corner of the window.
-        if (WinoAccountButton.Visibility == Visibility.Visible)
-        {
-            RelayIntroductionTip.Target = WinoAccountButton;
-        }
-        else
-        {
-            RelayIntroductionTip.Target = null;
-            RelayIntroductionTip.PreferredPlacement = TeachingTipPlacementMode.TopRight;
-        }
-
-        // The colorful style's Flash glyph (amber accent), whatever icon style the user picked.
-        var isDark = ShellRoot.ActualTheme == ElementTheme.Dark;
-        RelayIntroductionTip.IconSource = new FontIconSource
-        {
-            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily(isDark
-                ? "ms-appx:///Assets/WinoIconsColor-Dark.ttf#WinoIconsColorDark"
-                : "ms-appx:///Assets/WinoIconsColor-Light.ttf#WinoIconsColorLight"),
-            Glyph = WinoIconGlyphs.GetGlyph(WinoIconGlyph.Flash)
-        };
-
-        RelayIntroductionTip.IsOpen = true;
-
-        // The tip does not take focus, so screen readers would not notice it without a notification.
-        var peer = FrameworkElementAutomationPeer.FromElement(RelayIntroductionTip)
-            ?? FrameworkElementAutomationPeer.CreatePeerForElement(RelayIntroductionTip);
-        peer?.RaiseNotificationEvent(
-            AutomationNotificationKind.Other,
-            AutomationNotificationProcessing.ImportantMostRecent,
-            $"{Translator.RelayIntroduction_TipTitle}. {Translator.RelayIntroduction_TipSubtitle}",
-            "ShellRelayIntroductionTip");
-    }
-
-    private void RelayIntroductionTipEscapeInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!RelayIntroductionTip.IsOpen)
-            return;
-
-        RelayIntroductionTip.IsOpen = false;
-        WinoApplication.Current.Services.GetRequiredService<IRelayIntroductionService>().DismissIntroduction();
-        args.Handled = true;
-    }
-
-    /// <summary>
-    /// Coming to the foreground is a moment where a stalled relay registration or socket deserves another try. The
-    /// coordinator decides whether anything is stalled and throttles repeated activations.
-    /// </summary>
-    private void OnWindowActivated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
-    {
-        if (args.WindowActivationState == Microsoft.UI.Xaml.WindowActivationState.Deactivated)
-            return;
-
-        WinoApplication.Current.Services.GetService<ISyncCoordinator>()?.RequestRelayRetry(Wino.Core.Domain.Enums.RelayRetryTrigger.Foreground);
-    }
-
-    private void AttachRelayFallbackIndicator()
-    {
-        if (RelayHealth is null)
-            return;
-
-        RelayHealth.Changed += RelayHealthChanged;
-        UpdateRelayFallbackIndicator();
-    }
-
-    private void RelayHealthChanged(object? sender, EventArgs e)
-        => DispatcherQueue.TryEnqueue(UpdateRelayFallbackIndicator);
-
-    private void UpdateRelayFallbackIndicator()
-        => RelayFallbackIndicator.Visibility = RelayHealth?.IsFallbackActive == true ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>Closing the tip ends the introduction; the Notifications page keeps the setting reachable.</summary>
-    private void RelayIntroductionTipCloseClicked(TeachingTip sender, object args)
-        => WinoApplication.Current.Services.GetRequiredService<IRelayIntroductionService>().DismissIntroduction();
-
-    private void RelayIntroductionTipActionClicked(TeachingTip sender, object args)
-    {
-        sender.IsOpen = false;
-        WinoApplication.Current.Services.GetRequiredService<IRelayIntroductionService>().DismissIntroduction();
-
-        // Settings > Notifications, which turns instant push on and shows the privacy policy when it is not accepted.
-        WinoApplication.Current.Services.GetRequiredService<INavigationService>().Navigate(
-            WinoPage.SettingsPage,
-            new SettingsPageActivationContext(WinoPage.NotificationSettingsPage, new NotificationSettingsNavigationContext(OfferInstantPush: true)));
-    }
 
     /// <summary>The button stays until the window has been opened once for the running version.</summary>
     private async Task RefreshWhatsNewButtonAsync()
@@ -745,8 +607,7 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
     {
         try
         {
-            var entitlement = await EntitlementService.GetEntitlementAsync().ConfigureAwait(false);
-            var hasAccess = entitlement.CanAccessSurfaces;
+            var hasAccess = IntelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
             var eligible = hasAccess
                 ? await LocalIntelligenceService.GetEligibleAccountsAsync().ConfigureAwait(false)
                 : [];
@@ -1009,20 +870,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         }
     }
 
-    private void PreferencesServiceChanged(object? sender, string propertyName)
-    {
-        if (propertyName != nameof(IPreferencesService.IsWinoAccountButtonHidden))
-            return;
-
-        if (DispatcherQueue.HasThreadAccess)
-        {
-            UpdateWinoAccountButtonVisibility();
-            return;
-        }
-
-        DispatcherQueue.TryEnqueue(UpdateWinoAccountButtonVisibility);
-    }
-
     private void UpdateShellTitles()
     {
         // The TitleBar's own Title/Subtitle stay unset. Rendering them ourselves is what
@@ -1044,11 +891,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
             : $"{StatePersistanceService.AppModeTitle} - {StatePersistanceService.CoreWindowTitle}";
     }
 
-    private void UpdateWinoAccountButtonVisibility()
-        => WinoAccountButton.Visibility = PreferencesService.IsWinoAccountButtonHidden
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-
     public void PrepareForClose()
     {
         if (_isPreparedForClose)
@@ -1059,7 +901,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
 
         AppWindow.Closing -= OnAppWindowClosing;
         StatePersistanceService.StatePropertyChanged -= StatePersistenceServiceChanged;
-        PreferencesService.PreferenceChanged -= PreferencesServiceChanged;
         AppLockService.StateChanged -= AppLockServiceStateChanged;
         UnregisterRecipients();
 
@@ -1298,8 +1139,6 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
 
         Closed -= OnWindowClosed;
         AppWindow.Closing -= OnAppWindowClosing;
-        if (RelayHealth is not null)
-            RelayHealth.Changed -= RelayHealthChanged;
 
         // No need to prepare for close or cleanup if the application is exiting, as the process will be terminated shortly after.
         if ((Application.Current as App)?.IsExiting == true)
@@ -1328,13 +1167,10 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         WeakReferenceMessenger.Default.Register<ApplicationThemeChanged>(this);
         WeakReferenceMessenger.Default.Register<InfoBarMessageRequested>(this);
         WeakReferenceMessenger.Default.Register<InfoBarCloseRequested>(this);
-        WeakReferenceMessenger.Default.Register<WinoAccountProfileUpdatedMessage>(this);
-        WeakReferenceMessenger.Default.Register<WinoAccountProfileDeletedMessage>(this);
         WeakReferenceMessenger.Default.Register<DailyBriefingStateChanged>(this);
         WeakReferenceMessenger.Default.Register<DailyBriefingOpenRequested>(this);
         WeakReferenceMessenger.Default.Register<IntelligenceMetadataChanged>(this);
-        WeakReferenceMessenger.Default.Register<WinoIntelligenceAccessChanged>(this);
-        WeakReferenceMessenger.Default.Register<WinoIntelligenceEntitlementChanged>(this);
+        WeakReferenceMessenger.Default.Register<IntelligenceAccessChanged>(this);
         WeakReferenceMessenger.Default.Register<WhatsNewOpened>(this);
         WeakReferenceMessenger.Default.Register<WhatsNewOpenRequested>(this);
         WeakReferenceMessenger.Default.Register<AccountSynchronizationProgressUpdatedMessage>(this);
@@ -1347,13 +1183,10 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         WeakReferenceMessenger.Default.Unregister<ApplicationThemeChanged>(this);
         WeakReferenceMessenger.Default.Unregister<InfoBarMessageRequested>(this);
         WeakReferenceMessenger.Default.Unregister<InfoBarCloseRequested>(this);
-        WeakReferenceMessenger.Default.Unregister<WinoAccountProfileUpdatedMessage>(this);
-        WeakReferenceMessenger.Default.Unregister<WinoAccountProfileDeletedMessage>(this);
         WeakReferenceMessenger.Default.Unregister<DailyBriefingStateChanged>(this);
         WeakReferenceMessenger.Default.Unregister<DailyBriefingOpenRequested>(this);
         WeakReferenceMessenger.Default.Unregister<IntelligenceMetadataChanged>(this);
-        WeakReferenceMessenger.Default.Unregister<WinoIntelligenceAccessChanged>(this);
-        WeakReferenceMessenger.Default.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        WeakReferenceMessenger.Default.Unregister<IntelligenceAccessChanged>(this);
         WeakReferenceMessenger.Default.Unregister<WhatsNewOpened>(this);
         WeakReferenceMessenger.Default.Unregister<WhatsNewOpenRequested>(this);
         WeakReferenceMessenger.Default.Unregister<AccountSynchronizationProgressUpdatedMessage>(this);
@@ -1459,135 +1292,4 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
             ShellInfoBar.IsOpen = true;
         });
     }
-
-    private int _accountPresentationVersion;
-
-    private void UpdateWinoAccountState(WinoAccount? account)
-    {
-        var isSignedIn = account != null;
-
-        WinoAccountSignedOutView.Visibility = isSignedIn ? Visibility.Collapsed : Visibility.Visible;
-        WinoAccountSignedInView.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
-
-        WinoAccountButtonPicture.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
-        WinoAccountSignedOutIcon.Visibility = isSignedIn ? Visibility.Collapsed : Visibility.Visible;
-
-        var displayName = string.IsNullOrWhiteSpace(account?.DisplayName) ? account?.Email : account.DisplayName;
-        var initials = GetInitials(displayName);
-
-        WinoAccountButtonPicture.Initials = initials;
-        WinoAccountFlyoutPicture.Initials = initials;
-        WinoAccountButtonPicture.DisplayName = displayName ?? Translator.WinoAccount_Titlebar_SignedOutTitle;
-        WinoAccountFlyoutPicture.DisplayName = displayName ?? Translator.WinoAccount_Titlebar_SignedOutTitle;
-
-        WinoAccountFlyoutNameText.Text = displayName ?? string.Empty;
-        WinoAccountFlyoutEmailText.Text = account?.Email ?? string.Empty;
-        WinoAccountButtonPicture.ProfilePicture = null;
-        WinoAccountFlyoutPicture.ProfilePicture = null;
-        var version = ++_accountPresentationVersion;
-        if (account is not null) _ = LoadWinoAccountAvatarAsync(account, version);
-    }
-
-    private async Task LoadWinoAccountAvatarAsync(WinoAccount account, int version)
-    {
-        var path = await WinoAccountProfileService.GetAvatarPathAsync(account.Id, account.AvatarRevision);
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (version != _accountPresentationVersion) return;
-            var image = Wino.Mail.WinUI.Helpers.XamlHelpers.AccountAvatarToBitmapImage(path);
-            WinoAccountButtonPicture.ProfilePicture = image;
-            WinoAccountFlyoutPicture.ProfilePicture = image;
-        });
-    }
-
-    private async void WinoAccountFlyoutOpened(object sender, object args)
-    {
-        try
-        {
-            await WinoAccountProfileService.RefreshProfileAsync();
-            var account = await WinoAccountProfileService.GetActiveAccountAsync();
-            UpdateWinoAccountState(account);
-        }
-        catch (Exception exception)
-        {
-            WinoApplication.Current.Services.GetRequiredService<IWinoLogger>().CaptureException(exception, nameof(WinoAccountFlyoutOpened));
-        }
-    }
-
-    private static string GetInitials(string? email)
-    {
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            return "W";
-        }
-
-        var localPart = email.Split('@')[0];
-        var segments = localPart
-            .Split(['.', '_', '-', ' '], StringSplitOptions.RemoveEmptyEntries)
-            .Where(segment => !string.IsNullOrWhiteSpace(segment))
-            .Take(2)
-            .ToArray();
-
-        if (segments.Length == 0)
-        {
-            return email[..1].ToUpperInvariant();
-        }
-
-        return string.Concat(segments.Select(segment => char.ToUpperInvariant(segment[0])));
-    }
-
-    private async void RegisterWinoAccountClicked(object sender, RoutedEventArgs e)
-    {
-        WinoAccountFlyout.Hide();
-        var account = await MailDialogService.ShowWinoAccountRegistrationDialogAsync();
-        if (account != null)
-        {
-            ShowInfoBarMessage(new InfoBarMessageRequested(
-                InfoBarMessageType.Success,
-                Translator.GeneralTitle_Info,
-                string.Format(Translator.WinoAccount_RegisterSuccessMessage, account.Email)));
-        }
-    }
-
-    private async void LoginWinoAccountClicked(object sender, RoutedEventArgs e)
-    {
-        WinoAccountFlyout.Hide();
-        var account = await MailDialogService.ShowWinoAccountLoginDialogAsync();
-        if (account != null)
-        {
-            ShowInfoBarMessage(new InfoBarMessageRequested(
-                InfoBarMessageType.Success,
-                Translator.GeneralTitle_Info,
-                string.Format(Translator.WinoAccount_LoginSuccessMessage, account.Email)));
-        }
-    }
-
-    private void ManageWinoAccountClicked(object sender, RoutedEventArgs e)
-    {
-        WinoAccountFlyout.Hide();
-
-        // Navigate switches the shell into Settings mode when the target is a settings-only page.
-        NavigationService.Navigate(WinoPage.WinoAccountManagementPage);
-    }
-
-    private async void SignOutWinoAccountClicked(object sender, RoutedEventArgs e)
-    {
-        var activeAccount = await WinoAccountProfileService.GetActiveAccountAsync();
-        if (activeAccount == null)
-        {
-            ShowInfoBarMessage(new InfoBarMessageRequested(
-                InfoBarMessageType.Warning,
-                Translator.GeneralTitle_Info,
-                Translator.WinoAccount_SignOut_NoAccountMessage));
-            return;
-        }
-
-        await WinoAccountProfileService.SignOutAsync();
-
-        ShowInfoBarMessage(new InfoBarMessageRequested(
-            InfoBarMessageType.Success,
-            Translator.GeneralTitle_Info,
-            string.Format(Translator.WinoAccount_SignOut_SuccessMessage, activeAccount.Email)));
-    }
-
 }

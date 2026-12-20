@@ -12,6 +12,7 @@ using Wino.Core.Domain;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models;
+using Wino.Core.Domain.Models.Ai;
 using Wino.Core.Domain.Models.Calendar;
 using Wino.Core.Domain.Models.Reader;
 using Wino.Core.Domain.Models.Settings;
@@ -977,14 +978,6 @@ public partial class PreferencesService(IConfigurationService configurationServi
         set => SetPropertyAndSave(nameof(EmailSyncIntervalMinutes), value);
     }
 
-    public SyncMethod SyncMethod
-    {
-        get => GetDefinedEnum(nameof(SyncMethod), SyncMethod.Relay);
-        set => SetPropertyAndSave(nameof(SyncMethod), value);
-    }
-
-    public bool IsSyncMethodConfigured => _configurationService.Contains(nameof(SyncMethod));
-
     public bool IsUndoSendingDraftsEnabled
     {
         get => _configurationService.Get(nameof(IsUndoSendingDraftsEnabled), true);
@@ -1050,24 +1043,6 @@ public partial class PreferencesService(IConfigurationService configurationServi
         if (changed)
         {
             HiddenApplicationModes = modes;
-        }
-    }
-
-    public bool IsStoreUpdateNotificationsEnabled
-    {
-        get => !_configurationService.Contains(Constants.StoreUpdateNotificationSuppressionKey);
-        set
-        {
-            if (value)
-            {
-                _configurationService.Remove(Constants.StoreUpdateNotificationSuppressionKey);
-            }
-            else
-            {
-                _configurationService.Set(Constants.StoreUpdateNotificationSuppressionKey, true);
-            }
-
-            OnPropertyChanged();
         }
     }
 
@@ -1395,22 +1370,41 @@ public partial class PreferencesService(IConfigurationService configurationServi
         }
     }
 
-    public bool IsWinoAccountButtonHidden
-    {
-        get => _configurationService.Get(nameof(IsWinoAccountButtonHidden), false);
-        set => SetPropertyAndSave(nameof(IsWinoAccountButtonHidden), value);
-    }
-
     public string AiDefaultTranslationLanguageCode
     {
-        get => _configurationService.Get(nameof(AiDefaultTranslationLanguageCode), "en-US");
-        set => SetPropertyAndSave(nameof(AiDefaultTranslationLanguageCode), string.IsNullOrWhiteSpace(value) ? "en-US" : value.Trim());
+        get => GetAiLanguageCode(nameof(AiDefaultTranslationLanguageCode));
+        set => SetPropertyAndSave(nameof(AiDefaultTranslationLanguageCode), string.IsNullOrWhiteSpace(value) ? GetDisplayAiLanguageCode() : value.Trim());
     }
 
     public string AiSummarizeLanguageCode
     {
-        get => _configurationService.Get(nameof(AiSummarizeLanguageCode), "en-US");
-        set => SetPropertyAndSave(nameof(AiSummarizeLanguageCode), string.IsNullOrWhiteSpace(value) ? "en-US" : value.Trim());
+        get => GetAiLanguageCode(nameof(AiSummarizeLanguageCode));
+        set => SetPropertyAndSave(nameof(AiSummarizeLanguageCode), string.IsNullOrWhiteSpace(value) ? GetDisplayAiLanguageCode() : value.Trim());
+    }
+
+    public Guid? AiTranslationProviderId
+    {
+        get => Guid.TryParse(_configurationService.Get<string?>(nameof(AiTranslationProviderId), null), out var id) && id != Guid.Empty ? id : null;
+        set => SetPropertyAndSave(nameof(AiTranslationProviderId), value is { } id && id != Guid.Empty ? id.ToString("D") : string.Empty);
+    }
+
+    public bool IsKeySentencesEnabled
+    {
+        get => _configurationService.Get(nameof(IsKeySentencesEnabled), true);
+        set => SetPropertyAndSave(nameof(IsKeySentencesEnabled), value);
+    }
+
+    private string GetAiLanguageCode(string key)
+        => _configurationService.Get<string>(key, null) is { Length: > 0 } stored ? stored : GetDisplayAiLanguageCode();
+
+    /// <summary>Until the user picks one, summaries and translations use the app's display language when the AI list has it.</summary>
+    private static string GetDisplayAiLanguageCode()
+    {
+        var display = CultureInfo.DefaultThreadCurrentUICulture ?? CultureInfo.CurrentUICulture;
+        var codes = AiActionCatalog.GetTranslateLanguageOptions().Select(static option => option.Code).ToList();
+        return codes.Find(code => string.Equals(code, display.Name, StringComparison.OrdinalIgnoreCase))
+               ?? codes.Find(code => code.StartsWith(display.TwoLetterISOLanguageName + "-", StringComparison.OrdinalIgnoreCase))
+               ?? "en-US";
     }
 
     public CalendarSettings GetCurrentCalendarSettings()

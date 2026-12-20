@@ -38,7 +38,7 @@ public partial class WinoIntelligenceManagementPageViewModel
         catch (OperationCanceledException) { }
         catch (Exception)
         {
-            await ExecuteUIThread(() => ApplyErrorStatus(Translator.WinoAccount_Management_LoadFailed));
+            await ExecuteUIThread(() => ApplyErrorStatus(Translator.SemanticIndex_NotReady));
         }
     }
 }

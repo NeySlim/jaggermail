@@ -124,7 +124,7 @@ public class FolderService : BaseDatabaseService, IFolderService
                      .FirstOrDefaultAsync(a => a.MailAccountId == accountId && a.RemoteFolderId == remoteFolderId);
 
     /// <summary>
-    /// Applies a pending Wino Account folder layout to a folder that has just arrived from a synchronizer,
+    /// Applies a pending backup folder layout to a folder that has just arrived from a synchronizer,
     /// then deletes the override so it is never applied twice.
     /// </summary>
     private async Task ApplyPendingFolderConfigurationAsync(MailItemFolder folder)
@@ -1206,7 +1206,7 @@ public class FolderService : BaseDatabaseService, IFolderService
                 folder.IsSynchronizationEnabled = isSynchronizationEnabled;
             }
 
-            // A Wino Account import may have parked a navigation layout for this folder before it existed.
+            // A backup import may have parked a navigation layout for this folder before it existed.
             await ApplyPendingFolderConfigurationAsync(folder).ConfigureAwait(false);
 
             _logger.Debug("Inserting folder {Id} - {FolderName}", folder.Id, folder.FolderName, folder.MailAccountId);

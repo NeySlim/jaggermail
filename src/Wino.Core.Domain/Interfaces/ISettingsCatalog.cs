@@ -9,17 +9,17 @@ namespace Wino.Core.Domain.Interfaces;
 /// The Settings page list for the native heads (the Mac sidebar, the iOS and Android root lists). Groups, order,
 /// titles and glyphs come from <see cref="SettingsNavigationInfoProvider"/>, the source of the Windows settings pane, so
 /// every platform lists the same pages in the same places; visibility follows <see cref="SettingsPageAvailability"/>
-/// with the container's <see cref="IPlatformCapabilities"/> and the Wino Intelligence entitlement. The pure page
+/// with the container's <see cref="IPlatformCapabilities"/> and the available <see cref="IntelligenceFeatures"/>. The pure page
 /// lookups (title, root page, glyph, group) are on the static <see cref="SettingsCatalog"/>.
 /// </summary>
 public interface ISettingsCatalog
 {
     IPlatformCapabilities Capabilities { get; }
 
-    /// <summary>Read from the current entitlement whenever it is asked.</summary>
-    bool CanAccessIntelligence { get; }
-
-    /// <summary>The Windows home grid is replaced by the list itself; every other page follows the shared availability rule.</summary>
+    /// <summary>
+    /// The Windows home grid is replaced by the list itself; every other page follows the shared availability rule. The
+    /// classification pages also need <see cref="IntelligenceFeatures.Classification"/>, the voice pages <see cref="IntelligenceFeatures.Assistant"/>.
+    /// </summary>
     bool IsVisible(WinoPage page);
 
     /// <summary>The list in the Windows pane order, with a header row before each titled group (the Mac sidebar shape).</summary>

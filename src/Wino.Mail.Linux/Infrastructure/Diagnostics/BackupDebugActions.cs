@@ -35,7 +35,7 @@ internal static class BackupDebugActions
             {
                 var password = (await File.ReadAllTextAsync(parts[2])).TrimEnd('\n', '\r');
                 var appearance = provider.GetRequiredService<AppearanceSnapshotService>();
-                var result = await provider.GetRequiredService<IWinoAccountDataSyncService>().ExportToFileAsync(
+                var result = await provider.GetRequiredService<IBackupService>().ExportToFileAsync(
                     new() { Appearance = appearance.Capture() }, _ => Task.FromResult<string?>(password));
                 await File.WriteAllBytesAsync(parts[1], result.Content);
                 var export = result.ExportResult;
@@ -48,13 +48,13 @@ internal static class BackupDebugActions
                 var password = (await File.ReadAllTextAsync(parts[2])).TrimEnd('\n', '\r');
                 var bytes = await File.ReadAllBytesAsync(parts[1]);
                 var asked = 0;
-                Task<string?> Prompt(SyncSnapshotSecretRequest request)
+                Task<string?> Prompt(BackupPassphraseRequest request)
                 {
                     asked++;
                     Serilog.Log.Information("Debug action: backup password asked (rejected {Rejected}).", request.WasRejected);
                     return Task.FromResult<string?>(request.WasRejected && asked > 2 ? null : password);
                 }
-                var result = await provider.GetRequiredService<IWinoAccountDataSyncService>().ImportFromFileAsync(bytes, Prompt);
+                var result = await provider.GetRequiredService<IBackupService>().ImportFromFileAsync(bytes, Prompt);
                 if (result.Appearance is { } snapshot)
                 {
                     var appearance = provider.GetRequiredService<AppearanceSnapshotService>();
@@ -68,11 +68,11 @@ internal static class BackupDebugActions
             {
                 var request = parts[1] switch
                 {
-                    "new" => new SyncSnapshotSecretRequest(IsPassphrase: true, WasRejected: false, IsNewBackup: true),
-                    "rejected" => new SyncSnapshotSecretRequest(IsPassphrase: true, WasRejected: true),
-                    _ => new SyncSnapshotSecretRequest(IsPassphrase: true, WasRejected: false),
+                    "new" => new BackupPassphraseRequest(WasRejected: false, IsNewBackup: true),
+                    "rejected" => new BackupPassphraseRequest(WasRejected: true),
+                    _ => new BackupPassphraseRequest(WasRejected: false),
                 };
-                var answer = await provider.GetRequiredService<IMailDialogService>().ShowWinoAccountSyncSecretDialogAsync(request);
+                var answer = await provider.GetRequiredService<IMailDialogService>().ShowBackupPassphraseDialogAsync(request);
                 Serilog.Log.Information("Debug action: backup secret {State}, length {Length}.", answer is null ? "cancelled" : "answered", answer?.Length ?? 0);
                 break;
             }

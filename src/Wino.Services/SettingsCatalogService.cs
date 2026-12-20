@@ -9,15 +9,21 @@ using Wino.Core.Domain.Models.Settings;
 
 namespace Wino.Services;
 
-public sealed class SettingsCatalogService(IPlatformCapabilities capabilities, IWinoAccountIntelligenceSnapshotService entitlement) : ISettingsCatalog
+public sealed class SettingsCatalogService(IPlatformCapabilities capabilities, IIntelligenceAccessService intelligence) : ISettingsCatalog
 {
     public IPlatformCapabilities Capabilities { get; } = capabilities;
 
-    public bool CanAccessIntelligence => entitlement.CurrentEntitlement.CanAccessSurfaces;
-
     public bool IsVisible(WinoPage page)
         => page is not (WinoPage.SettingOptionsPage or WinoPage.SettingsPage)
-            && SettingsPageAvailability.IsAvailable(page, Capabilities);
+            && SettingsPageAvailability.IsAvailable(page, Capabilities)
+            && intelligence.IsAvailable(RequiredIntelligence(page));
+
+    private static IntelligenceFeatures RequiredIntelligence(WinoPage page) => page switch
+    {
+        WinoPage.IntelligenceCoveragePage or WinoPage.MailClassificationPage or WinoPage.WinoIntelligenceManagementPage => IntelligenceFeatures.Classification,
+        WinoPage.VoiceControlSettingsPage or WinoPage.VoiceBrainPage => IntelligenceFeatures.Assistant,
+        _ => IntelligenceFeatures.None
+    };
 
     public List<SettingsCatalogEntry> GetEntries()
     {
@@ -68,7 +74,6 @@ public sealed class SettingsCatalogService(IPlatformCapabilities capabilities, I
 
     public string Description(WinoPage page)
     {
-        if (page == WinoPage.WinoIntelligenceManagementPage) return Translator.SemanticIndex_PageDescription;
         if (page == WinoPage.IntelligenceCoveragePage) return Translator.SemanticIndex_CoverageEditorPageDescription;
         if (page == WinoPage.RemoteContentRulesPage) return Translator.RemoteContentRules_Description;
         if (page == WinoPage.VoiceBrainPage) return Translator.VoiceBrain_Description;

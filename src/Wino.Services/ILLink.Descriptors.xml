@@ -31,6 +31,5 @@
     <type fullname="Wino.Core.Domain.Entities.Shared.MailAccountPreferences" preserve="all" />
     <type fullname="Wino.Core.Domain.Entities.Shared.Thumbnail" preserve="all" />
     <type fullname="Wino.Core.Domain.Entities.Shared.BrandIndicatorDomain" preserve="all" />
-    <type fullname="Wino.Core.Domain.Entities.Shared.WinoAccount" preserve="all" />
   </assembly>
 </linker>

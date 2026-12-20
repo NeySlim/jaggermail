@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Interfaces;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Services;
 
@@ -33,8 +34,8 @@ public class SignatureService(IDatabaseService databaseService, IMessenger messe
             Id = Guid.NewGuid(),
             MailAccountId = accountId,
             // TODO: Should be translated?
-            Name = "Wino Default Signature",
-            HtmlBody = $@"<p>Sent from <a href=""https://github.com/bkaankose/Wino-Mail/"">Wino Mail</a> for {appMetadataService.PlatformDisplayName}</p>"
+            Name = $"{ForkBranding.Mail} Default Signature",
+            HtmlBody = $"<p>Sent from {ForkBranding.Mail} for {appMetadataService.PlatformDisplayName}</p>"
         };
 
         await Connection.InsertAsync(defaultSignature, typeof(AccountSignature));

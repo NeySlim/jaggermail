@@ -80,11 +80,6 @@ public interface INotificationBuilder
     /// <summary>Shows the reminder of a task that fell due. Platforms that do not deliver task reminders yet keep the default no-op.</summary>
     Task CreateTaskReminderNotificationAsync(AccountTask task) => Task.CompletedTask;
 
-    /// <summary>
-    /// Shows that a WinoRelay test push reached this device. Platforms without a push channel keep the default no-op.
-    /// </summary>
-    Task CreateLiveNotificationsTestNotificationAsync() => Task.CompletedTask;
-
     /// <summary>Shows that nobody replied to a sent message by its reminder time. Platforms without it keep the default no-op.</summary>
     Task CreateMailFollowUpNotificationAsync(Guid mailUniqueId, string tag) => Task.CompletedTask;
 }

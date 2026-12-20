@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
@@ -15,6 +16,7 @@ using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Extensions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Misc;
@@ -67,6 +69,27 @@ public sealed partial class AgentPlanExecutor
     ];
 
     // ---- targets -------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The mails a changing step will act on, found exactly as <see cref="ExecuteAsync"/> finds them, newest first (oldest
+    /// first for an "oldest" query): the runtime freezes them into the plan before the user confirms it.
+    /// </summary>
+    public async Task<IReadOnlyList<ItemRef>> FindMailsAsync(Guid? accountId, MailQuery query, AgentAction action, int max, CancellationToken ct)
+    {
+        var run = new PlanRun(new ResolvedPlan(Guid.Empty, [], null, 1, false));
+        IEnumerable<MailCopy> mails = await FetchMailsAsync(accountId, query, action, run, ct).ConfigureAwait(false);
+        // Sending skips drafts that only exist on this device, as SendDraftsAsync does: the plan lists only what can be sent.
+        if (action == AgentAction.SendDrafts)
+            mails = mails.Where(static mail => mail.IsDraft && !mail.IsLocalDraft);
+        return Refs(mails.Take(Math.Max(0, max) + 1));
+    }
+
+    /// <summary>The mails of <paramref name="items"/> that a delete removes for good, by the same rules the request processor applies.</summary>
+    public async Task<int> CountDeletedForGoodAsync(IReadOnlyList<ItemRef> items, CancellationToken ct)
+    {
+        var mails = await LoadMailsAsync(items, ct).ConfigureAwait(false);
+        return mails.Count(static mail => mail.IsDraft || WinoRequestProcessor.DeletesPermanently(mail));
+    }
 
     /// <summary>The mails a step acts on, read once per step: its query, its items, or the result of the step it chains to.</summary>
     private async Task<List<MailCopy>> ResolveMailsAsync(ResolvedStep step, PlanRun run, CancellationToken ct)
@@ -144,6 +167,35 @@ public sealed partial class AgentPlanExecutor
         if (accountId is Guid one)
             accounts = accounts.Where(account => account.Id == one).ToList();
 
+        // The database ignores case for ASCII letters only, so "reunion" or "Réunion" miss "RÉUNION" and "élodie" misses
+        // "Élodie": it reads with a pattern where each letter that may carry an accent stands for any one character, and
+        // only the mails that hold the text, accents and case ignored, are kept.
+        var text = Clean(query.Text);
+        var pattern = AccentBlindPattern(text);
+        var found = pattern is null
+            ? await FetchMatchingAsync(accounts, query, action, null, ct).ConfigureAwait(false)
+            : await FetchMatchingAsync(accounts, query with { Text = pattern }, action, mail => HoldsText(mail, text), ct).ConfigureAwait(false);
+        if (found.Count > 0 && pattern is not null)
+            run.LooserText[text] = SearchTextFor(found, text);
+        if (found.Count > 0 || text.Length == 0)
+            return found;
+
+        // No mail holds the text: look for each of its words on its own, singular or plural, so "factures" finds
+        // "Facture 4471" and "contrat maintenance" finds "Contrat de maintenance".
+        if (LooserWords(text) is { } looser)
+        {
+            var anchor = AccentBlindPattern(looser.Anchor) ?? looser.Anchor;
+            found = await FetchMatchingAsync(accounts, query with { Text = anchor }, action, mail => HasEveryWord(mail, looser.Stems), ct).ConfigureAwait(false);
+            if (found.Count > 0)
+                run.LooserText[text] = SearchTextFor(found, looser.Anchor);
+        }
+
+        return found;
+    }
+
+    /// <param name="keep">When set, only the mails it accepts are kept, page by page, so a broad pattern never holds a whole folder.</param>
+    private async Task<List<MailCopy>> FetchMatchingAsync(IReadOnlyList<MailAccount> accounts, MailQuery query, AgentAction action, Func<MailCopy, bool>? keep, CancellationToken ct)
+    {
         var mails = new List<MailCopy>();
         foreach (var account in accounts)
         {
@@ -155,7 +207,7 @@ public sealed partial class AgentPlanExecutor
                     continue;
 
                 var options = CreateOptions(folders, query, action);
-                mails.AddRange(await FetchPagesAsync(options, ct).ConfigureAwait(false));
+                mails.AddRange(await FetchPagesAsync(options, keep, ct).ConfigureAwait(false));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -235,7 +287,7 @@ public sealed partial class AgentPlanExecutor
         };
     }
 
-    private async Task<List<MailCopy>> FetchPagesAsync(MailListInitializationOptions options, CancellationToken ct)
+    private async Task<List<MailCopy>> FetchPagesAsync(MailListInitializationOptions options, Func<MailCopy, bool>? keep, CancellationToken ct)
     {
         var mails = new List<MailCopy>();
         MailFetchCursor? cursor = null;
@@ -245,7 +297,7 @@ public sealed partial class AgentPlanExecutor
             var page = cursor is null
                 ? await mailService.FetchMailPageAsync(options, cancellationToken: ct).ConfigureAwait(false)
                 : await mailService.FetchMailPageAsync(options, cursor, ct).ConfigureAwait(false);
-            mails.AddRange(page.Items);
+            mails.AddRange(keep is null ? page.Items : page.Items.Where(keep));
             if (!page.HasMore || page.NextCursor is null)
                 break;
 
@@ -272,6 +324,138 @@ public sealed partial class AgentPlanExecutor
             || (!string.IsNullOrWhiteSpace(query.SenderWords) && FitsWords(query.SenderWords, mail.FromName, address));
 
         return query.Negated ? !matches : matches;
+    }
+
+    /// <summary>
+    /// The words of a search text reduced to their stems, with the longest one as the text the mail list query looks for.
+    /// Null when there is nothing looser to try: no word, or one word that is already its own stem.
+    /// </summary>
+    private static (string Anchor, IReadOnlyList<string> Stems)? LooserWords(string? text)
+    {
+        var words = WordsOf(text);
+        if (words.Count == 0)
+            return null;
+
+        var stems = words.Select(Stem).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (words.Count == 1 && string.Equals(stems[0], words[0], StringComparison.Ordinal))
+            return null;
+
+        var anchor = stems.MaxBy(static stem => stem.Length)!;
+        return anchor.Length >= 3 ? (anchor, stems) : null;
+    }
+
+    /// <summary>Whether every stem is a whole word, singular or plural, of the mail's subject, preview or sender name.</summary>
+    private static bool HasEveryWord(MailCopy mail, IReadOnlyList<string> stems)
+    {
+        var words = WordsOf(mail.Subject).Concat(WordsOf(mail.PreviewText)).Concat(WordsOf(mail.FromName)).Select(Stem).ToList();
+        return stems.All(stem => words.Any(word => SameText(word, stem)));
+    }
+
+    /// <summary>Whether the mail's subject, preview, sender name or address holds the text, accents and case ignored.</summary>
+    private static bool HoldsText(MailCopy mail, string text)
+        => Fits(mail.Subject, text) || Fits(mail.PreviewText, text) || Fits(mail.FromName, text) || Fits(mail.FromAddress, text);
+
+    /// <summary>
+    /// The text with every letter that may carry an accent (any letter outside ASCII, and a, c, e, i, o, u, y) as the
+    /// database's one-character wildcard. Null when no letter changed, or when fewer than two other characters are left:
+    /// such a pattern would match nearly every mail.
+    /// </summary>
+    private static string? AccentBlindPattern(string text)
+    {
+        var pattern = new StringBuilder(text.Length);
+        var kept = 0;
+        var changed = false;
+        foreach (var ch in text.Normalize(NormalizationForm.FormC))
+        {
+            if (char.IsLetter(ch) && (ch > '\u007f' || "aceiouy".Contains(char.ToLowerInvariant(ch))))
+            {
+                pattern.Append('_');
+                changed = true;
+            }
+            else
+            {
+                pattern.Append(ch);
+                if (!char.IsWhiteSpace(ch))
+                    kept++;
+            }
+        }
+
+        return changed && kept >= 2 ? pattern.ToString() : null;
+    }
+
+    /// <summary>
+    /// The text the mail list's own search finds these mails with: the text as the mails write it, with the database's
+    /// one-character wildcard where they write it differently beyond ASCII case ("Réunion" and "RÉUNION" give "R_union").
+    /// </summary>
+    private static string SearchTextFor(IEnumerable<MailCopy> mails, string text)
+    {
+        string? merged = null;
+        foreach (var mail in mails)
+        {
+            foreach (var field in new[] { mail.Subject, mail.PreviewText, mail.FromName, mail.FromAddress })
+            {
+                if (string.IsNullOrEmpty(field))
+                    continue;
+
+                var at = CultureInfo.InvariantCulture.CompareInfo.IndexOf(field, text, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace, out var length);
+                if (at < 0)
+                    continue;
+
+                var written = field.Substring(at, length);
+                merged = merged is null ? written : MergeSpellings(merged, written);
+            }
+        }
+
+        return merged ?? text;
+    }
+
+    private static string MergeSpellings(string merged, string written)
+    {
+        if (merged.Length != written.Length)
+            return merged;
+
+        var chars = merged.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            var same = chars[i] == written[i] || (char.IsAscii(chars[i]) && char.IsAscii(written[i]) && char.ToLowerInvariant(chars[i]) == char.ToLowerInvariant(written[i]));
+            if (!same)
+                chars[i] = '_';
+        }
+
+        return new string(chars);
+    }
+
+    private static List<string> WordsOf(string? text)
+    {
+        var words = new List<string>();
+        if (string.IsNullOrWhiteSpace(text))
+            return words;
+
+        var start = -1;
+        for (var i = 0; i <= text.Length; i++)
+        {
+            var inWord = i < text.Length && char.IsLetterOrDigit(text[i]);
+            if (inWord && start < 0)
+                start = i;
+            else if (!inWord && start >= 0)
+            {
+                words.Add(text[start..i]);
+                start = -1;
+            }
+        }
+
+        return words;
+    }
+
+    /// <summary>A word without its plural ending: a final "s" or "x" of a word of four letters or more ("factures", "bureaux"), never "ss".</summary>
+    private static string Stem(string word)
+    {
+        if (word.Length < 4)
+            return word;
+
+        var last = char.ToLowerInvariant(word[^1]);
+        var plural = last == 'x' || (last == 's' && char.ToLowerInvariant(word[^2]) != 's');
+        return plural ? word[..^1] : word;
     }
 
     private static bool DomainMatches(string domain, string wanted)
@@ -467,7 +651,8 @@ public sealed partial class AgentPlanExecutor
         var singleSender = query.SenderAddresses.Count == 1 && query.SenderDomains.Count == 0 && !query.Negated ? query.SenderAddresses[0] : string.Empty;
 
         var criteria = new MailSearchCriteria(
-            Clean(query.Text),
+            // The search opens with the text the mail list finds the same mails with: as the mails write it, accents included.
+            run.LooserText.GetValueOrDefault(Clean(query.Text), Clean(query.Text)),
             SearchMode.Local,
             query.FolderIds.Count > 0 ? MailSearchScope.CurrentFolder : MailSearchScope.AllFolders,
             MailSearchReach.DownloadedOnly,
@@ -562,8 +747,8 @@ public sealed partial class AgentPlanExecutor
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Log.Warning(ex, "Wino Intelligence could not analyze a mail for an assistant step.");
-                error ??= WinoAccountApiErrorTranslator.Translate(ex.Message);
+                Log.Warning(ex, "A mail could not be analyzed for an assistant step.");
+                error ??= ex is IntelligenceNotConfiguredException ? Translator.Intelligence_NotConfigured : Translator.Intelligence_RequestFailed;
             }
         }
 

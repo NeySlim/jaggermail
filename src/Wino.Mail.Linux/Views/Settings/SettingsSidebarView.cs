@@ -97,7 +97,7 @@ internal sealed class SettingsSidebarView : IDisposable
         set => _search.SetText(value);
     }
 
-    /// <summary>Re-reads the catalog (language, entitlement, search text) and keeps the selected page.</summary>
+    /// <summary>Re-reads the catalog (language, intelligence access, search text) and keeps the selected page.</summary>
     public void Reload()
     {
         _applying = true;

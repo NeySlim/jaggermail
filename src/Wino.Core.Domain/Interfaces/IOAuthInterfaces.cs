@@ -20,7 +20,7 @@ public interface IOAuthTokenStore
 
 /// <summary>
 /// Opens the system browser for an OAuth authorization request and returns the <see cref="OAuthRedirect.CustomSchemeRedirectUri"/>
-/// callback. Kept apart from <see cref="IWinoAccountBrowserAuthBroker"/> so Wino Account sign-in never receives an OAuth callback.
+/// callback.
 /// Throws <see cref="OperationCanceledException"/> when the user closes the browser surface or the token is cancelled,
 /// and <see cref="Exceptions.OAuthSignInException"/> with AnotherSignInInProgress when a browser sign-in is already waiting.
 /// </summary>

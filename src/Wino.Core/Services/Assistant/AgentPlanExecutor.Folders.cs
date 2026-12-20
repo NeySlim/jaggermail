@@ -52,6 +52,15 @@ public sealed partial class AgentPlanExecutor
                 return Done(step, touched, string.Format(CultureInfo.CurrentCulture, Translator.VoiceResult_FolderMarkedRead, name));
 
             case AgentAction.EmptyFolder:
+                // The user confirmed emptying the mails the plan counted: a mail that arrived since then is not deleted
+                // for good unseen. The folder is left as it is and the user asks again.
+                if (step.EstimatedCount is { } confirmed)
+                {
+                    var now = await FindMailsAsync(folder.MailAccountId, MailQuery.Empty with { FolderIds = [folder.Id], AllFolders = false }, step.Action, confirmed, ct).ConfigureAwait(false);
+                    if (now.Count > confirmed)
+                        return Failed(step, string.Format(CultureInfo.CurrentCulture, Translator.AssistantResult_FolderChanged, name));
+                }
+
                 if (RefusalReason(await requestDelegator.ExecuteAsync(new FolderOperationPreperationRequest(FolderOperation.Empty, folder)).ConfigureAwait(false)) is { } emptyRefusal)
                     return Failed(step, emptyRefusal);
 

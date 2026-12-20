@@ -18,36 +18,29 @@ using Wino.Core.Domain.Models.Voice;
 using Wino.Core.Domain.Messaging.Client.Navigation;
 using Wino.Core.Domain.Messaging.Client.Shell;
 using Wino.Core.Domain.Messaging.UI;
+using Wino.Mail.ViewModels.Voice;
 
 namespace Wino.Mail.ViewModels.Common;
-
-/// <summary>Who may use voice control: it needs a Wino Account with Wino Intelligence.</summary>
-public enum VoiceControlAccess
-{
-    SignedOut,
-    NotSubscribed,
-    Available
-}
 
 /// <summary>A microphone choice. An empty <see cref="Id"/> follows the system default.</summary>
 public sealed record MicrophoneOption(string Id, string DisplayName);
 
 /// <summary>
-/// Settings › Voice Control. Without Wino Intelligence it only introduces the feature; with it, it chooses the
-/// microphone, the bubble position and whether voice control is on. The global shortcut stays in the Windows
-/// page because it registers a system hotkey there.
+/// Settings › Wino Assistant: whether the assistant is shown, the bubble position, the link to what it remembers, and
+/// the sentence that says which provider gets the requests (the provider and the agreement are chosen on the Wino
+/// Intelligence page). The shortcuts are set in each platform's page because they register system shortcuts there. The
+/// microphone part exists only while <see cref="AssistantDictation.IsAvailable"/>.
 /// </summary>
 public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
     IRecipient<PreferenceChangedMessage>,
-    IRecipient<WinoIntelligenceEntitlementChanged>
+    IRecipient<IntelligenceAccessChanged>,
+    IRecipient<AssistantProviderStateChanged>
 {
     private readonly IMicrophoneService _microphoneService;
-    private readonly IWinoAccountIntelligenceSnapshotService _entitlementService;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
     private readonly IMailDialogService _dialogService;
-    private readonly IWinoAccountProfileService _profileService;
-    private readonly IWinoBillingService _billingService;
+    private readonly IAssistantProviderService _assistantProvider;
     private readonly SemaphoreSlim _monitorGate = new(1, 1);
-    private CancellationTokenSource? _checkoutWatch;
     private IDisposable? _levelMonitor;
     private CancellationTokenSource? _monitorCancellation;
     private bool _isActive;
@@ -58,35 +51,46 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         IMessenger messenger,
         IPreferencesService preferencesService,
         IMicrophoneService microphoneService,
-        IWinoAccountIntelligenceSnapshotService entitlementService,
+        IIntelligenceAccessService intelligenceAccess,
         IMailDialogService dialogService,
-        IWinoAccountProfileService profileService,
-        IWinoBillingService billingService) : base(messenger)
+        IAssistantProviderService assistantProvider) : base(messenger)
     {
         PreferencesService = preferencesService;
-        _dialogService = dialogService;
-        _profileService = profileService;
-        _billingService = billingService;
         _microphoneService = microphoneService;
-        _entitlementService = entitlementService;
-        Access = ToAccess(entitlementService.CurrentEntitlement);
+        _intelligenceAccess = intelligenceAccess;
+        _dialogService = dialogService;
+        _assistantProvider = assistantProvider;
+        IsAvailable = intelligenceAccess.IsAvailable(IntelligenceFeatures.Assistant);
+        AssistantStatusText = assistantProvider.State.StatusText;
     }
 
     [RelayCommand]
     private void OpenVoiceBrain() => Navigate(WinoPage.VoiceBrainPage);
+
+    /// <summary>Opens the Wino Intelligence page, where the assistant's provider and agreement are chosen or withdrawn.</summary>
+    [RelayCommand]
+    private void OpenAssistantProvider() => Messenger.Send(new SettingsRootNavigationRequested(WinoPage.WinoIntelligencePage));
+
+    /// <summary>
+    /// Where the assistant stands and which provider gets the requests ("Wino Assistant sends your requests to …"), or
+    /// why it is off. Shown at the top of the page, also when <see cref="IsAvailable"/> is false instead of an empty page.
+    /// </summary>
+    [ObservableProperty]
+    public partial string AssistantStatusText { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The microphone card and the voice shortcut are shown only when this is true
+    /// (<see cref="AssistantDictation.IsAvailable"/>): requests are typed in this version.
+    /// </summary>
+    public bool IsVoiceInputVisible => AssistantDictation.IsAvailable;
 
     public IPreferencesService PreferencesService { get; }
 
     public ObservableCollection<MicrophoneOption> Microphones { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSignedOut), nameof(IsNotSubscribed), nameof(IsLocked), nameof(IsAvailable))]
-    public partial VoiceControlAccess Access { get; set; }
-
-    public bool IsSignedOut => Access == VoiceControlAccess.SignedOut;
-    public bool IsNotSubscribed => Access == VoiceControlAccess.NotSubscribed;
-    public bool IsLocked => Access != VoiceControlAccess.Available;
-    public bool IsAvailable => Access == VoiceControlAccess.Available;
+    [NotifyPropertyChangedFor(nameof(HasMicrophoneProblem))]
+    public partial bool IsAvailable { get; set; }
 
     [ObservableProperty]
     public partial MicrophoneOption? SelectedMicrophone { get; set; }
@@ -106,7 +110,7 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
     [NotifyPropertyChangedFor(nameof(HasMicrophoneProblem), nameof(MicrophoneProblemMessage), nameof(IsMicrophoneAccessDenied))]
     public partial MicrophoneAccess MicrophoneAccess { get; set; } = MicrophoneAccess.Allowed;
 
-    public bool HasMicrophoneProblem => IsAvailable && IsVoiceControlEnabled && MicrophoneAccess != MicrophoneAccess.Allowed;
+    public bool HasMicrophoneProblem => IsVoiceInputVisible && IsAvailable && IsVoiceControlEnabled && MicrophoneAccess != MicrophoneAccess.Allowed;
 
     public bool IsMicrophoneAccessDenied => MicrophoneAccess == MicrophoneAccess.Denied;
 
@@ -133,7 +137,8 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
     }
 
     /// <summary>
-    /// Runs voice plans without Yes. Turning it on asks first; risky steps keep their second confirmation either way.
+    /// Retired: the bubble no longer reads it. A plan that only shows something always runs at once, and a plan that
+    /// changes, sends or deletes always waits for Yes. Kept only until the views drop their switch; then delete it.
     /// </summary>
     public bool IsAutoConfirmEnabled
     {
@@ -192,8 +197,7 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         base.OnNavigatedTo(mode, parameters);
 
         _isActive = true;
-        ApplyAccess(Access);
-        _ = RefreshAccessAsync();
+        ApplyAccess(_intelligenceAccess.IsAvailable(IntelligenceFeatures.Assistant));
     }
 
     public override void OnNavigatedFrom(NavigationMode mode, object? parameters)
@@ -201,7 +205,6 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         base.OnNavigatedFrom(mode, parameters);
 
         _isActive = false;
-        _checkoutWatch?.Cancel();
         WatchMicrophones(false);
         IsTestingMicrophone = false;
         _ = StopLevelMonitorAsync();
@@ -212,7 +215,8 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         base.RegisterRecipients();
 
         Messenger.Register<PreferenceChangedMessage>(this);
-        Messenger.Register<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Register<IntelligenceAccessChanged>(this);
+        Messenger.Register<AssistantProviderStateChanged>(this);
     }
 
     protected override void UnregisterRecipients()
@@ -220,8 +224,12 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         base.UnregisterRecipients();
 
         Messenger.Unregister<PreferenceChangedMessage>(this);
-        Messenger.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Unregister<IntelligenceAccessChanged>(this);
+        Messenger.Unregister<AssistantProviderStateChanged>(this);
     }
+
+    public void Receive(AssistantProviderStateChanged message)
+        => _ = ExecuteUIThread(() => AssistantStatusText = message.State.StatusText);
 
     public void Receive(PreferenceChangedMessage message)
     {
@@ -240,8 +248,8 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         }
     }
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
-        => _ = ExecuteUIThread(() => ApplyAccess(ToAccess(message.Entitlement)));
+    public void Receive(IntelligenceAccessChanged message)
+        => _ = ExecuteUIThread(() => ApplyAccess(message.Available.HasFlag(IntelligenceFeatures.Assistant)));
 
     partial void OnSelectedMicrophoneChanged(MicrophoneOption? value)
     {
@@ -263,88 +271,16 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
             _ = StopLevelMonitorAsync();
     }
 
-    [RelayCommand]
-    private async Task GetWinoIntelligenceAsync()
-    {
-        var outcome = await WinoIntelligenceCheckout.StartAsync(_profileService, _dialogService, _billingService, _entitlementService);
-
-        if (outcome == WinoIntelligenceCheckoutOutcome.AlreadySubscribed)
-        {
-            await RefreshAccessAsync();
-            return;
-        }
-
-        if (outcome != WinoIntelligenceCheckoutOutcome.CheckoutOpened)
-            return;
-
-        _dialogService.InfoBarMessage(Translator.GeneralTitle_Info,
-                                      Translator.VoiceControlSettings_CheckoutOpened,
-                                      InfoBarMessageType.Information);
-        _ = WatchCheckoutAsync();
-    }
-
-    [RelayCommand]
-    private void SeeWhatsIncluded() => Navigate(WinoPage.WinoIntelligencePage);
-
-    /// <summary>Polls the entitlement while the page is open so it unlocks once Stripe confirms the purchase.</summary>
-    private async Task WatchCheckoutAsync()
-    {
-        _checkoutWatch?.Cancel();
-        var watch = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-        _checkoutWatch = watch;
-
-        try
-        {
-            while (!watch.IsCancellationRequested)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(10), watch.Token).ConfigureAwait(false);
-                var entitlement = await _entitlementService.RefreshEntitlementAsync(watch.Token).ConfigureAwait(false);
-                if (entitlement.CanAccessSurfaces)
-                {
-                    await ExecuteUIThread(() => ApplyAccess(VoiceControlAccess.Available));
-                    return;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Could not refresh the Wino Intelligence entitlement after checkout.");
-        }
-        finally
-        {
-            // Not disposed: OnNavigatedFrom may cancel it from the UI thread at the same moment.
-            if (ReferenceEquals(_checkoutWatch, watch))
-                _checkoutWatch = null;
-        }
-    }
-
     private void Navigate(WinoPage page)
         => Messenger.Send(new BreadcrumbNavigationRequested(SettingsCatalog.Title(page), page));
 
-    private async Task RefreshAccessAsync()
+    // Microphones are only read while dictation exists and the assistant is available.
+    private void ApplyAccess(bool isAvailable)
     {
-        try
-        {
-            var entitlement = await _entitlementService.GetEntitlementAsync().ConfigureAwait(false);
-            await ExecuteUIThread(() => ApplyAccess(ToAccess(entitlement)));
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Could not read the Wino Intelligence entitlement for voice control.");
-            await ExecuteUIThread(() => ApplyAccess(Access));
-        }
-    }
+        IsAvailable = isAvailable;
+        AssistantStatusText = _assistantProvider.State.StatusText;
 
-    // Microphones and the voice mode are only read for Wino Intelligence users; a locked page touches neither.
-    private void ApplyAccess(VoiceControlAccess access)
-    {
-        Access = access;
-        OnPropertyChanged(nameof(HasMicrophoneProblem));
-
-        var isUsable = _isActive && IsAvailable;
+        var isUsable = _isActive && IsAvailable && IsVoiceInputVisible;
         WatchMicrophones(isUsable);
         if (isUsable)
         {
@@ -366,14 +302,6 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
             _microphoneService.DevicesChanged += MicrophoneDevicesChanged;
         else
             _microphoneService.DevicesChanged -= MicrophoneDevicesChanged;
-    }
-
-    private static VoiceControlAccess ToAccess(WinoIntelligenceEntitlementSnapshot? entitlement)
-    {
-        if (entitlement is null || entitlement.State == WinoIntelligenceEntitlementState.SignedOut)
-            return VoiceControlAccess.SignedOut;
-
-        return entitlement.CanAccessSurfaces ? VoiceControlAccess.Available : VoiceControlAccess.NotSubscribed;
     }
 
     private void MicrophoneDevicesChanged(object? sender, EventArgs e)
@@ -430,7 +358,7 @@ public partial class VoiceControlSettingsPageViewModel : CoreBaseViewModel,
         {
             StopLevelMonitorCore();
 
-            if (!_isActive || !IsAvailable || !IsVoiceControlEnabled || !IsTestingMicrophone)
+            if (!_isActive || !IsVoiceInputVisible || !IsAvailable || !IsVoiceControlEnabled || !IsTestingMicrophone)
             {
                 await ExecuteUIThread(() => MicrophoneLevel = 0);
                 return;

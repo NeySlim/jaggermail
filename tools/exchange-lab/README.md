@@ -32,7 +32,7 @@ Every password is `1`, except the AD restore-mode password (`Wino-Lab-Dsrm-2026!
 Every URL also works with `192.168.250.10` in place of the host name, because the certificate carries the IP.
 
 The AD DNS zone `exchange.internal` has `mail`, `autodiscover`, the apex A record, an MX record and `_autodiscover._tcp` SRV.
-The host does not use that DNS server, and Wino resolves SRV records through public DNS over HTTPS, so on the host only the hosts-file names work; the SRV path cannot be tested from the host.
+The host does not use that DNS server, and the app asks the DNS servers of the system without reading the hosts file, so on the host only the hosts-file names work; the SRV path can be tested from the host only once the host uses the lab DNS server.
 
 ## Requirements
 

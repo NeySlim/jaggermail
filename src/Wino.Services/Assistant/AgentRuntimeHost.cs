@@ -1,8 +1,9 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Serilog;
 using Wino.Agent.Runtime;
 using Wino.Agent.Runtime.Brain;
 using Wino.Agent.Runtime.Ports;
@@ -10,7 +11,7 @@ using Wino.Agent.Runtime.Ports;
 namespace Wino.Services.Assistant;
 
 /// <summary>
-/// The one Wino Agent Runtime of the app with its brain sync: created with the app's ports, loaded once on first
+/// The one Wino Agent Runtime of the app: created with the app's ports, loaded once on first
 /// use (the brain file), and the place the assistant control, the memory screen and the settings page meet.
 /// </summary>
 public interface IAgentRuntimeHost
@@ -20,16 +21,11 @@ public interface IAgentRuntimeHost
     /// <summary>The brain with its queries (grouping on the memory screen).</summary>
     AgentBrain Brain { get; }
 
-    BrainSync Sync { get; }
-
     /// <summary>The "Remember this?" relay: the assistant control sets <see cref="AgentPrompterRelay.Handler"/> while it is open.</summary>
     AgentPrompterRelay Prompter { get; }
 
     /// <summary>Loads the brain once; later calls return at once. Safe to call from anywhere.</summary>
     Task EnsureInitializedAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>App start or foreground: asks the server for the brain revision when sync is on.</summary>
-    Task CheckSyncAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class AgentRuntimeHost : IAgentRuntimeHost
@@ -37,20 +33,19 @@ public sealed class AgentRuntimeHost : IAgentRuntimeHost
     private readonly SemaphoreSlim _initialization = new(1, 1);
     private Task? _initialized;
 
-    public AgentRuntimeHost(IReadingClient reader, IAgentDomainQueries queries, IAgentBrainStorage storage, IAgentClock clock, IBrainSyncTransport transport, AgentPrompterRelay prompter)
+    /// <param name="matchers">The plan executor's mail matcher, registered by <c>Wino.Core</c>; empty in a host without it, where mail steps keep their query.</param>
+    public AgentRuntimeHost(IReadingClient reader, IAgentDomainQueries queries, IAgentBrainStorage storage, IAgentClock clock, AgentPrompterRelay prompter,
+        IEnumerable<IAgentMailMatcher> matchers, IAgentPlanWording wording)
     {
         Prompter = prompter;
-        var runtime = new AgentRuntime(reader, queries, storage, clock, prompter);
+        var runtime = new AgentRuntime(reader, queries, storage, clock, prompter, matcher: matchers.FirstOrDefault(), wording: wording);
         Runtime = runtime;
         Brain = runtime.BrainInternal;
-        Sync = new BrainSync(Brain, storage, transport);
     }
 
     public IAgentRuntime Runtime { get; }
 
     public AgentBrain Brain { get; }
-
-    public BrainSync Sync { get; }
 
     public AgentPrompterRelay Prompter { get; }
 
@@ -76,23 +71,6 @@ public sealed class AgentRuntimeHost : IAgentRuntimeHost
             _initialized = Task.CompletedTask;
         }
         finally { _initialization.Release(); }
-    }
-
-    public async Task CheckSyncAsync(CancellationToken cancellationToken = default)
-    {
-        if (!Sync.IsEnabled) return;
-        try
-        {
-            await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-            await Sync.CheckAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "The brain sync check failed.");
-        }
     }
 }
 

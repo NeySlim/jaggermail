@@ -5,14 +5,16 @@ using System.Linq;
 using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Extensions;
 
 namespace Wino.Core.Domain.Models.Intelligence;
 
 /// <summary>
 /// One mail the server delivered during synchronization, reduced to what the automatic
-/// indexing decision needs: its intelligence identity and the folder it landed in.
+/// indexing decision needs: its intelligence identity, the folder it landed in and when it arrived (UTC). Automatic
+/// sorting sends only mail that arrived after the user agreed to it; a capture without its date is never sent automatically.
 /// </summary>
-public sealed record SynchronizedMailCapture(string RemoteMessageId, string? RemoteFolderId, SpecialFolderType SpecialFolderType);
+public sealed record SynchronizedMailCapture(string RemoteMessageId, string? RemoteFolderId, SpecialFolderType SpecialFolderType, DateTime? ReceivedUtc = null);
 
 /// <summary>
 /// Decides which newly synchronized mails the "New mail: Automatic" coverage setting submits.
@@ -37,14 +39,14 @@ public static class AutomaticIndexingSelection
         var remoteMessageId = RemoteMessageIdentity.TryCreate(mail);
         return remoteMessageId is null
             ? null
-            : TryCapture(remoteMessageId, folder.RemoteFolderId, folder.SpecialFolderType);
+            : TryCapture(remoteMessageId, folder.RemoteFolderId, folder.SpecialFolderType, mail.CreationDate);
     }
 
     /// <summary>Captures one stored copy of a mail, or null when it sits in a folder intelligence excludes.</summary>
-    public static SynchronizedMailCapture? TryCapture(string remoteMessageId, string? remoteFolderId, SpecialFolderType specialFolderType)
+    public static SynchronizedMailCapture? TryCapture(string remoteMessageId, string? remoteFolderId, SpecialFolderType specialFolderType, DateTime? receivedUtc = null)
         => IntelligenceFolderFilter.ExcludedSpecialFolderTypes.Contains(specialFolderType)
             ? null
-            : new SynchronizedMailCapture(remoteMessageId, remoteFolderId, specialFolderType);
+            : new SynchronizedMailCapture(remoteMessageId, remoteFolderId, specialFolderType, receivedUtc?.AsStoredUtc());
 
     /// <summary>
     /// The distinct remote message ids among <paramref name="captured"/> that landed in an

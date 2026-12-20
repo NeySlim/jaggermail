@@ -161,7 +161,7 @@ internal static unsafe partial class PulseAudio
         var handle = GCHandle.Alloc(listing);
         try
         {
-            context = pa_context_new(pa_mainloop_get_api(mainloop), "Wino Mail");
+            context = pa_context_new(pa_mainloop_get_api(mainloop), ForkBranding.Mail);
             if (context == 0 || pa_context_connect(context, 0, ContextNoAutospawn, 0) < 0) return null;
 
             var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;

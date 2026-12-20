@@ -50,8 +50,12 @@ public sealed class LinuxGlobalShortcuts(IDispatcher dispatcher, string applicat
             return _triggers.TryGetValue(id, out var trigger) ? trigger : null;
     }
 
-    /// <summary>Creates the session and binds both shortcuts; the desktop may ask the user first. True once bound.</summary>
-    public async Task<bool> BindAsync()
+    /// <summary>
+    /// Creates the session and binds the typing shortcut, and the voice one only when <paramref name="includeVoice"/>
+    /// (dictation exists): the desktop's shortcut list never offers a shortcut that does nothing. The desktop may ask
+    /// the user first. True once bound.
+    /// </summary>
+    public async Task<bool> BindAsync(bool includeVoice = false)
     {
         try
         {
@@ -65,11 +69,9 @@ public sealed class LinuxGlobalShortcuts(IDispatcher dispatcher, string applicat
                 var response = await GlobalShortcutsPortal.RequestAsync(dispatcher, "BindShortcuts", token => GLib.Variant.NewTuple(
                 [
                     GLib.Variant.NewObjectPath(session),
-                    GLib.Variant.NewArray(GLib.VariantType.New("(sa{sv})"),
-                    [
-                        Shortcut(VoiceShortcutId, Translator.Linux_Keymap_AssistantVoice, "CTRL+ALT+p"),
-                        Shortcut(TextShortcutId, Translator.Linux_Keymap_AssistantText, "CTRL+ALT+a"),
-                    ]),
+                    GLib.Variant.NewArray(GLib.VariantType.New("(sa{sv})"), includeVoice
+                        ? [Shortcut(VoiceShortcutId, Translator.Linux_Keymap_AssistantVoice, "CTRL+ALT+p"), Shortcut(TextShortcutId, Translator.Linux_Keymap_AssistantText, "CTRL+ALT+a")]
+                        : [Shortcut(TextShortcutId, Translator.Linux_Keymap_AssistantText, "CTRL+ALT+a")]),
                     GLib.Variant.NewString(string.Empty),
                     GlobalShortcutsPortal.Options(GlobalShortcutsPortal.Entry("handle_token", GLib.Variant.NewString(token))),
                 ]), BindTimeout).ConfigureAwait(false);

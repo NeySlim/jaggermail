@@ -47,20 +47,26 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
     private readonly Gtk.Label _messageText;
     private readonly Gtk.Button _retry;
     private readonly Gtk.Button _dismiss;
+    private readonly Gtk.Box _workingPanel;
+    private readonly Gtk.Label _workingText;
+    private readonly Gtk.Button _workingCancel;
     private readonly Gtk.Box _transcriptRow;
     private readonly Gtk.ScrolledWindow _transcriptViewport;
     private readonly Gtk.Label _transcriptText;
     private readonly Gtk.Entry _composeEntry;
-    private readonly Gtk.Label _noticeText;
     private readonly Gtk.DrawingArea _countdown;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly Box _self;
 
     private VoiceBubbleState _presentedState = VoiceBubbleState.Hidden;
     private string _composedText = string.Empty;
+    private string _workingTextValue = string.Empty;
+    private string _cancelText = string.Empty;
+    private string _sendText = string.Empty;
+    private long _confirmationShownAt;
+    private string _dismissText = string.Empty;
     private bool _settingComposeText;
     private bool _canSwitchToVoice = true;
-    private string? _inputNotice;
     private string? _transcript;
     private string? _interimTranscript;
     private int _version;
@@ -143,7 +149,7 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         WinoA11y.Label(_dots.Root, Translator.VoiceBubble_Analyzing);
 
         _inlineText = InlineLabel();
-        _inlineConfirm = TextButton(suggested: true, () => ConfirmRequested?.Invoke(this, EventArgs.Empty));
+        _inlineConfirm = TextButton(suggested: true, RaiseConfirm);
         _inlineDecline = TextButton(suggested: false, () => CancelRequested?.Invoke(this, EventArgs.Empty));
         _inlinePanel = HStack(8, Glyph(GlyphKind.Question), _inlineText, _inlineDecline, _inlineConfirm);
 
@@ -155,10 +161,19 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         _subscriptions.Add(GtkSignals.OnClicked(_dismiss, DismissSelf));
         _messagePanel = HStack(8, _messageGlyph, _messageText, _retry, _dismiss);
 
+        // While the provider reads the request (often 5 to 30 seconds) or a plan runs: what is happening, in words, and a
+        // Cancel button that is always visible, not only under the pointer.
+        _workingText = InlineLabel();
+        _workingText.AddCssClass("dim-label");
+        _workingCancel = TextButton(suggested: false, () => CancelRequested?.Invoke(this, EventArgs.Empty));
+        SetButtonText(_workingCancel, Translator.Buttons_Cancel);
+        _workingPanel = HStack(8, _workingText, _workingCancel);
+        _workingPanel.SetVisible(false);
+
         BuildStepsPanel();
         BuildQuestionPanel();
 
-        _header = HStack(8, _logoOverlay, _micButton, _bars.Root, _dots.Root, _inlinePanel, _messagePanel, _stepsPanel, _questionPanel);
+        _header = HStack(8, _logoOverlay, _micButton, _bars.Root, _dots.Root, _workingPanel, _inlinePanel, _messagePanel, _stepsPanel, _questionPanel);
 
         _transcriptText = Gtk.Label.New(string.Empty);
         _transcriptText.SetWrap(true);
@@ -191,20 +206,9 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         _transcriptRow = HStack(0, _transcriptViewport, _composeEntry);
         _transcriptRow.SetMarginStart(4);
 
-        _noticeText = Gtk.Label.New(string.Empty);
-        _noticeText.SetWrap(true);
-        _noticeText.SetMaxWidthChars(1);
-        _noticeText.SetSizeRequest(TranscriptWidth, -1);
-        _noticeText.SetXalign(0);
-        _noticeText.SetMarginStart(4);
-        _noticeText.AddCssClass("caption");
-        _noticeText.AddCssClass("dim-label");
-        _noticeText.SetVisible(false);
-
         _stack = Gtk.Box.New(Gtk.Orientation.Vertical, 6);
         _stack.Append(_header);
         _stack.Append(_transcriptRow);
-        _stack.Append(_noticeText);
 
         _countdown = Gtk.DrawingArea.New();
         _countdown.AddCssClass("wino-voice-bubble-bars");
@@ -364,6 +368,71 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         set => _composeEntry.SetPlaceholderText(value ?? string.Empty);
     }
 
+    /// <inheritdoc />
+    public string WorkingText
+    {
+        get => _workingTextValue;
+        set
+        {
+            _workingTextValue = value ?? string.Empty;
+            if (_presentedState == VoiceBubbleState.Analyzing)
+            {
+                ApplyWorkingText();
+                Resize();
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public string CancelText
+    {
+        get => _cancelText;
+        set
+        {
+            _cancelText = value ?? string.Empty;
+            var text = _cancelText.Length > 0 ? _cancelText : Translator.Buttons_Cancel;
+            SetButtonText(_workingCancel, text);
+            WinoA11y.LabelWithTooltip(_cancelBadge, text);
+        }
+    }
+
+    /// <inheritdoc />
+    public string SendText
+    {
+        get => _sendText;
+        set
+        {
+            _sendText = value ?? string.Empty;
+            WinoA11y.LabelWithTooltip(_logo, _sendText.Length > 0 ? _sendText : Translator.Buttons_Send);
+        }
+    }
+
+    /// <inheritdoc />
+    public string DismissText
+    {
+        get => _dismissText;
+        set
+        {
+            _dismissText = value ?? string.Empty;
+            WinoA11y.LabelWithTooltip(_dismiss, _dismissText.Length > 0 ? _dismissText : Translator.Buttons_Dismiss);
+        }
+    }
+
+    // Yes is deaf for a moment after a confirmation appears: a double click must not pass the second confirmation of a
+    // step that cannot be undone, which shows its Continue button where Yes was.
+    private void RaiseConfirm()
+    {
+        if (Environment.TickCount64 - _confirmationShownAt < 600) return;
+        ConfirmRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ApplyWorkingText()
+    {
+        _workingText.SetText(_workingTextValue);
+        _workingText.SetVisible(_workingTextValue.Length > 0);
+        WinoA11y.Label(_dots.Root, _workingTextValue.Length > 0 ? _workingTextValue : Translator.VoiceBubble_Analyzing);
+    }
+
     public bool CanSwitchToVoice
     {
         get => _canSwitchToVoice;
@@ -371,17 +440,6 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         {
             _canSwitchToVoice = value;
             UpdateComposeChrome();
-        }
-    }
-
-    public string? InputNotice
-    {
-        get => _inputNotice;
-        set
-        {
-            _inputNotice = value;
-            UpdateComposeChrome();
-            if (_isShown && _presentedState == VoiceBubbleState.Composing) Resize();
         }
     }
 
@@ -420,6 +478,7 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         _fadeEndsExit = false;
         PlayEnter(wasShown);
         UpdateBadges();
+        if (state == VoiceBubbleState.Confirmation) _confirmationShownAt = Environment.TickCount64;
         StartCountdown(state);
         Focus(state);
     }
@@ -457,6 +516,8 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         _logo.SetSensitive(state is VoiceBubbleState.Listening or VoiceBubbleState.Composing);
         _bars.Root.SetVisible(state == VoiceBubbleState.Listening);
         _dots.Root.SetVisible(state == VoiceBubbleState.Analyzing);
+        _workingPanel.SetVisible(state == VoiceBubbleState.Analyzing);
+        if (state == VoiceBubbleState.Analyzing) ApplyWorkingText();
         _inlinePanel.SetVisible(state == VoiceBubbleState.Confirmation && !HasSteps);
         _stepsPanel.SetVisible(state == VoiceBubbleState.Confirmation && HasSteps);
         _messagePanel.SetVisible(state is VoiceBubbleState.Success or VoiceBubbleState.Failed);
@@ -504,8 +565,6 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
     {
         var composing = _presentedState == VoiceBubbleState.Composing;
         _micButton.SetVisible(composing && _canSwitchToVoice);
-        _noticeText.SetText(_inputNotice ?? string.Empty);
-        _noticeText.SetVisible(composing && !string.IsNullOrWhiteSpace(_inputNotice));
     }
 
     private void ComposeEntryChanged()
@@ -524,6 +583,7 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
     private Gtk.Widget FocusTarget(VoiceBubbleState state) => state switch
     {
         VoiceBubbleState.Composing => _composeEntry,
+        VoiceBubbleState.Analyzing => _workingCancel,
         VoiceBubbleState.Question when IsQuestionSearchable => _questionSearch,
         VoiceBubbleState.Question when FirstChoiceButton() is { } button => button,
         _ => _card,
@@ -572,7 +632,7 @@ public sealed partial class WinoVoiceBubble : IVoiceBubbleView, IDisposable
         _collapsed = true;
         _logoOverlay.SetVisible(true);
         _logo.SetSensitive(false);
-        foreach (var widget in (Gtk.Widget[])[_bars.Root, _dots.Root, _inlinePanel, _stepsPanel, _messagePanel, _questionPanel, _micButton, _noticeText])
+        foreach (var widget in (Gtk.Widget[])[_bars.Root, _dots.Root, _workingPanel, _inlinePanel, _stepsPanel, _messagePanel, _questionPanel, _micButton])
             widget.SetVisible(false);
         _transcriptVisible = false;
         _transcriptRow.SetVisible(false);

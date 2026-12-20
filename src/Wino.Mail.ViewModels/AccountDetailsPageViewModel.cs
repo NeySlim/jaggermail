@@ -35,7 +35,7 @@ using Wino.Services.Interfaces;
 
 namespace Wino.Mail.ViewModels;
 
-public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient<WinoIntelligenceEntitlementChanged>
+public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient<IntelligenceAccessChanged>
 {
     private readonly IMailDialogService _dialogService;
     private readonly IAccountService _accountService;
@@ -54,7 +54,7 @@ public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient
     private readonly IAccountCapabilityService _accountCapabilityService;
     private readonly IMailProviderRegistry _providers;
     private readonly ISynchronizationManager _synchronizationManager;
-    private readonly IWinoAccountIntelligenceSnapshotService? _entitlementService;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
     private readonly IExchangeConnectionTester? _exchangeConnectionTester;
     private readonly IAccountReauthenticationService? _reauthenticationService;
     private readonly IExchangeInteractiveSignInService? _exchangeSignInService;
@@ -280,7 +280,7 @@ public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient
         ISynchronizationManager synchronizationManager,
         IMailProviderRegistry providers,
         IMailSynchronizationRangeService rangeService,
-        IWinoAccountIntelligenceSnapshotService? entitlementService = null,
+        IIntelligenceAccessService intelligenceAccess,
         IExchangeConnectionTester? exchangeConnectionTester = null,
         IAccountReauthenticationService? reauthenticationService = null,
         IExchangeInteractiveSignInService? exchangeSignInService = null,
@@ -305,10 +305,10 @@ public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient
         _accountCapabilityService = accountCapabilityService;
         _synchronizationManager = synchronizationManager;
         _providers = providers;
-        _entitlementService = entitlementService;
+        _intelligenceAccess = intelligenceAccess;
         _exchangeConnectionTester = exchangeConnectionTester;
         _reauthenticationService = reauthenticationService;
-        CanAccessWinoIntelligence = entitlementService?.CurrentEntitlement.CanAccessSurfaces == true;
+        CanAccessWinoIntelligence = intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
         SyncRange = new MailSynchronizationRangeSettingViewModel(messenger, rangeService, ExecuteUIThread);
 
         var colorHexList = _themeService.GetAvailableAccountColors();
@@ -366,31 +366,24 @@ public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient
             Messenger.Send(new BreadcrumbNavigationRequested(Translator.SemanticIndex_PageTitle, WinoPage.WinoIntelligenceManagementPage, Account.Id));
     }
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
-        => _ = ExecuteUIThread(() => CanAccessWinoIntelligence = message.Entitlement.CanAccessSurfaces);
+    public void Receive(IntelligenceAccessChanged message)
+        => _ = ExecuteUIThread(() => CanAccessWinoIntelligence = message.Available.HasFlag(IntelligenceFeatures.Classification));
 
     protected override void RegisterRecipients()
     {
         base.RegisterRecipients();
-        Messenger.Register<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Register<IntelligenceAccessChanged>(this);
         Messenger.Register<AutomaticReplyStateChanged>(this);
         SyncRange.RegisterRecipients();
-        if (_entitlementService is not null)
-            _ = RefreshEntitlementAsync();
+        CanAccessWinoIntelligence = _intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
     }
 
     protected override void UnregisterRecipients()
     {
-        Messenger.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        Messenger.Unregister<IntelligenceAccessChanged>(this);
         Messenger.Unregister<AutomaticReplyStateChanged>(this);
         SyncRange.UnregisterRecipients();
         base.UnregisterRecipients();
-    }
-
-    private async Task RefreshEntitlementAsync()
-    {
-        var entitlement = await _entitlementService!.GetEntitlementAsync().ConfigureAwait(false);
-        await ExecuteUIThread(() => CanAccessWinoIntelligence = entitlement.CanAccessSurfaces);
     }
 
     [RelayCommand]
@@ -585,59 +578,6 @@ public partial class AccountDetailsPageViewModel : MailBaseViewModel, IRecipient
             _dialogService.InfoBarMessage(
                 Translator.GeneralTitle_Error,
                 ex.Message,
-                InfoBarMessageType.Error);
-        }
-    }
-
-    [RelayCommand]
-    private async Task UploadProtocolLogsAsync()
-    {
-        if (Account == null)
-            return;
-
-        var logsFolder = WinoProtocolLogger.GetAccountLogFolder(
-            _applicationConfiguration.ApplicationDataFolderPath,
-            Account.Id);
-
-        if (!System.IO.Directory.Exists(logsFolder))
-        {
-            _dialogService.InfoBarMessage(
-                Translator.Info_LogsNotFoundTitle,
-                Translator.ProtocolLog_NoLogsMessage,
-                InfoBarMessageType.Error);
-            return;
-        }
-
-        var archiveFileName = $"Wino-Protocol-{Account.Id:N}.zip";
-        var archivePath = await _fileService.CreateLogsArchiveAsync(
-            logsFolder,
-            _applicationConfiguration.ApplicationTempFolderPath,
-            archiveFileName,
-            sanitizeSensitiveData: true);
-
-        if (string.IsNullOrEmpty(archivePath))
-        {
-            _dialogService.InfoBarMessage(
-                Translator.Info_LogsNotFoundTitle,
-                Translator.ProtocolLog_NoLogsMessage,
-                InfoBarMessageType.Error);
-            return;
-        }
-
-        try
-        {
-            await _winoLogger.UploadDiagnosticLogsAsync(archivePath, _preferencesService.DiagnosticId);
-            _dialogService.InfoBarMessage(
-                Translator.Info_LogsUploadedTitle,
-                string.Format(Translator.Info_LogsUploadedMessage, archiveFileName),
-                InfoBarMessageType.Success);
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to upload IMAP protocol logs to Sentry.");
-            _dialogService.InfoBarMessage(
-                Translator.GeneralTitle_Error,
-                Translator.Info_LogsUploadFailedMessage,
                 InfoBarMessageType.Error);
         }
     }

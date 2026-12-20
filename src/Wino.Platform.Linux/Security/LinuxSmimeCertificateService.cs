@@ -13,8 +13,8 @@ namespace Wino.Platform.Linux.Security;
 /// </summary>
 public sealed class LinuxSmimeCertificateService : ISmimeCertificateService
 {
-    public const string PersonalStoreName = "wino-mail-personal";
-    public const string RecipientStoreName = "wino-mail-recipient";
+    public const string PersonalStoreName = ForkBranding.LinuxCommand + "-personal";
+    public const string RecipientStoreName = ForkBranding.LinuxCommand + "-recipient";
 
     public SecureMimeContext CreateContext(CancellationToken cancellationToken = default)
     {

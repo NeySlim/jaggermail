@@ -17,7 +17,6 @@ src/Wino.Providers.Imap    IMAP and POP3 synchronizers
 src/Wino.Providers.Exchange  EWS and MAPI over HTTP synchronizers, MAPI protocol layer
 src/Wino.Providers.Dav     CalDAV and CardDAV engines
 src/Wino.Agent.Runtime     Wino Assistant runtime
-src/Wino.PushRelay.Socket  Push relay socket client
 src/Wino.SourceGenerators  Translator generator and repository analyzers
 src/Wino.Mail.ViewModels   ViewModels for every mode and the shell, menu items, shell contracts, request coordinator, lifecycle
 src/Wino.Hosting           Runs the backend and ViewModels without an app, for single-file scripts

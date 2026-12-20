@@ -1,6 +1,7 @@
 ﻿#nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -10,8 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Shared;
+using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models;
+using Wino.Core.Domain.Models.Ai;
 using Wino.Agent.Runtime.Brain;
 using Wino.Agent.Runtime.Clarify;
 using Wino.Agent.Runtime.Plan;
@@ -21,7 +25,6 @@ using Wino.Core.Domain.Models.Intelligence;
 using Wino.Core.Domain.Models.Voice;
 using Wino.Core.Services.Assistant;
 using Wino.Mail.Api.Contracts.Assistant;
-using Wino.Mail.Api.Contracts.Common;
 using Wino.Services.Assistant;
 using Wino.Mail.Controls.Core.AccountIcon;
 using Wino.Mail.Controls.Core.VoiceBubble;
@@ -32,33 +35,25 @@ using Wino.Core.Domain.Messaging.UI;
 namespace Wino.Mail.ViewModels.Voice;
 
 /// <summary>
-/// The assistant bubble flow on every platform: opens the bubble from the global shortcut or Settings, records the
-/// microphone or takes typed text, and hands the request to the Wino Agent Runtime: the server reads the words, the
-/// runtime resolves them on the device, asks its questions here, and returns a plan that runs after confirmation
-/// through <see cref="AgentPlanExecutor"/>. The platform supplies the window, shortcut and frame clock through
-/// <see cref="IVoiceBubbleHost"/> and the steps that open app windows through <see cref="IAgentPlanHost"/>.
-/// Everything except the audio callbacks runs on the host's UI thread.
+/// The assistant bubble flow on every platform: opens the bubble from the shortcut, the command palette or Settings,
+/// takes the typed request and hands it to the Wino Agent Runtime when the user sends it: the provider chosen for the
+/// assistant reads the words once, the runtime resolves them on the device, asks its questions here, and returns a plan.
+/// A plan that only shows something runs at once; any other plan is shown, in device words, and runs only after Yes,
+/// through <see cref="AgentPlanExecutor"/>. A failure is shown with its reason and nothing is sent again until the user
+/// presses Try again. The platform supplies the window and shortcut through <see cref="IVoiceBubbleHost"/> and the steps
+/// that open app windows through <see cref="IAgentPlanHost"/>. Everything runs on the host's UI thread. Dictation
+/// surfaces follow <see cref="AssistantDictation.IsAvailable"/>.
 /// </summary>
 public sealed partial class VoiceBubbleController : IDisposable
 {
-    private const double SpeechLevel = 0.45;
-    private const double QuietLevel = 0.3;
-    private const double AutoSendQuietSeconds = 1.2;
-    private const double NoSpeechTimeoutSeconds = 8;
-    private const double MaxFrameSeconds = 0.05;
-    // Stops just before the API's own cap (Voice:Limits:MaxAudioSeconds = 45), which commits the audio by itself.
-    private const double MaxRecordingSeconds = 44.5;
-    private const int SummaryDismissMilliseconds = 30000;
     private static readonly TimeSpan QuestionFilterDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly IVoiceBubbleHost _host;
     private readonly IPreferencesService _preferences;
-    private readonly IWinoAccountIntelligenceSnapshotService _entitlementService;
-    private readonly IMicrophoneService _microphone;
-    private readonly IAssistantCommandService _commands;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
+    private readonly IAssistantProviderService _assistantProvider;
     private readonly IAgentRuntimeHost _runtime;
     private readonly AgentPlanExecutor _executor;
-    private readonly AssistantReadingClient _reader;
     private readonly IPictureStorageService _pictureStorage;
     private readonly IAccountService _accountService;
     private readonly ICalendarService _calendarService;
@@ -85,33 +80,25 @@ public sealed partial class VoiceBubbleController : IDisposable
     private string _requestText = string.Empty;
     private TaskCompletionSource<bool>? _proposalAnswer;
 
-    private readonly VoiceBubbleLevelBands _bands = new();
-    private readonly Lock _audioLock = new();
-    private readonly List<ReadOnlyMemory<byte>> _pendingAudio = [];
+    // What the plan just did: a "Remember this?" that follows keeps it on screen above the question.
+    private string? _planResult;
+
     private bool _hasAccess;
     private CancellationTokenSource? _requestCancellation;
-    private IAssistantCommandSession? _session;
-    private IDisposable? _capture;
-    private string _heard = string.Empty;
 
-    // The items a context-aware request was opened for. They stay on the device; the server only gets their kind,
-    // count and flags.
+    // The items a context-aware request was opened for. They stay on the device; the provider only gets their count.
     private VoiceLocalSelection? _selection;
     private AgentSelection? _agentSelection;
 
-    // Typed text a voice request continues from (the user typed, then pressed the microphone), and the text of the
-    // request being typed. The last mode and text let Try again repeat a typed request.
-    private string _typedPrefix = string.Empty;
+    // The text of the request being typed; it stays after a failure so Try again can use it.
     private string _composed = string.Empty;
-    private VoiceBubbleInputMode _lastInputMode = VoiceBubbleInputMode.Voice;
 
-    // The spoken requests of this period are used up: voice opens as text, with a note, until a plan reports more.
-    private bool _voiceExhausted;
-    private double _micLevel;
-    private bool _heardSpeech;
-    private double _quietSeconds;
-    private double _recordingSeconds;
-    private bool _isRendering;
+    // What Cancel does while working: true while a confirmed plan runs (Cancel stops it and closes), false while the
+    // request is read (Cancel stops it and puts the request back in the box).
+    private bool _isRunningPlan;
+
+    // Try again sends the same words at once (the provider failed) or puts them back in the box to be changed.
+    private bool _retrySends;
     private bool _disposed;
 
     private readonly IMessenger _messenger;
@@ -121,19 +108,17 @@ public sealed partial class VoiceBubbleController : IDisposable
         _host = host;
         _preferences = services.GetRequiredService<IPreferencesService>();
         _messenger = services.GetRequiredService<IMessenger>();
-        _entitlementService = services.GetRequiredService<IWinoAccountIntelligenceSnapshotService>();
-        _microphone = services.GetRequiredService<IMicrophoneService>();
-        _commands = services.GetRequiredService<IAssistantCommandService>();
+        _intelligenceAccess = services.GetRequiredService<IIntelligenceAccessService>();
+        _assistantProvider = services.GetRequiredService<IAssistantProviderService>();
         _runtime = services.GetRequiredService<IAgentRuntimeHost>();
         _executor = services.GetRequiredService<AgentPlanExecutor>();
-        _reader = services.GetRequiredService<AssistantReadingClient>();
         _pictureStorage = services.GetRequiredService<IPictureStorageService>();
         _accountService = services.GetRequiredService<IAccountService>();
         _calendarService = services.GetRequiredService<ICalendarService>();
         _appLock = services.GetService<IAppLockService>();
         if (planHost is not null)
             _executor.Host = planHost;
-        _hasAccess = _entitlementService.CurrentEntitlement.CanAccessSurfaces;
+        _hasAccess = _intelligenceAccess.IsAvailable(IntelligenceFeatures.Assistant);
 
         var bubble = _host.Bubble;
         bubble.ShowsTranscript = true;
@@ -149,8 +134,11 @@ public sealed partial class VoiceBubbleController : IDisposable
         bubble.QuestionEmptyText = Translator.VoiceQuestion_NoMatches;
         bubble.QuestionCancelText = Translator.Buttons_Cancel;
         bubble.ComposePlaceholder = Translator.VoiceBubble_ComposePlaceholder;
+        bubble.CancelText = Translator.Buttons_Cancel;
+        bubble.SendText = Translator.Buttons_Send;
+        bubble.DismissText = Translator.Buttons_Dismiss;
+        bubble.CanSwitchToVoice = AssistantDictation.IsAvailable;
         bubble.ComposedTextChanged += BubbleComposedTextChanged;
-        bubble.SwitchToVoiceRequested += BubbleSwitchToVoiceRequested;
         bubble.QuestionFilterChanged += BubbleQuestionFilterChanged;
         bubble.ChoiceSelected += BubbleChoiceSelected;
         bubble.SendRequested += BubbleSendRequested;
@@ -160,16 +148,14 @@ public sealed partial class VoiceBubbleController : IDisposable
         bubble.Dismissed += BubbleDismissed;
         bubble.ExitCompleted += BubbleExitCompleted;
         _host.HotKeyPressed += HostHotKeyPressed;
-        _host.FrameRendered += HostFrameRendered;
 
         var messenger = _messenger;
         messenger.Register<VoiceBubbleController, PreferenceChangedMessage>(this, static (controller, message) => controller._host.Post(() => controller.PreferenceChanged(message.PropertyName)));
-        messenger.Register<VoiceBubbleController, WinoIntelligenceEntitlementChanged>(this, static (controller, message) => controller._host.Post(() => controller.ApplyAccess(message.Entitlement.CanAccessSurfaces)));
+        messenger.Register<VoiceBubbleController, IntelligenceAccessChanged>(this, static (controller, message) => controller._host.Post(() => controller.ApplyAccess(message.Available.HasFlag(IntelligenceFeatures.Assistant))));
         messenger.Register<VoiceBubbleController, VoiceSelectionRequested>(this, static (controller, message) => controller._host.Post(() => controller.OpenForSelection(message.Selection)));
         messenger.Register<VoiceBubbleController, AssistantOpenRequested>(this, static (controller, message) => controller._host.Post(() => controller.OpenWithText(message.Text)));
 
         ApplyHotKey();
-        _ = RefreshAccessAsync();
     }
 
     private VoiceBubbleState State => _host.Bubble.State;
@@ -179,47 +165,44 @@ public sealed partial class VoiceBubbleController : IDisposable
     private static bool IsUsableWith(bool hasAccess, IPreferencesService preferences) => hasAccess && preferences.IsVoiceControlEnabled;
 
     /// <summary>
-    /// Whether the assistant can be opened now: the Wino Account has Wino Intelligence and voice control is on. The same
-    /// rule decides whether the bubble opens, so callers that offer the assistant (the command palette) agree with it.
+    /// Whether the assistant can be opened now: a provider is chosen for the assistant, complete and agreed to, and the
+    /// assistant is switched on. The same rule decides whether the bubble opens, so callers that offer the assistant
+    /// (the command palette) agree with it.
     /// </summary>
-    public static bool IsAssistantUsable(IWinoAccountIntelligenceSnapshotService entitlements, IPreferencesService preferences)
-        => IsUsableWith(entitlements.CurrentEntitlement.CanAccessSurfaces, preferences);
+    public static bool IsAssistantUsable(IIntelligenceAccessService intelligenceAccess, IPreferencesService preferences)
+        => IsUsableWith(intelligenceAccess.IsAvailable(IntelligenceFeatures.Assistant), preferences);
 
     /// <summary>
-    /// Tries a shortcut before Settings saves it. The shortcut is registered only while voice control is on and the
-    /// Wino Account has Wino Intelligence; otherwise a valid shortcut is accepted and stays unregistered.
+    /// Tries the voice shortcut before Settings saves it. While <see cref="AssistantDictation.IsAvailable"/> is false
+    /// a valid shortcut is accepted and stays unregistered.
     /// </summary>
     public bool TryConfigureHotKey(bool enabled, HotKeyGesture gesture) => TryConfigureHotKey(VoiceBubbleInputMode.Voice, enabled, gesture);
 
     /// <summary>
-    /// Tries the shortcut that opens the bubble in <paramref name="mode"/>. The voice and text shortcuts must differ.
+    /// Tries the shortcut that opens the bubble in <paramref name="mode"/>. It is registered only while the assistant
+    /// is usable (and, for the voice shortcut, while dictation exists); the two shortcuts must differ only then.
     /// </summary>
     public bool TryConfigureHotKey(VoiceBubbleInputMode mode, bool enabled, HotKeyGesture gesture)
     {
         var normalized = gesture.Normalize();
-        if (_disposed || !_host.CanRegisterHotKey(normalized) || normalized == OtherGesture(mode).Normalize())
+        if (_disposed || !_host.CanRegisterHotKey(normalized))
+            return false;
+        if (AssistantDictation.IsAvailable && normalized == OtherGesture(mode).Normalize())
             return false;
 
-        return _host.TrySetHotKey(mode, enabled && IsUsable ? gesture : null);
+        return _host.TrySetHotKey(mode, enabled && IsUsable && IsModeAvailable(mode) ? gesture : null);
     }
 
-    /// <summary>Opens the bubble for speaking or typing; voice opens for typing when the spoken requests are used up.</summary>
+    private static bool IsModeAvailable(VoiceBubbleInputMode mode) => mode == VoiceBubbleInputMode.Text || AssistantDictation.IsAvailable;
+
+    /// <summary>Opens the bubble for typing. Without dictation, the voice mode opens it for typing too.</summary>
     public void Open(VoiceBubbleInputMode mode)
     {
         if (_disposed || !IsUsable || ShowLockedIfLocked())
             return;
 
         ClearSelection();
-
-        if (mode == VoiceBubbleInputMode.Text)
-            StartComposing(string.Empty, null);
-        else if (_voiceExhausted)
-            StartComposing(string.Empty, Translator.VoiceBubble_VoiceQuotaUsed);
-        else
-            StartListening();
-
-        if (_voiceExhausted)
-            _ = RecheckVoiceAllowanceAsync();
+        StartComposing(string.Empty);
     }
 
     /// <summary>Opens the bubble for typing with <paramref name="text"/> in the box, ready to send.</summary>
@@ -229,37 +212,7 @@ public sealed partial class VoiceBubbleController : IDisposable
             return;
 
         ClearSelection();
-        StartComposing(text ?? string.Empty, null);
-    }
-
-    /// <summary>
-    /// "Used up" is learned from a spoken request and typed requests never report it, so it would otherwise last until
-    /// the app restarts: a new period, a purchase or a raised limit gives the microphone back once usage says so.
-    /// </summary>
-    private async Task RecheckVoiceAllowanceAsync()
-    {
-        try
-        {
-            var refreshed = await _entitlementService.RefreshAsync().ConfigureAwait(false);
-            if (refreshed?.Snapshot.Usage?.Find(IntelligenceUsage.VoiceBucket) is not { IsExhausted: false })
-                return;
-
-            _host.Post(() =>
-            {
-                if (_disposed || !_voiceExhausted)
-                    return;
-
-                _voiceExhausted = false;
-                var bubble = _host.Bubble;
-                bubble.CanSwitchToVoice = true;
-                if (bubble.InputNotice == Translator.VoiceBubble_VoiceQuotaUsed)
-                    bubble.InputNotice = null;
-            });
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Could not recheck the spoken request allowance.");
-        }
+        StartComposing(text ?? string.Empty);
     }
 
     /// <summary>
@@ -271,7 +224,7 @@ public sealed partial class VoiceBubbleController : IDisposable
         if (_disposed || !IsUsable || selection.Count == 0 || ShowLockedIfLocked())
             return;
 
-        StartComposing(string.Empty, null);
+        StartComposing(string.Empty);
         _selection = selection;
         _agentSelection = null;
         _host.Bubble.ComposePlaceholder = SelectionPlaceholder(selection);
@@ -342,7 +295,6 @@ public sealed partial class VoiceBubbleController : IDisposable
             _runtime.Prompter.Handler = null;
         _messenger.UnregisterAll(this);
         _host.HotKeyPressed -= HostHotKeyPressed;
-        _host.FrameRendered -= HostFrameRendered;
         var bubble = _host.Bubble;
         bubble.SendRequested -= BubbleSendRequested;
         bubble.CancelRequested -= BubbleCancelRequested;
@@ -353,8 +305,21 @@ public sealed partial class VoiceBubbleController : IDisposable
         bubble.QuestionFilterChanged -= BubbleQuestionFilterChanged;
         bubble.ChoiceSelected -= BubbleChoiceSelected;
         bubble.ComposedTextChanged -= BubbleComposedTextChanged;
-        bubble.SwitchToVoiceRequested -= BubbleSwitchToVoiceRequested;
         EndRequest();
+
+        // The assistant went away (provider removed, agreement withdrawn): no shortcut may stay registered and no
+        // bubble may stay on screen, whatever the platform does with its window next.
+        if (_proposalAnswer is { } proposal)
+        {
+            _proposalAnswer = null;
+            proposal.TrySetResult(false);
+        }
+
+        _host.TrySetHotKey(VoiceBubbleInputMode.Voice, null);
+        _host.TrySetHotKey(VoiceBubbleInputMode.Text, null);
+        if (State != VoiceBubbleState.Hidden)
+            Present(VoiceBubbleState.Hidden);
+        _host.Hide();
     }
 
     private void ApplyHotKey()
@@ -368,24 +333,12 @@ public sealed partial class VoiceBubbleController : IDisposable
 
     private void RegisterHotKey(VoiceBubbleInputMode mode, bool enabled, HotKeyGesture gesture)
     {
-        // The text shortcut yields when it equals the voice one.
-        var clashes = mode == VoiceBubbleInputMode.Text && gesture.Normalize() == OtherGesture(mode).Normalize();
-        var shouldRegister = IsUsable && enabled && !clashes;
+        // The text shortcut yields when it equals a registered voice one.
+        var clashes = mode == VoiceBubbleInputMode.Text && AssistantDictation.IsAvailable && _preferences.IsVoiceHotKeyEnabled
+            && gesture.Normalize() == OtherGesture(mode).Normalize();
+        var shouldRegister = IsUsable && enabled && IsModeAvailable(mode) && !clashes;
         if (!_host.TrySetHotKey(mode, shouldRegister ? gesture : null))
             Log.Warning("Could not register {Modifiers}+{Key} for the assistant ({Mode}). Another application may own it.", gesture.Modifiers, gesture.Key, mode);
-    }
-
-    private async Task RefreshAccessAsync()
-    {
-        try
-        {
-            var entitlement = await _entitlementService.GetEntitlementAsync().ConfigureAwait(false);
-            _host.Post(() => ApplyAccess(entitlement.CanAccessSurfaces));
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Could not read the Wino Intelligence entitlement for voice control.");
-        }
     }
 
     private void ApplyAccess(bool hasAccess)
@@ -428,21 +381,13 @@ public sealed partial class VoiceBubbleController : IDisposable
         if (_disposed || !IsUsable)
             return;
 
-        // With the spoken requests used up the voice shortcut opens typing, so it also closes or sends like the typing
-        // shortcut instead of "switching to voice", which only repeats the quota notice.
-        if (_voiceExhausted)
-            mode = VoiceBubbleInputMode.Text;
+        if (!IsModeAvailable(mode))
+            return;
 
         switch (State)
         {
             case VoiceBubbleState.Hidden:
                 Open(mode);
-                break;
-            case VoiceBubbleState.Listening when mode == VoiceBubbleInputMode.Voice:
-                Send();
-                break;
-            case VoiceBubbleState.Composing when mode == VoiceBubbleInputMode.Voice:
-                SwitchToVoice();
                 break;
             case VoiceBubbleState.Composing when !string.IsNullOrWhiteSpace(_composed):
                 Send();
@@ -453,39 +398,23 @@ public sealed partial class VoiceBubbleController : IDisposable
         }
     }
 
-    /// <summary>Shows the bubble for typing, keeping <paramref name="text"/> (typed or heard so far).</summary>
-    private void StartComposing(string text, string? notice)
+    /// <summary>Shows the bubble for typing with <paramref name="text"/> in the box. Nothing is sent until the user sends it.</summary>
+    private void StartComposing(string text)
     {
         EndRequest();
 
-        _lastInputMode = VoiceBubbleInputMode.Text;
         _composed = text;
         var bubble = _host.Bubble;
         bubble.InputMode = VoiceBubbleInputMode.Text;
         bubble.Transcript = null;
         bubble.InterimTranscript = null;
+        bubble.WorkingText = string.Empty;
         bubble.ComposedText = text;
-        bubble.InputNotice = notice;
-        bubble.CanSwitchToVoice = !_voiceExhausted;
-        bubble.CanRetry = true;
+        bubble.CanSwitchToVoice = AssistantDictation.IsAvailable;
+        bubble.CanRetry = false;
         if (State == VoiceBubbleState.Hidden)
             _host.Show(_preferences.VoiceBubblePosition);
         Present(VoiceBubbleState.Composing);
-    }
-
-    /// <summary>The microphone button: the typed text stays, and what the user says is appended to it.</summary>
-    private void SwitchToVoice()
-    {
-        if (State != VoiceBubbleState.Composing)
-            return;
-
-        if (_voiceExhausted)
-        {
-            _host.Bubble.InputNotice = Translator.VoiceBubble_VoiceQuotaUsed;
-            return;
-        }
-
-        StartListening(_composed.Trim());
     }
 
 #if DEBUG
@@ -504,8 +433,11 @@ public sealed partial class VoiceBubbleController : IDisposable
     public void DebugConfirm() => Confirm();
 #endif
 
-    /// <summary>Sends the typed request: no microphone, no transcription.</summary>
-    private void SendTyped()
+    /// <summary>
+    /// Sends the typed request: one request to the assistant's provider, now, because the user sent it. A transcriber on
+    /// the device will hand its text in here too, as <see cref="AgentInputKind.Spoken"/>.
+    /// </summary>
+    private void SendTyped(AgentInputKind input = AgentInputKind.Typed)
     {
         var text = _composed.Trim();
         if (text.Length == 0)
@@ -515,20 +447,25 @@ public sealed partial class VoiceBubbleController : IDisposable
         }
 
         EndRequest();
-        _lastInputMode = VoiceBubbleInputMode.Text;
         var bubble = _host.Bubble;
-        bubble.InputNotice = null;
         bubble.Transcript = text;
+        bubble.WorkingText = WaitingText();
         Present(VoiceBubbleState.Analyzing);
 
         var cancellation = new CancellationTokenSource();
         _requestCancellation = cancellation;
-        _ = RunTypedRequestAsync(text, cancellation);
+        _ = RunTypedRequestAsync(text, input, cancellation);
     }
 
-    private async Task RunTypedRequestAsync(string text, CancellationTokenSource cancellation)
+    private string WaitingText()
+        => _assistantProvider.State.ProviderName is { Length: > 0 } name
+            ? string.Format(CultureInfo.CurrentCulture, Translator.AssistantBubble_WaitingFormat, name)
+            : Translator.AssistantBubble_Working;
+
+    private async Task RunTypedRequestAsync(string text, AgentInputKind input, CancellationTokenSource cancellation)
     {
         var token = cancellation.Token;
+        var started = Stopwatch.GetTimestamp();
         try
         {
             var session = await GetSessionAsync(token);
@@ -537,258 +474,49 @@ public sealed partial class VoiceBubbleController : IDisposable
                 return;
 
             _requestText = text;
-            var turn = await session.HandleAsync(new AgentRequest(text, AgentInputKind.Typed, selection, selection?.AccountId), token);
-            if (_reader.LastMetrics?.VoiceRemaining is int voiceRemaining)
-                _voiceExhausted = voiceRemaining <= 0;
+            var turn = await session.HandleAsync(new AgentRequest(text, input, selection, selection?.AccountId), token);
 
             await ShowTurnAsync(turn, cancellation);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            Log.Information("Assistant request cancelled by the user after {Milliseconds} ms", (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
-        catch (AssistantReadException ex)
+        catch (AssistantRequestException ex)
+        {
+            Log.Information("Assistant request failed: {Failure} after {Milliseconds} ms", ex.Failure, (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            if (!IsStale(cancellation))
+            {
+                // A provider failure can pass by itself: Try again sends the same words. Other failures need other
+                // words (or the settings), so Try again puts the request back in the box.
+                Fail(AssistantFailureText.Describe(ex), canRetry: ex.Failure != AssistantFailure.NotConfigured, retrySends: ex.Failure == AssistantFailure.Provider);
+            }
+        }
+        catch (IntelligenceNotConfiguredException)
         {
             if (!IsStale(cancellation))
-                Fail(GetErrorMessage(ex.Code), CanRetry(ex.Code));
+                Fail(Translator.Assistant_Error_NotConfigured, canRetry: false);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "The typed assistant request failed.");
+            // Only the kind of error: its message may quote the request.
+            Log.Error("The typed assistant request failed: {Error}", ex.GetType().Name);
             if (!IsStale(cancellation))
-                Fail(GetErrorMessage(VoiceClientErrorCodes.ConnectionLost), canRetry: true);
-        }
-    }
-
-    private void StartListening(string typedPrefix = "")
-    {
-        EndRequest();
-
-        _lastInputMode = VoiceBubbleInputMode.Voice;
-        _typedPrefix = typedPrefix;
-        _heard = string.Empty;
-        _micLevel = 0;
-        _heardSpeech = false;
-        _quietSeconds = 0;
-        _recordingSeconds = 0;
-        _bands.Reset();
-
-        var bubble = _host.Bubble;
-        bubble.InputMode = VoiceBubbleInputMode.Voice;
-        bubble.InputNotice = null;
-        bubble.Transcript = _typedPrefix.Length > 0 ? _typedPrefix : null;
-        bubble.InterimTranscript = null;
-        bubble.CanRetry = true;
-        if (State == VoiceBubbleState.Hidden)
-            _host.Show(_preferences.VoiceBubblePosition);
-        Present(VoiceBubbleState.Listening);
-        StartRendering();
-
-        var cancellation = new CancellationTokenSource();
-        _requestCancellation = cancellation;
-        _ = RunRequestAsync(cancellation);
-    }
-
-    /// <summary>
-    /// Opens the microphone and the socket together so the first words are not lost: audio recorded before the socket
-    /// exists is held and sent when it does. The socket returns the transcript and the reading; the reading goes to the
-    /// runtime as a pre-read request. Runs on the UI thread between awaits.
-    /// </summary>
-    private async Task RunRequestAsync(CancellationTokenSource cancellation)
-    {
-        var token = cancellation.Token;
-        try
-        {
-            var captureTask = _microphone.StartCaptureAsync(
-                _preferences.VoiceMicrophoneDeviceId,
-                VoiceAudioFormat.SampleRate,
-                OnAudioAvailable,
-                level => Volatile.Write(ref _micLevel, level),
-                token);
-            var agentSession = await GetSessionAsync(token);
-            var selection = await GetAgentSelectionAsync(token);
-            var readRequest = agentSession.CreateReadRequest(new AgentRequest(_typedPrefix, AgentInputKind.Spoken, selection, selection?.AccountId));
-            var sessionTask = _commands.StartAsync(readRequest, token);
-
-            var capture = await captureTask;
-            if (IsStale(cancellation))
-            {
-                capture.Session?.Dispose();
-                await DisposeSessionWhenStartedAsync(sessionTask);
-                return;
-            }
-
-            _capture = capture.Session;
-            if (capture.Access != MicrophoneAccess.Allowed)
-            {
-                await DisposeSessionWhenStartedAsync(sessionTask);
-                Fail(GetMicrophoneMessage(capture.Access), canRetry: capture.Access != MicrophoneAccess.Denied);
-                return;
-            }
-
-            var start = await sessionTask;
-            if (IsStale(cancellation))
-            {
-                if (start.Session is { } staleSession)
-                    await staleSession.DisposeAsync();
-                return;
-            }
-
-            if (start.Session is not { } session)
-            {
-                Fail(GetErrorMessage(start.ErrorCode), CanRetry(start.ErrorCode));
-                return;
-            }
-
-            lock (_audioLock)
-            {
-                _session = session;
-                foreach (var chunk in _pendingAudio)
-                    session.SendAudio(chunk);
-                _pendingAudio.Clear();
-            }
-
-            await foreach (var frame in session.Frames.ReadAllAsync(token))
-            {
-                if (IsStale(cancellation))
-                    return;
-
-                await HandleFrameAsync(frame, agentSession, selection, cancellation);
-            }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
-        catch (AssistantReadException ex)
-        {
-            if (!IsStale(cancellation))
-                Fail(GetErrorMessage(ex.Code), CanRetry(ex.Code));
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "The spoken assistant request failed.");
-            if (!IsStale(cancellation))
-                Fail(GetErrorMessage(VoiceClientErrorCodes.ConnectionLost), canRetry: true);
+                Fail(Translator.Assistant_Error_Unexpected, canRetry: true);
         }
     }
 
     private bool IsStale(CancellationTokenSource cancellation)
         => _disposed || cancellation.IsCancellationRequested || !ReferenceEquals(cancellation, _requestCancellation);
 
-    private static async Task DisposeSessionWhenStartedAsync(Task<AssistantCommandStartResult> sessionTask)
-    {
-        try
-        {
-            if ((await sessionTask).Session is { } session)
-                await session.DisposeAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Could not close an unused assistant session.");
-        }
-    }
-
-    private void OnAudioAvailable(ReadOnlyMemory<byte> chunk)
-    {
-        lock (_audioLock)
-        {
-            if (_session is { } session)
-                session.SendAudio(chunk);
-            else
-                _pendingAudio.Add(chunk);
-        }
-    }
-
-    private async Task HandleFrameAsync(AssistantServerFrame frame, IAgentSession agentSession, AgentSelection? selection, CancellationTokenSource cancellation)
-    {
-        var bubble = _host.Bubble;
-        switch (frame.Type)
-        {
-            // Older servers append deltas; newer ones honor PartialTranscripts and send the whole live text, which may
-            // revise earlier words, so it replaces what was heard.
-            case AssistantFrameTypes.TranscriptDelta when State == VoiceBubbleState.Listening:
-                _heard += frame.Text;
-                _heardSpeech |= !string.IsNullOrWhiteSpace(frame.Text);
-                bubble.Transcript = JoinTyped(_typedPrefix, _heard);
-                break;
-            case AssistantFrameTypes.TranscriptPartial when State == VoiceBubbleState.Listening:
-                _heard = frame.Text ?? string.Empty;
-                _heardSpeech |= !string.IsNullOrWhiteSpace(frame.Text);
-                bubble.Transcript = JoinTyped(_typedPrefix, _heard);
-                break;
-            case AssistantFrameTypes.TranscriptFinal:
-                if (!string.IsNullOrWhiteSpace(frame.Text))
-                    bubble.Transcript = frame.Text.Trim();
-                break;
-            case AssistantFrameTypes.Status:
-                if (State == VoiceBubbleState.Listening)
-                    Send();
-                break;
-            case AssistantFrameTypes.Reading when frame.Reading is { } reading:
-                StopRendering();
-                StopCapture();
-                if (frame.Metrics?.VoiceRemaining is int voiceRemaining)
-                    _voiceExhausted = voiceRemaining <= 0;
-
-                // The session's own socket is done; the runtime resolves the reading on the device.
-                EndSession();
-                var text = bubble.Transcript ?? JoinTyped(_typedPrefix, _heard);
-                _requestText = text;
-                var turn = await agentSession.HandleAsync(new AgentRequest(text, AgentInputKind.Spoken, selection, selection?.AccountId, reading), cancellation.Token);
-                await ShowTurnAsync(turn, cancellation);
-                break;
-            case AssistantFrameTypes.Error:
-                if (frame.Code == AssistantErrorCodes.Superseded)
-                {
-                    Close();
-                }
-                else if (frame.Code == AssistantErrorCodes.VoiceQuotaExceeded)
-                {
-                    // The request can still be typed: keep what was typed and heard, and switch to typing.
-                    _voiceExhausted = true;
-                    StartComposing(JoinTyped(_typedPrefix, _heard), Translator.VoiceBubble_VoiceQuotaUsed);
-                }
-                else
-                {
-                    Fail(GetErrorMessage(frame.Code), CanRetry(frame.Code));
-                }
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Stops recording and tells the API the user finished speaking. Without any transcribed words there is nothing to
-    /// read, so the bubble just closes.
-    /// </summary>
+    /// <summary>Sends the typed request.</summary>
     private void Send()
     {
         if (ShowLockedIfLocked())
             return;
 
         if (State == VoiceBubbleState.Composing)
-        {
             SendTyped();
-            return;
-        }
-
-        if (State != VoiceBubbleState.Listening)
-            return;
-
-        if (_session is null || string.IsNullOrWhiteSpace(_heard))
-        {
-            // Nothing was said after typing: back to the typed text instead of losing it.
-            if (_typedPrefix.Length > 0)
-                StartComposing(_typedPrefix, null);
-            else
-                Close();
-            return;
-        }
-
-        StopRendering();
-        StopCapture();
-        _session.Commit();
-
-        _host.Bubble.InterimTranscript = null;
-        Present(VoiceBubbleState.Analyzing);
     }
 
     /// <summary>What the runtime returned: a question, a plan to confirm, a message, or nothing.</summary>
@@ -828,6 +556,10 @@ public sealed partial class VoiceBubbleController : IDisposable
             AgentMessageKind.Undone => Translator.AssistantMessage_Undone,
             AgentMessageKind.Answer => Translator.AssistantMessage_Answer,
             AgentMessageKind.Unavailable => Translator.AssistantMessage_Unavailable,
+            AgentMessageKind.RecipientNotFound => Translator.AssistantMessage_RecipientNotFound,
+            AgentMessageKind.TooManyItems => Translator.AssistantMessage_TooManyItems,
+            AgentMessageKind.TooManyDrafts => Translator.AssistantMessage_TooManyDrafts,
+            AgentMessageKind.FolderTooLarge => Translator.AssistantMessage_FolderTooLarge,
             _ => Translator.VoiceBubble_Error_NotUnderstood,
         };
 
@@ -856,7 +588,7 @@ public sealed partial class VoiceBubbleController : IDisposable
             return;
         }
 
-        Fail(text, canRetry: message.Kind is AgentMessageKind.NotUnderstood or AgentMessageKind.NeedsPreviousRequest);
+        Fail(text, canRetry: message.Kind is AgentMessageKind.NotUnderstood or AgentMessageKind.NeedsPreviousRequest or AgentMessageKind.RecipientNotFound or AgentMessageKind.TooManyItems or AgentMessageKind.TooManyDrafts);
     }
 
     private void AskQuestion(Clarification clarification)
@@ -1020,6 +752,8 @@ public sealed partial class VoiceBubbleController : IDisposable
             return;
         }
 
+        // The answer is resolved on the device: nothing is sent to the provider.
+        _host.Bubble.WorkingText = Translator.AssistantBubble_Working;
         Present(VoiceBubbleState.Analyzing);
         _ = AnswerAsync(session, answer, cancellation);
     }
@@ -1036,9 +770,9 @@ public sealed partial class VoiceBubbleController : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Continuing an assistant request after its question failed.");
+            Log.Error("Continuing an assistant request after its question failed: {Error}", ex.GetType().Name);
             if (!IsStale(cancellation))
-                Fail(Translator.VoiceBubble_Error_Unavailable, canRetry: true);
+                Fail(Translator.Assistant_Error_Unexpected, canRetry: true);
         }
     }
 
@@ -1053,16 +787,15 @@ public sealed partial class VoiceBubbleController : IDisposable
     }
 
     /// <summary>
-    /// Shows the resolved plan, its steps grouped by account. A request about a selection, or auto-confirm, runs
-    /// without Yes unless a step needs confirmation; steps that can't be undone get a second confirmation either way.
+    /// Shows the resolved plan, its steps grouped by account, each step in the device's words (what, which mails and
+    /// how many, which folder or recipients). A plan whose steps only show something runs at once; a plan with any
+    /// step that changes, sends or deletes waits for Yes, and steps that can't be undone get a second confirmation.
     /// </summary>
     private async Task ShowPlanAsync(ResolvedPlan plan, CancellationTokenSource cancellation)
     {
-        StopRendering();
-        StopCapture();
         if (plan.Steps.Count == 0)
         {
-            Close();
+            Fail(Translator.VoiceBubble_Error_NotUnderstood, canRetry: true);
             return;
         }
 
@@ -1078,7 +811,7 @@ public sealed partial class VoiceBubbleController : IDisposable
         _bubbleGroups = groups.Select((g, index) => ToBubbleGroup(g.Key is { } id ? accounts.FirstOrDefault(a => a.Id == id) : null, g.ToList(),
             index == 0 && plan.MayHaveMisunderstood ? (string[])[Translator.AssistantPlan_Misunderstood] : (string[])[])).ToArray();
 
-        if ((_preferences.IsVoiceAutoConfirmEnabled || _selection is not null) && !plan.NeedsConfirmation && !plan.MayHaveMisunderstood)
+        if (!plan.NeedsConfirmation && !plan.MayHaveMisunderstood)
         {
             _ = RunPlanAsync(plan.Steps.Select(static step => step.N).ToList());
             return;
@@ -1130,6 +863,7 @@ public sealed partial class VoiceBubbleController : IDisposable
                 return;
             }
 
+            _host.Bubble.WorkingText = Translator.AssistantBubble_Working;
             Present(VoiceBubbleState.Analyzing);
             _ = RunOnceAsync(session, resubmit, cancellation);
             return;
@@ -1179,7 +913,7 @@ public sealed partial class VoiceBubbleController : IDisposable
         _riskAcceptedSteps = accepted;
         var bubble = _host.Bubble;
         var steps = risky.Select(static step => new VoiceBubbleStep(VoiceBubbleText.FromMarked(step.Gloss ?? step.Action.ToString()),
-            step.Permanent ? Translator.AssistantPlan_Permanent : step.EstimatedCount is int count ? EstimatedCountText(count) : null)).ToArray();
+            CountLabel(step))).ToArray();
         bubble.ConfirmationText = VoiceBubbleText.FromMarked(Translator.AssistantPlan_ConfirmHighRisk);
         bubble.ConfirmationGroups = new[] { new VoiceBubbleStepGroup(VoiceBubbleStepGroupKind.None, null, null, Array.Empty<IAccountIconInfo>(), steps) };
         bubble.ConfirmText = Translator.VoiceGuard_Continue;
@@ -1200,9 +934,9 @@ public sealed partial class VoiceBubbleController : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Running a refused rule once failed.");
+            Log.Error("Running a refused rule once failed: {Error}", ex.GetType().Name);
             if (!IsStale(cancellation))
-                Fail(Translator.VoiceBubble_Error_Unavailable, canRetry: false);
+                Fail(Translator.Assistant_Error_Unexpected, canRetry: false);
         }
     }
 
@@ -1215,10 +949,12 @@ public sealed partial class VoiceBubbleController : IDisposable
         var cancellation = _requestCancellation;
         if (cancellation is null || _agentSession is not { } session || _plan is not { } plan || _executor.Host is null)
         {
-            Fail(Translator.VoiceBubble_Error_Unavailable, canRetry: false);
+            Fail(Translator.Assistant_Error_Unexpected, canRetry: false);
             return;
         }
 
+        _isRunningPlan = true;
+        _host.Bubble.WorkingText = Translator.AssistantBubble_Running;
         Present(VoiceBubbleState.Analyzing);
 
         PlanOutcome outcome;
@@ -1241,10 +977,14 @@ public sealed partial class VoiceBubbleController : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Running an assistant plan failed.");
+            Log.Error("Running an assistant plan failed: {Error}", ex.GetType().Name);
             if (!IsStale(cancellation))
-                Fail(Translator.VoiceBubble_Error_Unavailable, canRetry: false);
+                Fail(Translator.Assistant_Error_PlanFailed, canRetry: false);
             return;
+        }
+        finally
+        {
+            _isRunningPlan = false;
         }
 
         if (IsStale(cancellation))
@@ -1259,7 +999,9 @@ public sealed partial class VoiceBubbleController : IDisposable
             switch (step.Status)
             {
                 case StepStatus.Done:
-                    if (gloss.Length > 0) lines.Add(gloss);
+                    // What the device did ("3 mails archived"), or what was planned when the step says nothing more.
+                    if (step.Detail is { Length: > 0 } done) lines.Add(SentenceStart(done));
+                    else if (gloss.Length > 0) lines.Add(gloss);
                     break;
                 case StepStatus.NothingMatched:
                     lines.Add(gloss.Length > 0 ? gloss + ": " + Translator.AssistantMessage_NothingMatched : Translator.AssistantMessage_NothingMatched);
@@ -1273,13 +1015,14 @@ public sealed partial class VoiceBubbleController : IDisposable
 
         var bubble = _host.Bubble;
         bubble.SuccessDismissMilliseconds = _defaultSuccessDismissMilliseconds;
+        _planResult = string.Join("\n", lines);
         if (failed)
         {
-            Fail(string.Join("\n", lines), canRetry: false);
+            Fail(_planResult, canRetry: false);
         }
         else
         {
-            bubble.Message = VoiceBubbleText.FromMarked(string.Join("\n", lines));
+            bubble.Message = VoiceBubbleText.FromMarked(_planResult);
             Present(VoiceBubbleState.Success);
         }
 
@@ -1294,7 +1037,10 @@ public sealed partial class VoiceBubbleController : IDisposable
         }
     }
 
-    /// <summary>The runtime's "Remember this?": asked in the bubble while it is open; dismissing it declines.</summary>
+    /// <summary>
+    /// The runtime's "Remember this?": asked in the bubble while it is open, under the result of the plan it follows so
+    /// that result stays readable; dismissing it declines.
+    /// </summary>
     private async Task<bool> ProposeAsync(BrainProposal proposal, CancellationToken ct)
     {
         var text = await ProposalTextAsync(proposal).ConfigureAwait(false);
@@ -1309,7 +1055,7 @@ public sealed partial class VoiceBubbleController : IDisposable
 
             _proposalAnswer = answer;
             var bubble = _host.Bubble;
-            bubble.ConfirmationText = VoiceBubbleText.FromMarked(text);
+            bubble.ConfirmationText = VoiceBubbleText.FromMarked(string.IsNullOrEmpty(_planResult) ? text : _planResult + "\n\n" + text);
             bubble.ConfirmationGroups = null;
             bubble.ConfirmationSteps = null;
             bubble.ConfirmText = Translator.Buttons_Yes;
@@ -1363,8 +1109,7 @@ public sealed partial class VoiceBubbleController : IDisposable
     {
         var bubbleSteps = steps
             .Select(static step => new VoiceBubbleStep(VoiceBubbleText.FromMarked(step.Gloss ?? step.Action.ToString()),
-                step.Permanent ? Translator.AssistantPlan_Permanent
-                    : step.EstimatedCount is int count ? EstimatedCountText(count) : null,
+                CountLabel(step),
                 step.N))
             .ToArray();
         if (account is null)
@@ -1383,6 +1128,17 @@ public sealed partial class VoiceBubbleController : IDisposable
     // Step details are written as fragments ("the mail isn't downloaded yet"); after "Step 1 failed." they start a sentence.
     private static string SentenceStart(string text)
         => char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+
+    /// <summary>How many items a step acts on, and "Permanent" next to it for a change that cannot be undone: a permanent
+    /// step never hides its count.</summary>
+    private static string? CountLabel(ResolvedStep step)
+    {
+        var count = step.EstimatedCount is int known ? EstimatedCountText(known) : null;
+        if (!step.Permanent)
+            return count;
+
+        return count is null ? Translator.AssistantPlan_Permanent : Translator.AssistantPlan_Permanent + " · " + count;
+    }
 
     private static string EstimatedCountText(int count)
         => count == 1 ? Translator.AssistantPlan_EstimatedCount_One : string.Format(CultureInfo.CurrentCulture, Translator.AssistantPlan_EstimatedCount, count);
@@ -1414,15 +1170,18 @@ public sealed partial class VoiceBubbleController : IDisposable
         return true;
     }
 
-    private void Fail(string message, bool canRetry)
+    /// <summary>
+    /// Shows why the request ended. Nothing is sent again by itself: Try again (when offered) sends the same words only
+    /// when <paramref name="retrySends"/>, otherwise it puts them back in the box.
+    /// </summary>
+    private void Fail(string message, bool canRetry, bool retrySends = false)
     {
-        StopRendering();
-        StopCapture();
         var bubble = _host.Bubble;
         bubble.Message = VoiceBubbleText.FromMarked(message);
+        bubble.WorkingText = string.Empty;
         bubble.CanRetry = canRetry;
+        _retrySends = canRetry && retrySends;
         Present(VoiceBubbleState.Failed);
-        EndSession();
     }
 
     private void Close()
@@ -1447,71 +1206,47 @@ public sealed partial class VoiceBubbleController : IDisposable
             Present(VoiceBubbleState.Hidden);
     }
 
-    /// <summary>Cancels the request in flight, closes the microphone and the socket.</summary>
+    /// <summary>Cancels the request in flight: the provider's answer, if it still comes, is dropped.</summary>
     private void EndRequest()
     {
         EndQuestions();
+        if (_proposalAnswer is { } staleProposal)
+        {
+            // A new request, a close or a dismissal ends an open "Remember this?": its Yes must never take the next plan's.
+            _proposalAnswer = null;
+            staleProposal.TrySetResult(false);
+        }
+
         _plan = null;
+        _planResult = null;
         _riskAcceptedSteps = null;
         _followUp = null;
+        _retrySends = false;
 
         var cancellation = _requestCancellation;
         _requestCancellation = null;
         cancellation?.Cancel();
         cancellation?.Dispose();
-
-        StopRendering();
-        StopCapture();
-        EndSession();
-    }
-
-    private void EndSession()
-    {
-        IAssistantCommandSession? session;
-        lock (_audioLock)
-        {
-            session = _session;
-            _session = null;
-            _pendingAudio.Clear();
-        }
-
-        if (session is not null)
-            _ = DisposeQuietlyAsync(session);
-    }
-
-    private static async Task DisposeQuietlyAsync(IAssistantCommandSession session)
-    {
-        try
-        {
-            await session.DisposeAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Could not close the voice session.");
-        }
-    }
-
-    private void StopCapture()
-    {
-        var capture = _capture;
-        _capture = null;
-
-        try
-        {
-            // Disposing delivers the last partial chunk, so it still reaches the session before the commit.
-            capture?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Could not close the microphone.");
-        }
     }
 
     private void Present(VoiceBubbleState state) => _host.Bubble.Present(state);
 
     private void BubbleSendRequested(object? sender, EventArgs e) => Send();
 
-    private void BubbleCancelRequested(object? sender, EventArgs e) => Close();
+    /// <summary>
+    /// Cancel while the request is read stops it and puts the words back in the box, to send again or close. Cancel
+    /// while a confirmed plan runs stops the remaining steps and closes. Anywhere else it closes.
+    /// </summary>
+    private void BubbleCancelRequested(object? sender, EventArgs e)
+    {
+        if (State == VoiceBubbleState.Analyzing && !_isRunningPlan && _proposalAnswer is null && _composed.Trim().Length > 0)
+        {
+            StartComposing(_composed);
+            return;
+        }
+
+        Close();
+    }
 
     private void BubbleConfirmRequested(object? sender, EventArgs e) => Confirm();
 
@@ -1520,21 +1255,13 @@ public sealed partial class VoiceBubbleController : IDisposable
         if (ShowLockedIfLocked())
             return;
 
-        if (_lastInputMode == VoiceBubbleInputMode.Text)
-            StartComposing(_composed, null);
+        if (_retrySends && _composed.Trim().Length > 0)
+            SendTyped();
         else
-            StartListening();
+            StartComposing(_composed);
     }
 
     private void BubbleComposedTextChanged(object? sender, string text) => _composed = text ?? string.Empty;
-
-    private void BubbleSwitchToVoiceRequested(object? sender, EventArgs e) => SwitchToVoice();
-
-    private static string JoinTyped(string typed, string heard)
-    {
-        var spoken = heard.Trim();
-        return typed.Length == 0 ? spoken : spoken.Length == 0 ? typed : typed + " " + spoken;
-    }
 
     private void BubbleDismissed(object? sender, EventArgs e)
     {
@@ -1547,80 +1274,4 @@ public sealed partial class VoiceBubbleController : IDisposable
         if (State == VoiceBubbleState.Hidden)
             _host.Hide();
     }
-
-    private void StartRendering()
-    {
-        if (_isRendering)
-            return;
-
-        _isRendering = true;
-        _host.StartFrames();
-    }
-
-    private void StopRendering()
-    {
-        if (!_isRendering)
-            return;
-
-        _isRendering = false;
-        _host.StopFrames();
-    }
-
-    private void HostFrameRendered(object? sender, double elapsedSeconds)
-    {
-        if (!_isRendering || State != VoiceBubbleState.Listening)
-            return;
-
-        var delta = Math.Clamp(elapsedSeconds, 0, MaxFrameSeconds);
-        var level = Volatile.Read(ref _micLevel);
-        _bands.Step(level, delta);
-        _host.Bubble.UpdateBands(_bands.Bands);
-
-        _recordingSeconds += delta;
-        if (level >= SpeechLevel)
-            _heardSpeech = true;
-        _quietSeconds = level <= QuietLevel ? _quietSeconds + delta : 0;
-
-        var hasWords = !string.IsNullOrWhiteSpace(_heard);
-        if ((hasWords && _quietSeconds >= AutoSendQuietSeconds) || _recordingSeconds >= MaxRecordingSeconds)
-            Send();
-        else if (!_heardSpeech && _recordingSeconds >= NoSpeechTimeoutSeconds)
-        {
-            // Nothing was said after switching from typing: keep the typed request instead of closing it.
-            if (_typedPrefix.Length > 0)
-                StartComposing(_typedPrefix, null);
-            else
-                Close();
-        }
-    }
-
-    private static bool CanRetry(string? code) => code is not (
-        WinoAccountClientErrorCodes.SignInRequired or
-        ApiErrorCodes.AiPackRequired or
-        ApiErrorCodes.IntelligenceConsentRequired or
-        ApiErrorCodes.IntelligenceConsentVersionOutdated or
-        ApiErrorCodes.AiQuotaExceeded or
-        AssistantErrorCodes.QuotaExceeded or
-        VoiceClientErrorCodes.AccessDenied);
-
-    private static string GetErrorMessage(string? code) => code switch
-    {
-        WinoAccountClientErrorCodes.SignInRequired or ApiErrorCodes.SessionInvalid => Translator.VoiceBubble_Error_SignIn,
-        ApiErrorCodes.AiPackRequired => Translator.VoiceBubble_Error_IntelligenceRequired,
-        ApiErrorCodes.IntelligenceConsentRequired or ApiErrorCodes.IntelligenceConsentVersionOutdated => Translator.VoiceBubble_Error_Consent,
-        ApiErrorCodes.AiQuotaExceeded or AssistantErrorCodes.QuotaExceeded => Translator.VoiceBubble_Error_Quota,
-        VoiceClientErrorCodes.AccessDenied => Translator.VoiceBubble_Error_AccessDenied,
-        ApiErrorCodes.RateLimited => Translator.VoiceBubble_Error_RateLimited,
-        AssistantErrorCodes.TranscriptionFailed => Translator.VoiceBubble_Error_NotHeard,
-        AssistantErrorCodes.ReaderFailed => Translator.VoiceBubble_Error_PlanFailed,
-        AssistantErrorCodes.Timeout => Translator.VoiceBubble_Error_Timeout,
-        _ => Translator.VoiceBubble_Error_Unavailable
-    };
-
-    private static string GetMicrophoneMessage(MicrophoneAccess access) => access switch
-    {
-        MicrophoneAccess.Denied => Translator.VoiceControlSettings_Microphone_AccessDenied,
-        MicrophoneAccess.NoDevice => Translator.VoiceControlSettings_Microphone_NoDevice,
-        _ => Translator.VoiceControlSettings_Microphone_Unavailable
-    };
 }

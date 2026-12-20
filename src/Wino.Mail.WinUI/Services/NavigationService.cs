@@ -9,6 +9,7 @@ using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Navigation;
 using Wino.Core.Domain.Models.Settings;
+using Wino.Core.Domain.Translations;
 using Wino.Mail.WinUI;
 using Wino.Mail.WinUI.Helpers;
 using Wino.Mail.WinUI.Interfaces;
@@ -249,6 +250,7 @@ public class NavigationService : INavigationService
             {
                 "Beta" => "Wino Settings Beta",
                 "Debug" => "Wino Settings (Debug)",
+                "Jaggermail" => ForkBranding.Settings,
                 _ => "Wino Settings"
             },
             _ => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.MailDisplayName

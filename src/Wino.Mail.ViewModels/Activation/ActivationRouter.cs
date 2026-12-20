@@ -92,7 +92,7 @@ public sealed class ActivationRouter(
                 case ActivationUriKind.ContactFile when item.File is not null: contactFiles.Add(item.File); break;
                 case ActivationUriKind.MailFile when item.File is not null: mailFiles.Add(item.File); break;
                 case ActivationUriKind.Unsupported when item.File is not null: attachmentFiles.Add(item.File); break;
-                case ActivationUriKind.MailTo or ActivationUriKind.BillingSuccess or ActivationUriKind.Webcal: urls.Add(item); break;
+                case ActivationUriKind.MailTo or ActivationUriKind.Webcal: urls.Add(item); break;
                 default: ignored.Add(item); break;
             }
         }
@@ -153,10 +153,6 @@ public sealed class ActivationRouter(
         {
             case ActivationUriKind.MailTo:
                 await HandleMailToAsync(value);
-                break;
-            case ActivationUriKind.BillingSuccess:
-                // App.BillingActivation: Settings › Wino Account with the checkout reason (forces a profile refresh).
-                await host.ShowSettingsAsync(WinoPage.WinoAccountManagementPage, WinoAccountManagementActivationReason.CheckoutCompleted);
                 break;
             case ActivationUriKind.Webcal:
                 // Windows opens the calendar for webcal links; subscribing is not implemented on any platform.

@@ -22,7 +22,7 @@
                 CommandParameter="{x:Bind}"
                 Description="{x:Bind SmartLabelsDescription, Mode=OneWay}"
                 Header="{x:Bind Address}"
-                IsClickEnabled="{x:Bind CanManage}">
+                IsClickEnabled="True">
                 <controls:SettingsCard.Resources>
                     <x:Double x:Key="SettingsCardHeaderIconMaxSize">28</x:Double>
                 </controls:SettingsCard.Resources>
@@ -51,20 +51,6 @@
             Message="{x:Bind ViewModel.IntelligenceDataError, Mode=OneWay}"
             Severity="Error"
             Visibility="{x:Bind ViewModel.HasIntelligenceDataError, Mode=OneWay}" />
-        <InfoBar
-            AutomationProperties.AutomationId="SmartLabelsConsentRequiredInfoBar"
-            IsClosable="False"
-            IsOpen="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolConverter(ViewModel.IsConsentGranted), Mode=OneWay}"
-            Message="{x:Bind domain:Translator.WinoAccount_IntelligenceConsentNotGranted, Mode=OneTime}"
-            Severity="Informational"
-            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(ViewModel.IsConsentGranted), Mode=OneWay}">
-            <InfoBar.ActionButton>
-                <Button
-                    AutomationProperties.AutomationId="SmartLabelsOpenProviderAccessButton"
-                    Command="{x:Bind ViewModel.OpenIntelligencePageCommand}"
-                    Content="{x:Bind domain:Translator.WinoIntelligence_Privacy_Title, Mode=OneTime}" />
-            </InfoBar.ActionButton>
-        </InfoBar>
 
         <controls:SettingsCard
             AutomationProperties.AutomationId="SmartLabelsOpenBriefingCard"

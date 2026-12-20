@@ -53,7 +53,7 @@ public partial class MailService : BaseDatabaseService, IMailService
     private readonly IScheduledSendService _scheduledSends;
     private readonly IMailFollowUpService _followUps;
     private readonly IMailProviderRegistry _providers;
-    private readonly IWinoAccountProfileService _winoAccountProfileService;
+    private readonly IIntelligenceAccessService _intelligenceAccess;
     private readonly IMailIntelligenceStore _localIntelligenceStore;
     private readonly IRecipientHistoryService _recipientHistoryService;
     private readonly IMailAttachmentIndexService _attachmentIndex;
@@ -71,7 +71,7 @@ public partial class MailService : BaseDatabaseService, IMailService
                        ISentMailReceiptService sentMailReceiptService,
                        IMailCategoryService mailCategoryService,
                        IMailProviderRegistry providers,
-                       IWinoAccountProfileService winoAccountProfileService = null,
+                       IIntelligenceAccessService intelligenceAccess,
                        IMailIntelligenceStore localIntelligenceStore = null,
                        DraftUpdateRegistry draftUpdates = null,
                        IRecipientHistoryService recipientHistoryService = null,
@@ -97,7 +97,7 @@ public partial class MailService : BaseDatabaseService, IMailService
         _preferencesService = preferencesService;
         _sentMailReceiptService = sentMailReceiptService;
         _mailCategoryService = mailCategoryService;
-        _winoAccountProfileService = winoAccountProfileService;
+        _intelligenceAccess = intelligenceAccess;
         _localIntelligenceStore = localIntelligenceStore;
     }
 
@@ -1365,13 +1365,11 @@ public partial class MailService : BaseDatabaseService, IMailService
             return;
         }
 
-        // Rows only the on-device model wrote count while the AI Features are available, so turning them off or losing
-        // Pro hides those chips without deleting anything.
-        var includeLocalOnly = _localAiAvailability is not null &&
-            await _localAiAvailability.GetStateAsync(cancellationToken).ConfigureAwait(false) == LocalAiState.Available;
-        var hasWinoAccount = _winoAccountProfileService is not null &&
-            await _winoAccountProfileService.HasActiveAccountAsync().ConfigureAwait(false);
-        if (!includeLocalOnly && !hasWinoAccount)
+        // Rows only the on-device model wrote count while the AI Features are available, so turning them off hides
+        // those chips without deleting anything.
+        var includeLocalOnly = _localAiAvailability?.IsAvailable == true;
+        var includeClassified = _intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
+        if (!includeLocalOnly && !includeClassified)
         {
             foreach (var mail in mailCopies)
             {

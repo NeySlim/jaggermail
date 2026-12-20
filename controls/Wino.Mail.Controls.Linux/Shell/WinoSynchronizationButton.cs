@@ -21,7 +21,6 @@ public sealed class WinoSynchronizationButton : IDisposable
     private bool? _enabled;
     private bool _synchronizing;
     private string? _toolTip;
-    private string? _attention;
     private string? _appliedLabel;
 
     public WinoSynchronizationButton(string defaultLabel)
@@ -45,7 +44,6 @@ public sealed class WinoSynchronizationButton : IDisposable
 
     public Gtk.Widget Root => _button;
     public bool IsSynchronizing => _synchronizing;
-    public string? Attention => _attention;
     public string ToolTip => _appliedLabel ?? _defaultLabel;
     public event Action? Clicked;
 
@@ -82,17 +80,6 @@ public sealed class WinoSynchronizationButton : IDisposable
         ApplyLabel();
     }
 
-    /// <summary>A warning state on the idle glyph (relay fallback, failed sync) with its own tooltip; null clears it.</summary>
-    public void SetAttention(string? toolTip)
-    {
-        var text = string.IsNullOrWhiteSpace(toolTip) ? null : toolTip;
-        if (_attention == text) return;
-        _attention = text;
-        if (text is null) _idle.RemoveCssClass("warning");
-        else _idle.AddCssClass("warning");
-        ApplyLabel();
-    }
-
     public void Dispose()
     {
         Clicked = null;
@@ -101,9 +88,7 @@ public sealed class WinoSynchronizationButton : IDisposable
 
     private void ApplyLabel()
     {
-        var label = _attention is not null && !_synchronizing
-            ? _attention
-            : string.IsNullOrWhiteSpace(_toolTip) ? _defaultLabel : _toolTip;
+        var label = string.IsNullOrWhiteSpace(_toolTip) ? _defaultLabel : _toolTip;
         if (_appliedLabel == label) return;
         _appliedLabel = label;
         WinoA11y.LabelWithTooltip(_button, label);

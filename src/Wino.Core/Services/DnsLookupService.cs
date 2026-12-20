@@ -14,8 +14,10 @@ using Wino.Core.Domain.Validation;
 namespace Wino.Core.Services;
 
 /// <summary>
-/// DNS over HTTPS through Google's resolver, which answers MX, SRV and TXT queries the same way on every platform.
-/// The local resolver is not used, so a hosts-file entry does not make a guessed host resolvable.
+/// Asks the DNS servers of the operating system (<see cref="SystemDnsResolver"/>), so the domains of the user's
+/// accounts and of the senders that are checked go to no outside resolver. Only where the platform does not tell its
+/// DNS servers does a query go over HTTPS to Google's resolver. The hosts file is not read either way, so a
+/// hosts-file entry does not make a guessed host resolvable.
 /// </summary>
 public sealed class DnsLookupService : IDnsLookupService
 {
@@ -25,6 +27,7 @@ public sealed class DnsLookupService : IDnsLookupService
     private static readonly ILogger Logger = Log.ForContext<DnsLookupService>();
 
     private readonly HttpClient _httpClient;
+    private readonly SystemDnsResolver _systemResolver = new();
 
     public DnsLookupService() : this(new HttpClient())
     {
@@ -49,6 +52,9 @@ public sealed class DnsLookupService : IDnsLookupService
 
         try
         {
+            if (_systemResolver.HasServers)
+                return await _systemResolver.QueryAsync(name, ToWireType(type), timeout.Token).ConfigureAwait(false);
+
             var url = $"{GoogleDnsResolveUrl}?name={Uri.EscapeDataString(name.Trim())}&type={type}";
             using var response = await _httpClient.GetAsync(url, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -97,7 +103,7 @@ public sealed class DnsLookupService : IDnsLookupService
         }
         catch (Exception ex)
         {
-            Logger.Debug(ex, "DNS-over-HTTPS query failed for {QueryName} ({Type})", name, type);
+            Logger.Debug(ex, "DNS query failed for {QueryName} ({Type})", name, type);
             return DnsAnswer.Unanswered;
         }
     }

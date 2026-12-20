@@ -2,15 +2,15 @@
 
 This guide explains how to build Windows release artifacts from a Wino Mail checkout and prepare them for distribution.
 The [release index](releases.md) lists the shared steps and the macOS guide.
-The release script creates packages locally. Publication to Microsoft Store or the download website is a separate maintainer task.
+The release script creates packages locally. Publication to Microsoft Store or a website is done by hand.
 
 ## Channels
 
 | Channel | Distribution | Required access |
 | --- | --- | --- |
-| Store | Partner Center upload and signed local-update bundle | Package sources and a local Store-subject test certificate. Partner Center access is required for publication. |
-| Beta | Signed bundle with the beta App Installer feed | Wino Artifact Signing account; download-site access for publication. |
-| Stable sideload | Separate signed bundle with the stable App Installer feed | Same signing account; download-site access for publication. |
+| Store | Partner Center upload and signed local-update bundle | Package sources and a local Store-subject test certificate. |
+| Beta | Signed bundle with the beta App Installer feed | Wino Artifact Signing account and the beta feed URL. |
+| Stable sideload | Separate signed bundle with the stable App Installer feed | Same signing account and the stable feed URL. |
 
 All channels use the same source and compiled binaries. Selecting Beta does not enable a separate compiler configuration or feature set.
 Each distribution has its own package identity and runtime profile. All three can run at the same time.
@@ -93,7 +93,7 @@ pwsh -NoProfile -File .\scripts\release\windows\build-releases.ps1 -NonInteracti
 ```
 
 For all architectures, supply `x86,x64,ARM64` from PowerShell.
-Beta builds reach testers only through the beta App Installer feed (`publish-releases.ps1`). They never get a GitHub release or tag.
+Beta builds reach testers only through the beta App Installer feed. They never get a GitHub release or tag.
 GitHub Releases list stable versions only; `scripts/release/release.ps1 publish` creates them after the Store build is live. See the [release guide](releases.md).
 
 ## Main database relocation
@@ -182,18 +182,7 @@ Every channel in a run is packaged from one compilation, so the build stores its
 Native AOT image PDB: Release crashes reference only that image, so the build fails if it is missing. Managed
 library PDBs are not kept because Native AOT compiles that code into the image. A later run for the same version, for example Beta after Store, keeps the existing `Symbols/`
 when its PDB files are identical. If they differ, that run's channels get their own `Symbols/` directory instead.
-Symbol upload is intentionally opt-in: an interactive build asks whether to upload them after packaging.
-Declining does not delete the symbols. Upload them later with:
-
-```powershell
-pwsh -NoProfile -File .\scripts\release\windows\upload-sentry-symbols.ps1 `
-  -Version 2.1.1.0 `
-  -SymbolsPath "$env:WINO_RELEASES_ROOT\2.1.1.0\Symbols"
-```
-
-The upload script uses the `SENTRY_AUTH_TOKEN` environment variable and the
-`bkaankose/winomail` Sentry project. It uploads the symbols for one exact
-build once, regardless of how many signed packages were produced.
+No script uploads the symbols; they stay in `Symbols/` for symbolicating a crash dump by hand.
 
 Only selected channels appear. Both sideload bundles have a verified, timestamped signature.
 Stable sideload folder and bundle names use three version components. Package manifests and App Installer versions retain all four components.
@@ -203,38 +192,8 @@ The separate Store `.msixbundle` retains the Store identity and has a local test
 The `.cer` file contains the public test certificate.
 The script verifies package identities, architectures, binary hashes, and sideload resource candidates before it completes.
 
-To publish a Store release, submit the `.msixupload` file with `submit-store.ps1` (see [Submit to Microsoft Store](#submit-to-microsoft-store)).
-The script creates App Installer update feeds for the selected sideload channels. It does not upload any files; `publish-releases.ps1` does.
-
-## Submit to Microsoft Store
-
-`scripts/release/windows/submit-store.ps1` submits the Store package through the Partner Center submission API.
-It needs the three `WINO_STORE_SUBMISSION_` variables in the [environment guide](local-script-environment.md#microsoft-store-submission).
-Render the Store text first with `release.ps1 publish <x.y.z> -DryRun` (see the [release guide](releases.md#before-any-release)).
-
-```powershell
-pwsh -NoProfile -File .\scripts\release\windows\submit-store.ps1 -DryRun
-pwsh -NoProfile -File .\scripts\release\windows\submit-store.ps1
-pwsh -NoProfile -File .\scripts\release\windows\submit-store.ps1 -Status -Wait
-```
-
-By default it submits `WinoMail_Store_<version>.msixupload` of the manifest version from the release folder, and reads
-`release-notes/.out/<x.y.z>/store.txt`. `-Version`, `-PackagePath` and `-NotesPath` choose others. The notes file is
-either plain text, used for every listing language, or a JSON object of language codes, where languages it does not
-name get its `en-us` text. Each text may have at most 1,500 characters.
-
-The script refuses to run while another submission is pending in Partner Center, or when the published submission
-already has the same or a newer package version. Otherwise it:
-
-1. Creates a submission from the published one and sets "What's new in this version" in every listing language.
-2. Marks the published packages for deletion, adds the new `.msixupload`, and keeps the publish mode **Manual**.
-3. Uploads the package and commits the submission.
-4. Follows the submission until certification starts, then prints its status, errors and warnings.
-
-After certification, press **Publish** in Partner Center. Then run `release.ps1 publish` once the build is live.
-`-DryRun` signs in, reads the app and its published submission, checks the package and notes, and prints the plan
-without changing anything. `-Status` prints the status of `-SubmissionId`, the pending submission or the last published one; `-Wait`
-follows it while the commit is in progress. `-NonInteractive` submits without asking.
+The script creates App Installer update feeds for the selected sideload channels. It does not upload or submit anything:
+publishing to Microsoft Store or to a website is done by hand.
 
 ## Install the local Store update
 
@@ -256,53 +215,22 @@ Close Wino Mail before you install the package.
 Windows updates the installed Store-identity package and retains its application data.
 The Microsoft Store replaces the test signature after it installs a later published version.
 
-## Sideload website updates
+## Sideload update feeds
 
 An App Installer file contains a bundle URL, package identity, and update policy. It lets Windows locate subsequent releases through a permanent feed URL.
 
-The default beta feed URL is `https://download.winomail.app/WinoMailBetaIsolated.appinstaller`.
-The default stable feed URL is `https://download.winomail.app/WinoMail.appinstaller`.
-The bundle and dependencies use a versioned directory, named after the bundle, under `https://download.winomail.app/`.
-The environment guide lists optional overrides for these URLs.
+A Beta or stable sideload build needs its feed URL: `WINO_BETA_RELEASE_APPINSTALLER_URI` or
+`WINO_SIDELOAD_RELEASE_APPINSTALLER_URI`. The script stops when the selected channel has none. The bundle and
+dependencies use a versioned directory, named after the bundle, under the package base URL (by default the feed URL's
+parent). The [environment guide](local-script-environment.md) lists these variables.
 The package base URL must end with a slash. Distribution URLs support HTTP and HTTPS.
 
-`download.winomail.app` is the `wino-downloads` Cloudflare R2 bucket. Publish with:
-
-```powershell
-pwsh -File .\scripts\release\windows\publish-releases.ps1
-```
-
-The script lists the versions under `WINO_RELEASES_ROOT`, the channels each contains, and the version each channel
-currently serves. Pick a version and the channels to publish; you can update one channel, such as Beta, on its own.
-Store builds are listed but never uploaded. Use `-Version` and `-Channels Beta,Sideload` with `-NonInteractive` to skip the prompts.
-The script needs the R2 credentials described in the [environment guide](local-script-environment.md).
-
-For each selected channel the script:
-
-1. Checks that the App Installer file points at its permanent feed URL and that every package it references exists locally.
-2. Uploads the bundle and dependencies under the versioned directory, with `application/msixbundle` (or the matching package type) and `Cache-Control: no-cache`. Files already published under the same key are overwritten, so rebuilding and republishing a version replaces its packages.
-3. Verifies the packages over HTTPS, then uploads the App Installer file last with `application/appinstaller` and `no-cache`.
-4. Confirms that the feed now serves the new version.
-
-For example:
-
-```text
-https://download.winomail.app/WinoMailBetaIsolated.appinstaller
-https://download.winomail.app/WinoMail_Beta_2.0.55.0/WinoMail_Beta_2.0.55.0.msixbundle
-https://download.winomail.app/WinoMail_Beta_2.0.55.0/Dependencies/...
-https://download.winomail.app/WinoMail.appinstaller
-https://download.winomail.app/WinoMail_SideloadRelease_2.0.55/WinoMail_SideloadRelease_2.0.55.msixbundle
-```
-
-Older versioned bundles stay available, so users mid-update are not affected. The website download buttons link to the two feed URLs.
+Upload the bundle and its dependencies under the versioned directory first, then the App Installer file. Older
+versioned bundles stay available, so users mid-update are not affected.
 
 Beta uses `WinoMail.Beta`. Stable sideload retains `WinoMail.Sideload`. Store stable retains its existing identity.
 Each installation has separate databases, credentials, settings, notification hosts, and process coordination.
 Windows still selects the handler for shared protocols and file associations. Browser sessions, Windows SSO, and remote mailbox data remain shared.
-
-Do not publish the new beta identity through the old `WinoMailBeta.appinstaller` feed.
-Freeze that feed and provide transition instructions. Existing beta users install the new beta separately and configure accounts again.
-Do not uninstall their previous application or delete its data.
 
 Users must install through the `.appinstaller` file to enable its update settings.
 Opening the bundle directly does not establish the update feed.

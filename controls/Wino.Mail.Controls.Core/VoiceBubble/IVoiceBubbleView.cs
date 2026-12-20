@@ -95,10 +95,26 @@ public interface IVoiceBubbleView
     /// <summary>Shows the microphone button in <see cref="VoiceBubbleState.Composing"/>.</summary>
     bool CanSwitchToVoice { get; set; }
 
-    /// <summary>One short line under the request, for example that the spoken requests of this month are used up.</summary>
-    string? InputNotice { get; set; }
-
     event EventHandler<string>? ComposedTextChanged;
+
+    // The members below have default bodies so a view that does not draw them yet still builds; a view that draws
+    // them declares its own public property of the same name.
+
+    /// <summary>
+    /// What is happening in <see cref="VoiceBubbleState.Analyzing"/> ("Waiting for the provider…", "Running the
+    /// steps…"), shown as visible text with a visible Cancel button labelled <see cref="CancelText"/>, which raises
+    /// <see cref="CancelRequested"/>. A local model can take half a minute. Set before <see cref="Present"/>.
+    /// </summary>
+    string WorkingText { get => string.Empty; set { } }
+
+    /// <summary>The label and accessible name of every Cancel control of the bubble.</summary>
+    string CancelText { get => string.Empty; set { } }
+
+    /// <summary>The accessible name of the send control in <see cref="VoiceBubbleState.Composing"/>.</summary>
+    string SendText { get => string.Empty; set { } }
+
+    /// <summary>The accessible name of the control that closes a result or a failure.</summary>
+    string DismissText { get => string.Empty; set { } }
 
     /// <summary>The microphone button in <see cref="VoiceBubbleState.Composing"/>.</summary>
     event EventHandler? SwitchToVoiceRequested;

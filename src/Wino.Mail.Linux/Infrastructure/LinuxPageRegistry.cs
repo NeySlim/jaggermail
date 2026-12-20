@@ -46,7 +46,6 @@ internal sealed partial class LinuxPageRegistry
         RegisterSettingsFiltersPages();
         RegisterSettingsCategoryPages();
         RegisterSettingsAccountsPages();
-        RegisterSettingsWinoAccountPages();
         RegisterSettingsIntelligencePages();
         RegisterSettingsAppLockPages();
         RegisterSettingsSmimePages();
@@ -103,7 +102,6 @@ internal sealed partial class LinuxPageRegistry
     partial void RegisterSettingsFiltersPages();
     partial void RegisterSettingsCategoryPages();
     partial void RegisterSettingsAccountsPages();
-    partial void RegisterSettingsWinoAccountPages();
     partial void RegisterSettingsIntelligencePages();
     partial void RegisterSettingsAppLockPages();
     partial void RegisterSettingsSmimePages();

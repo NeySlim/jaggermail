@@ -1,29 +1,27 @@
 #if DEBUG
 using Microsoft.Extensions.DependencyInjection;
-using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Intelligence;
-using Wino.Core.Domain.Models.Navigation;
 using Wino.Core.Domain.Models.SemanticIndexing;
 using Wino.Mail.Linux.Views.Settings;
 using Wino.Mail.Linux.Views.Settings.Intelligence;
 using Wino.Mail.ViewModels.Activation;
-using Wino.Mail.ViewModels.Common;
-using Wino.Mail.ViewModels.Common.Data;
 
 namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 
 /// <summary>
 /// <c>debug-intelligence</c> (<c>as</c>), the Linux twin of the macOS intel bridge commands:
-/// <c>['open', 'home'|'classification'|'manage'|'coverage-fake']</c> opens a page in Settings (manage: first account;
-/// coverage-fake: the editor over sample folders and a two-year inventory); <c>['access', 'on'|'off']</c> lets the
-/// sub-pages open without an entitlement; <c>['fake', 'signedout'|'notsub'|'sub']</c> forces a hub state with sample rows
-/// on the open page's ViewModel (the real views render it; nothing reaches the backend); <c>['consent', 'ok'|'fail']</c>
-/// opens the consent dialog over Settings with an accept that answers the parameter; <c>['consent-ack', 'on'|'off']</c>,
-/// <c>['consent-accept']</c>, <c>['consent-close']</c>; <c>['expand']</c> opens the home page's expanders; <c>['coverage-select'|'coverage-preset', i]</c>,
-/// <c>['coverage-range', start, end]</c>, <c>['coverage-mode', i]</c>, <c>['coverage-shot', png]</c> (the editor card), <c>['coverage-editor-only', 'on'|'off']</c>; <c>['state', path]</c> writes the open page's state.
+/// <c>['open', 'home'|'classification'|'manage'|'coverage-fake'|'chatgpt']</c> opens a page in Settings (manage: first account;
+/// coverage-fake: the editor over sample folders and a two-year inventory; chatgpt: the stored ChatGPT provider, or a new one);
+/// <c>['coverage-select'|'coverage-preset', i]</c>,
+/// <c>['coverage-range', start, end]</c>, <c>['coverage-mode', i]</c>, <c>['coverage-shot', png]</c> (the editor card), <c>['coverage-editor-only', 'on'|'off']</c>;
+/// on the open hub, <c>['sorting', 'provider'|'limit', i]</c> picks the i-th sorting provider or ceiling and <c>['sorting', 'agree'|'withdraw'|'resume']</c>
+/// presses that button; <c>['sorting-state', path]</c> writes the sorting service's state (no page needed); <c>['state', path]</c> writes the open page's state.
+/// Wino Assistant: <c>['open', 'assistant'|'brain']</c>; on the open hub <c>['assistant', 'provider', i]</c> picks the i-th assistant provider and
+/// <c>['assistant', 'agree'|'withdraw']</c> presses that button; on the assistant page <c>['assistant', 'open-provider']</c> presses the provider link;
+/// <c>['assistant-state', path]</c> writes the assistant provider's state and whether the feature is available (no page needed).
 /// </summary>
 internal static class IntelligenceDebugActions
 {
@@ -46,7 +44,6 @@ internal static class IntelligenceDebugActions
         var shell = provider.GetRequiredService<IApplicationShellHost>();
         var op = parts.Length > 0 ? parts[0] : string.Empty;
         var value = parts.Length > 1 ? parts[1] : string.Empty;
-        var result = "ok";
         switch (op)
         {
             case "open":
@@ -54,6 +51,8 @@ internal static class IntelligenceDebugActions
                 {
                     case "home": await shell.ShowSettingsAsync(WinoPage.WinoIntelligencePage, null); break;
                     case "classification": await shell.ShowSettingsAsync(WinoPage.MailClassificationPage, null); break;
+                    case "assistant": await shell.ShowSettingsAsync(WinoPage.VoiceControlSettingsPage, null); break;
+                    case "brain": await shell.ShowSettingsAsync(WinoPage.VoiceBrainPage, null); break;
                     case "manage":
                     {
                         var accounts = await provider.GetRequiredService<IAccountService>().GetAccountsAsync();
@@ -62,40 +61,15 @@ internal static class IntelligenceDebugActions
                         break;
                     }
                     case "coverage-fake": await shell.ShowSettingsAsync(WinoPage.IntelligenceCoveragePage, FakeCoverage()); break;
+                    case "chatgpt":
+                    {
+                        // The hub's rule: one ChatGPT account per device, so a stored ChatGPT provider opens instead of a new page.
+                        var stored = provider.GetRequiredService<IAiProviderService>().Providers.FirstOrDefault(static p => p.Kind == AiProviderKind.ChatGpt);
+                        await shell.ShowSettingsAsync(WinoPage.AiProviderPage, stored is null ? AiProviderKind.ChatGpt : stored.Id);
+                        break;
+                    }
                     default: throw new ArgumentException($"Unknown page '{value}'.");
                 }
-                break;
-            case "access":
-                await dispatcher.ExecuteOnUIThread(() => presenter.DebugIntelligenceAccess = value == "on");
-                break;
-            case "fake":
-                await dispatcher.ExecuteOnUIThread(() => result = presenter.CurrentView?.AssociatedViewModel is WinoAccountManagementPageViewModel vm ? Apply(vm, value) : "no page");
-                break;
-            case "consent":
-                await dispatcher.ExecuteOnUIThread(() =>
-                {
-                    if (presenter.Window?.Window is not { } window) { result = "no window"; return; }
-                    var ok = value == "ok";
-                    Observe(LogAsync(IntelligenceConsentDialog.PresentAsync(window, new Uri(AppUrls.PrivacyPolicy),
-                        provider.GetRequiredService<IExternalLauncher>(), () => Task.FromResult(ok))));
-                });
-                break;
-            case "expand":
-                await dispatcher.ExecuteOnUIThread(() => WinoIntelligencePage.Current?.DebugExpandAll());
-                break;
-            case "consent-ack":
-                await dispatcher.ExecuteOnUIThread(() => IntelligenceConsentDialog.Acknowledgement?.SetActive(value == "on"));
-                break;
-            case "consent-accept":
-                await dispatcher.ExecuteOnUIThread(() =>
-                {
-                    // Activate would emit clicked on an insensitive button too; a user cannot, so neither may the action.
-                    if (IntelligenceConsentDialog.Current?.GetDefaultWidget() is Gtk.Button accept) result = accept.GetSensitive() && accept.Activate() ? "activated" : "insensitive";
-                    else result = "no dialog";
-                });
-                break;
-            case "consent-close":
-                await dispatcher.ExecuteOnUIThread(() => IntelligenceConsentDialog.Current?.Close());
                 break;
             case "coverage-select" when int.TryParse(value, out var index):
                 await dispatcher.ExecuteOnUIThread(() => IntelligenceCoveragePage.Current?.DebugSelect(index));
@@ -118,60 +92,68 @@ internal static class IntelligenceDebugActions
             case "coverage-range" when parts.Length > 2 && int.TryParse(value, out var start) && int.TryParse(parts[2], out var end):
                 await dispatcher.ExecuteOnUIThread(() => IntelligenceCoveragePage.Current?.DebugSetRange(start, end));
                 break;
+            case "sorting" when value.Length > 0:
+            {
+                var index = parts.Length > 2 && int.TryParse(parts[2], out var parsed) ? parsed : -1;
+                await dispatcher.ExecuteOnUIThread(() =>
+                {
+                    if (presenter.CurrentView is not WinoIntelligencePage page) throw new InvalidOperationException("The Wino Intelligence page is not open.");
+                    page.DebugSorting(value, index);
+                });
+                break;
+            }
+            case "assistant" when value.Length > 0:
+            {
+                var index = parts.Length > 2 && int.TryParse(parts[2], out var parsed) ? parsed : -1;
+                await dispatcher.ExecuteOnUIThread(() =>
+                {
+                    switch (presenter.CurrentView)
+                    {
+                        case WinoIntelligencePage page: page.DebugAssistant(value, index); break;
+                        case VoiceControlSettingsPage page when value == "open-provider": page.DebugOpenProvider(); break;
+                        default: throw new InvalidOperationException("Neither the Wino Intelligence page nor the Wino Assistant page is open.");
+                    }
+                });
+                break;
+            }
+            case "assistant-state" when value.Length > 0:
+            {
+                var state = provider.GetRequiredService<IAssistantProviderService>().State;
+                var access = provider.GetRequiredService<IIntelligenceAccessService>().IsAvailable(IntelligenceFeatures.Assistant);
+                await File.WriteAllTextAsync(value, $"status={state.Status} provider='{state.ProviderName}' kind={state.ProviderKind} address='{state.ProviderAddress}' "
+                    + $"agreed={state.AgreedUtc:O} ready={state.IsReady} needsAgreement={state.NeedsAgreement} feature={access} text='{state.StatusText}'" + Environment.NewLine);
+                break;
+            }
+            case "sorting-state" when value.Length > 0:
+            {
+                var state = provider.GetRequiredService<IMailSortingService>().State;
+                await File.WriteAllTextAsync(value, $"status={state.Status} provider='{state.ProviderName}' kind={state.ProviderKind} address='{state.ProviderAddress}' "
+                    + $"agreed={state.AgreedUtc:O} limit={state.MonthlyLimit?.ToString() ?? "none"} sent={state.SentThisMonth} remaining={state.RemainingThisMonth?.ToString() ?? "none"} "
+                    + $"pause={state.PauseReason} next={state.NextAttemptUtc:O} waitingSince={state.WaitingSinceUtc:O} classification={state.IsClassificationAvailable} "
+                    + $"running={state.IsAutomaticSortingRunning} canResume={state.CanResume} resumesByItself={state.ResumesByItself} needsAgreement={state.NeedsAgreement} "
+                    + $"text='{state.StatusText}'" + Environment.NewLine);
+                break;
+            }
             case "state" when value.Length > 0:
             {
                 var text = string.Empty;
                 await dispatcher.ExecuteOnUIThread(() => text = presenter.CurrentView switch
                 {
                     WinoIntelligencePage page => "home " + page.Describe(),
+                    AiProviderPage page => "provider " + page.Describe(),
                     MailClassificationPage page => "classification " + page.Describe(),
                     WinoIntelligenceManagementPage page => "manage " + page.Describe(),
                     IntelligenceCoveragePage page => "coverage " + page.Describe(),
+                    VoiceControlSettingsPage page => "assistant " + page.Describe(),
                     _ => $"page={presenter.CurrentPage?.ToString() ?? "-"}"
-                } + $"\naccess={presenter.DebugIntelligenceAccess} consentDialog={IntelligenceConsentDialog.Current is not null}");
+                });
                 await File.WriteAllTextAsync(value, text + Environment.NewLine);
                 break;
             }
             default:
                 throw new ArgumentException($"Unknown debug-intelligence operation '{op}'.");
         }
-        Serilog.Log.Information("Debug action: intelligence {Operation} {Value}: {Result}.", op, value, result);
-    }
-
-    private static async Task LogAsync(Task<bool> dialog)
-        => Serilog.Log.Information("Debug action: intelligence consent dialog result={Result}.", await dialog);
-
-    /// <summary>Port of the macOS sample state: ViewModel properties only, so every row is drawn by the real page.</summary>
-    private static string Apply(WinoAccountManagementPageViewModel vm, string state)
-    {
-        vm.IsSignedIn = state != "signedout";
-        vm.AiPackAddOn.IsPurchased = state == "sub";
-        vm.HasIntelligenceAccess = state == "sub";
-        vm.IsConsentGranted = state == "sub";
-        vm.IntelligenceConsentStatusText = state == "sub" ? Translator.WinoAccount_IntelligenceConsentGranted : Translator.WinoAccount_IntelligenceConsentNotGranted;
-        vm.PurchaseStatusMessage = string.Empty;
-        vm.IntelligenceRefreshError = string.Empty;
-        vm.IsIntelligenceRefreshing = false;
-        if (state != "sub") return "ok";
-
-        vm.AiPackRenewalOrCancellationText = "Renews 1 December 2026";
-        vm.SubscriptionRenewalLine = "Renews and usage resets on 1 December 2026";
-        vm.MailClassificationSummary = string.Format(Translator.WinoIntelligence_MailClassification_Summary, 1, 3);
-        vm.ExhaustedBucketsText = string.Format(Translator.WinoIntelligence_QuotaExhaustedInfo, Translator.WinoIntelligence_UsageBucketTranslate, DateTime.Now.AddDays(10));
-        vm.HasExhaustedBuckets = true;
-        vm.IsLimitReached = true;
-        vm.IsIntelligenceUsageAvailable = true;
-        vm.IntelligenceResetText = "Resets 1 December";
-        vm.IntelligenceUsageItems.Clear();
-        vm.IntelligenceUsageItems.Add(new IntelligenceUsageItem("intelligence", Translator.WinoIntelligence_UsageBucketIntelligence, 1284, 5000));
-        vm.IntelligenceUsageItems.Add(new IntelligenceUsageItem("summarize", Translator.WinoIntelligence_UsageBucketSummarize, 36, 200));
-        vm.IntelligenceUsageItems.Add(new IntelligenceUsageItem("rewrite", Translator.WinoIntelligence_UsageBucketRewrite, 12, 200));
-        vm.IntelligenceUsageItems.Add(new IntelligenceUsageItem("translate", Translator.WinoIntelligence_UsageBucketTranslate, 300, 300));
-        vm.IntelligenceMailboxes.Clear();
-        vm.IntelligenceMailboxes.Add(new WinoIntelligenceMailboxItemViewModel { MailboxId = Guid.NewGuid(), Address = "name@outlook.com", IntelligenceSummary = "8,412 indexed messages • Updated 09:12", ProviderType = MailProviderType.Outlook, LocalAccountId = Guid.NewGuid(), HasServerIntelligence = true, CanToggle = true, IsEnabled = true });
-        vm.IntelligenceMailboxes.Add(new WinoIntelligenceMailboxItemViewModel { MailboxId = Guid.NewGuid(), Address = "team@example.com", IntelligenceSummary = Translator.WinoAccount_Management_NoIntelligenceData, ProviderType = MailProviderType.Gmail, LocalAccountId = Guid.NewGuid(), CanToggle = true });
-        vm.IntelligenceMailboxes.Add(new WinoIntelligenceMailboxItemViewModel { MailboxId = Guid.NewGuid(), Address = "name@icloud.com", IntelligenceSummary = Translator.WinoAccount_Management_IntelligenceManageUnavailable, ProviderType = MailProviderType.IMAP4, SpecialProvider = SpecialImapProvider.iCloud });
-        return "ok";
+        Serilog.Log.Information("Debug action: intelligence {Operation} {Value}.", op, value);
     }
 
     /// <summary>Sample folders and a two-year inventory for the coverage editor (macOS FakeCoverage).</summary>

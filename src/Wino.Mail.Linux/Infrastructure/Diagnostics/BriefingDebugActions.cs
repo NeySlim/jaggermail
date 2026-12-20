@@ -6,7 +6,7 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 
 /// <summary>
 /// <c>debug-briefing</c> (<c>as</c>): <c>['force-available', 'on'|'off']</c> shows the header button without an
-/// entitlement (the panel then shows the ViewModel's real unavailable state); <c>['force-unseen', 'on'|'off']</c> shows the
+/// AI provider (the panel then shows the ViewModel's real unavailable state); <c>['force-unseen', 'on'|'off']</c> shows the
 /// header's unseen dot; <c>['open']</c> / <c>['close']</c> toggle the
 /// panel as the header button does; <c>['state', path]</c>; <c>['date', i]</c> picks a day through the pager;
 /// <c>['primary', i]</c> / <c>['ignore', i]</c> press a card's buttons.

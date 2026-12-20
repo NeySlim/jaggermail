@@ -7,4 +7,4 @@ namespace Wino.Core.Domain.Messaging.UI;
 /// theme travels with it and is applied only after the main window is active: applying it
 /// on the welcome window queues work on a window that is about to close.
 /// </summary>
-public record WelcomeImportCompletedMessage(int ImportedMailboxCount, SyncSnapshotAppearance? Appearance = null) : UIMessageBase<WelcomeImportCompletedMessage>;
+public record WelcomeImportCompletedMessage(int ImportedMailboxCount, BackupAppearance? Appearance = null) : UIMessageBase<WelcomeImportCompletedMessage>;

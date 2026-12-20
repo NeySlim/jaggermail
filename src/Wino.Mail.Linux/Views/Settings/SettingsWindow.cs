@@ -200,6 +200,8 @@ internal sealed class SettingsWindow : IDialogSurface
         _description.AddCssClass("dim-label");
         _description.SetXalign(0);
         _description.SetWrap(true);
+        // The page scrolls right under this block: without the gap, the first scrolled line touches a description's last line.
+        _description.SetMarginBottom(10);
         _description.SetVisible(false);
 
         var block = Gtk.Box.New(Gtk.Orientation.Vertical, 4);

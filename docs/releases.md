@@ -6,7 +6,7 @@ Each platform builds its release artifacts with its own scripts on its own host.
 | --- | --- | --- | --- | --- |
 | Windows | Store upload, Beta and stable sideload bundles, App Installer feeds | Windows | [Windows release packages](releases-windows.md) | `scripts/release/windows` |
 | macOS | Notarized DMG with Sparkle feed, Mac App Store package | Mac | [macOS release packages](releases-macos.md) | `scripts/release/macos` |
-| Linux (beta) | `.deb` (amd64) and update feed | Ubuntu 26.04 or WSL2 | [Linux release packages](releases-linux.md) | `scripts/release/linux` |
+| Linux (beta) | `.deb`, Arch and RPM packages (amd64) | Ubuntu 26.04 or WSL2 | [Linux release packages](releases-linux.md) | `scripts/release/linux` |
 | Android | Release APK for local testing; App Bundle (AAB) for Google Play later | Mac or Windows | [Android release packages](releases-android.md) | None yet (deferred) |
 
 ## Before any release
@@ -19,7 +19,7 @@ The maintainer's personal `release` Claude Code skill (not part of the repositor
 4. Add the What's New notes for the Highlights with the maintainer's personal `whatsnew` skill.
    The skill writes `src/Wino.Mail.WinUI/Assets/WhatsNew/<major.minor.build>.json`, a PNG picture per feature for Windows beside it and one each for macOS and Linux in `macos/` and `linux/`, plus an optional animated GIF per feature that only Windows plays. Each feature's `platforms` list names the desktop platforms that have it; each app leaves out the others. The Mac and Linux apps bundle the JSON with their own pictures, and iOS and Android bundle the JSON with the Windows pictures. A release without Highlights has no What's New notes.
 5. Run `pwsh -NoProfile -File ./scripts/release/whats-new/validate.ps1`.
-6. Render the Store text: `pwsh scripts/release/release.ps1 publish 2.2.6 -DryRun`. `release-notes/.out/2.2.6/store.txt` becomes "What's new in this version" in Microsoft Store and "What's New" in the Mac App Store; `submit-store.ps1` ([Windows](releases-windows.md#submit-to-microsoft-store)) and `submit-macos-appstore.sh` ([macOS](releases-macos.md#submit-for-review)) read it.
+6. Render the Store text: `pwsh scripts/release/release.ps1 publish 2.2.6 -DryRun`. `release-notes/.out/2.2.6/store.txt` becomes "What's new in this version" in Microsoft Store and "What's New" in the Mac App Store; `submit-macos-appstore.sh` ([macOS](releases-macos.md#submit-for-review)) reads it.
 
 ## After the Store build is live
 

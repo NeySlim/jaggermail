@@ -39,7 +39,6 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
     private readonly IServiceProvider _services;
     private readonly IDailyBriefingPresenter? _briefing;
     private readonly IWhatsNewPresenter? _whatsNew;
-    private readonly IWinoAccountPresenter? _account;
     private readonly PropertyChangedEventHandler _providerChanged;
     private readonly PropertyChangedEventHandler _titleSourceChanged;
     private readonly PropertyChangedEventHandler _stateChanged;
@@ -56,7 +55,6 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
         _services = serviceProvider;
         _briefing = serviceProvider.GetService<IDailyBriefingPresenter>();
         _whatsNew = serviceProvider.GetService<IWhatsNewPresenter>();
-        _account = serviceProvider.GetService<IWinoAccountPresenter>();
         _providerChanged = OnProviderChanged;
         _titleSourceChanged = OnTitleSourceChanged;
         _stateChanged = OnStateChanged;
@@ -164,7 +162,6 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
             case AppActions.WhatsNew: ShowWhatsNew(); break;
             case AppActions.Briefing: ToggleBriefing(); break;
             case AppActions.Agenda: ToggleAgenda(); break;
-            case AppActions.Account: OpenAccount(_header.Root); break;
             default: TryHandleKeyAction(name); break;
         }
     }
@@ -292,14 +289,6 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
         _header.SynchronizeRequested += Synchronize;
         _header.ModeRequested += SwitchMode;
         _header.WhatsNewRequested += ShowWhatsNew;
-        _header.AccountRequested += OpenAccount;
-        if (_account is WinoAccountPresenter presenter)
-        {
-            Action changed = () => Observe(RefreshAccountAvatarAsync(presenter));
-            presenter.Changed += changed;
-            Bindings.Own(new ActionDisposable(() => presenter.Changed -= changed));
-            Observe(RefreshAccountAvatarAsync(presenter));
-        }
 
         Bind.Bind(nameof(WinoAppShellViewModel.CurrentMode), static vm => vm.CurrentMode, mode =>
         {
@@ -321,14 +310,11 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
             ObserveTitle(item as INotifyPropertyChanged);
             UpdateTitle();
         });
-        Bind.Bind(nameof(WinoAppShellViewModel.IsRelayFallbackActive), static vm => vm.IsRelayFallbackActive, active =>
-            _header.SetSynchronizationAttention(active ? $"{Translator.Relay_FallbackFlyoutTitle}. {Translator.Relay_FallbackFlyoutMessage}" : null));
 
         ViewModel.StatePersistenceService.PropertyChanged += _stateChanged;
         ViewModel.PreferencesService.PreferenceChanged += _preferenceChanged;
         if (_briefing is not null) _briefing.UnseenItemsChanged += _briefingChanged;
         ApplyBriefing();
-        ApplyAccount();
 
         var backButton = Gtk.GestureClick.New();
         backButton.SetButton(8);
@@ -403,7 +389,6 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
         _header.ApplyLanguage(LinuxKeymap.Tooltip(Translator.Buttons_Sync, LinuxKeymap.Synchronize));
         _switcher.ApplyLanguage();
         _sidebar.SetTitle(ModeTitle(ViewModel.CurrentMode));
-        _header.SetSynchronizationAttention(ViewModel.IsRelayFallbackActive ? $"{Translator.Relay_FallbackFlyoutTitle}. {Translator.Relay_FallbackFlyoutMessage}" : null);
         UpdateModes();
         UpdateTitle();
         ApplySynchronization();
@@ -460,8 +445,7 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
 
     private void OnPreferenceChanged(object? sender, string name)
     {
-        if (name == nameof(IPreferencesService.IsWinoAccountButtonHidden)) RunOnUI(ApplyAccount);
-        else if (name == nameof(IPreferencesService.ModeSwitcherStyle)) RunOnUI(() => _switcher.SelectionStyle = ViewModel.PreferencesService.ModeSwitcherStyle);
+        if (name == nameof(IPreferencesService.ModeSwitcherStyle)) RunOnUI(() => _switcher.SelectionStyle = ViewModel.PreferencesService.ModeSwitcherStyle);
     }
 
     /// <summary>In Mail the selected folder with its account and unread count; in the other modes the mode title and what the page reports.</summary>
@@ -512,25 +496,6 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
             if (!IsReleased) _header.SetWhatsNewVisible(false);
         }
         catch (Exception exception) { ReportError(exception); }
-    }
-
-    private void OpenAccount(Gtk.Widget anchor) => _account?.Show(anchor);
-
-    private async Task RefreshAccountAvatarAsync(WinoAccountPresenter presenter)
-    {
-        var account = await presenter.GetActiveAccountAsync();
-        var avatar = account is null ? null : await presenter.GetAvatarAsync(account);
-        RunOnUI(() =>
-        {
-            if (IsReleased) return;
-            var name = account is null ? null : string.IsNullOrWhiteSpace(account.DisplayName) ? account.Email : account.DisplayName;
-            _header.SetAccountAvatar(avatar, name, account?.Email);
-        });
-    }
-
-    private void ApplyAccount()
-    {
-        if (!IsReleased) _header.SetAccountVisible(_account is not null && !ViewModel.PreferencesService.IsWinoAccountButtonHidden);
     }
 
     private void ApplyBriefing()

@@ -48,6 +48,7 @@ public sealed class ReleaseIdentity
             "Sideload" => "WinoMail.Sideload",
             "Beta" => "WinoMail.Beta",
             "Debug" => "WinoMail.Debug",
+            "Jaggermail" => "Jaggermail",
             _ => throw new InvalidDataException("Unknown release distribution.")
         };
 

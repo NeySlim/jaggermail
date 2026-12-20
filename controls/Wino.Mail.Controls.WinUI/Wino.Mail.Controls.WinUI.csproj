@@ -46,7 +46,8 @@
     <Content Include="Assets\WinoIcons.ttf"
              TargetPath="Assets\WinoIcons.ttf"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\WinoLogo.png"
+    <Content Remove="Assets\WinoLogo.png" />
+    <Content Include="..\..\branding\jaggermail\Assets\WinoLogo.png"
              TargetPath="Assets\WinoLogo.png"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

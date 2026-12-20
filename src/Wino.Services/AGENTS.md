@@ -1,6 +1,6 @@
 # Wino.Services
 
-Storage and everything around it: the SQLite database and its schema, the MIME file store, preferences, logging, the Wino account client, and the portable implementations that Mac, iOS and Android share. It references `Wino.Core.Domain` and no platform or UI project.
+Storage and everything around it: the SQLite database and its schema, the MIME file store, preferences, logging, the encrypted backup, and the portable implementations that Mac, iOS and Android share. It references `Wino.Core.Domain` and no platform or UI project.
 
 ## Hard stops
 

@@ -22,7 +22,6 @@ namespace Wino.Mail.ViewModels.Common;
 public partial class SettingsPageViewModel : CoreBaseViewModel, IShellMenuOwner
 {
     private readonly IAccountService _accountService;
-    private readonly IWinoAccountIntelligenceSnapshotService _entitlementService;
     private readonly IMailProviderRegistry _providers;
     private IReadOnlyList<SettingsSearchEntry> _accountSearchItems = [];
     private bool _isAccountSearchIndexInitialized;
@@ -35,7 +34,6 @@ public partial class SettingsPageViewModel : CoreBaseViewModel, IShellMenuOwner
         INavigationService navigationService,
         IStatePersistanceService statePersistenceService,
         IAccountService accountService,
-        IWinoAccountIntelligenceSnapshotService entitlementService,
         SettingsMenuProvider settingsMenuProvider,
         IMailProviderRegistry providers) : base(messenger)
     {
@@ -43,7 +41,6 @@ public partial class SettingsPageViewModel : CoreBaseViewModel, IShellMenuOwner
         NavigationService = navigationService;
         StatePersistenceService = statePersistenceService;
         _accountService = accountService;
-        _entitlementService = entitlementService;
         ShellMenuProvider = settingsMenuProvider;
         _settingsMenuProvider = settingsMenuProvider;
     }
@@ -82,14 +79,9 @@ public partial class SettingsPageViewModel : CoreBaseViewModel, IShellMenuOwner
         if (!_isAccountSearchIndexInitialized)
             await RefreshAccountSummaryAsync().ConfigureAwait(false);
 
-        var results = SettingsNavigationInfoProvider.Search(query, ManageAccountsDescription, _accountSearchItems)
+        return SettingsNavigationInfoProvider.Search(query, ManageAccountsDescription, _accountSearchItems)
             .Where(item => item.PageType is not { } page || _settingsMenuProvider.IsPageAvailable(page))
             .ToArray();
-        return _entitlementService.CurrentEntitlement.CanAccessSurfaces
-            ? results
-            : results.Where(item => item.PageType != WinoPage.WinoIntelligenceManagementPage &&
-                                    item.PageType != WinoPage.IntelligenceCoveragePage)
-                .ToArray();
     }
 
     private IEnumerable<SettingsSearchEntry> CreateAccountSearchItems(MailAccount account)
@@ -136,7 +128,7 @@ public partial class SettingsPageViewModel : CoreBaseViewModel, IShellMenuOwner
         if (!account.IsMailAccessGranted)
             yield break;
 
-        if (_entitlementService.CurrentEntitlement.CanAccessSurfaces)
+        if (_settingsMenuProvider.IsPageAvailable(WinoPage.WinoIntelligenceManagementPage))
         {
             yield return CreateAccountSearchItem(
                 account,
@@ -344,6 +336,14 @@ public partial class SettingsPageViewModel : CoreBaseViewModel, IShellMenuOwner
                 return Translator.VoiceBrain_Description;
             case WinoPage.MailClassificationPage:
                 return Translator.WinoIntelligence_MailClassification_PageDescription;
+            case WinoPage.AiProviderPage:
+                return parameter switch
+                {
+                    AiProviderKind.Claude => Translator.AiProviders_KindClaudeDescription,
+                    AiProviderKind.ChatGpt => Translator.AiProviders_KindChatGptDescription,
+                    AiProviderKind.OpenAiCompatible => Translator.AiProviders_KindOpenAiCompatibleDescription,
+                    _ => Translator.AiProviders_GroupDescription
+                };
             case WinoPage.ProviderSelectionPage:
             case WinoPage.AccountSetupPage:
             case WinoPage.ExchangeSettingsPage:

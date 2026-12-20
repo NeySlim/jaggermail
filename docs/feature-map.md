@@ -15,17 +15,7 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 | [Add an account](feature-guide.md#add-an-account) | Type your address; Wino finds the provider and signs in. | yes | yes | yes | yes | yes | yes |
 | [Supported providers](feature-guide.md#supported-providers) | Outlook, Gmail, IMAP, POP3, Exchange, local and known IMAP providers. | yes | yes | partial | partial | yes | yes |
 | [Import from other mail apps](feature-guide.md#import-from-other-mail-apps) | Set up accounts found in another mail app. | yes | partial | no | no | no | yes |
-| [Restore a backup](feature-guide.md#restore-a-backup) | Restore accounts and settings from a file or Wino Account. | yes | yes | partial | partial | partial | yes |
-
-## Wino Account
-
-| Feature | What it is | Windows | macOS | iPhone | iPad | Android | Linux |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [Wino Account](feature-guide.md#wino-account-1) | Optional free account for add-ons, moving devices and Intelligence. | yes | yes | yes | yes | yes | yes |
-| [Sign in and create an account](feature-guide.md#sign-in-and-create-an-account) | Email and password, or Microsoft, Google or Apple sign-in. | yes | yes | yes | yes | yes | yes |
-| [Manage your Wino Account](feature-guide.md#manage-your-wino-account) | Photo, display name, password, sign out, delete, add-ons. | yes | yes | yes | yes | yes | yes |
-| [Free vs paid](feature-guide.md#free-vs-paid) | Wino Plus, Wino Pro (or the upgrade for Plus owners) and Wino Intelligence on the Wino Account page; redeem a store purchase. | yes | yes | yes | yes | partial | yes |
-| [Move to a new device](feature-guide.md#move-to-a-new-device) | Back up your whole setup to your Wino Account and restore it. | yes | yes | partial | partial | partial | yes |
+| [Restore a backup](feature-guide.md#restore-a-backup) | Restore accounts and settings from an encrypted backup file. | yes | yes | partial | partial | partial | yes |
 
 ## Accounts
 
@@ -144,21 +134,24 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 
 | Feature | What it is | Windows | macOS | iPhone | iPad | Android | Linux |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Wino Intelligence overview](feature-guide.md#wino-intelligence-overview) | Optional AI subscription and its monthly allowances. | yes | yes | yes | yes | partial | yes |
-| [AI provider access (consent)](feature-guide.md#ai-provider-access-consent) | Permission needed before any AI processing. | yes | yes | yes | yes | yes | yes |
+| [Wino Intelligence overview](feature-guide.md#wino-intelligence-overview) | The hub for the AI features; most work through an AI provider of your own, translation and key sentences also on this device. | yes | ? | ? | ? | ? | yes |
+| [AI providers](feature-guide.md#ai-providers) | Add a model on this computer or network (Ollama, LM Studio or another OpenAI-compatible server), a well-known service with your own key (OpenAI, Mistral, Gemini, Grok, DeepSeek, OpenRouter), Claude with your own API key, or ChatGPT with your own subscription; test it, and choose the one the writing tools use. | yes | no | no | no | no | yes |
+| [Automatic sorting](feature-guide.md#automatic-sorting) | New mail sorted (labels, priority, briefing entry) by a provider you choose and agree to, with a monthly ceiling; Outlook, Gmail and IMAP accounts. Tried against a local imitation only. | yes | no | no | no | no | yes |
 | [Smart Labels](feature-guide.md#smart-labels) | AI labels and priority on incoming mail. | yes | yes | yes | yes | yes | yes |
 | [Daily briefing](feature-guide.md#daily-briefing) | Daily summary of the messages that matter. | yes | yes | yes | yes | yes | yes |
-| [Summaries and translations](feature-guide.md#summaries-and-translations) | Summarize or translate the open message. | yes | yes | yes | yes | partial | yes |
-| [Rewrite](feature-guide.md#rewrite) | Rewrite a draft for tone and clarity. | yes | yes | yes | yes | ? | yes |
-| [Wino Assistant](feature-guide.md#wino-assistant) | Type or speak requests that Wino carries out. | yes | yes | no | no | no | partial |
+| [Summaries and translations](feature-guide.md#summaries-and-translations) | Summarize the open message with your AI provider, or translate it with the provider chosen for translation. | yes | yes | yes | yes | partial | yes |
+| [Rewrite](feature-guide.md#rewrite) | Rewrite a draft for tone and clarity with your AI provider. | yes | yes | yes | yes | ? | yes |
+| [Translation on this device](feature-guide.md#translation-on-this-device) | Translate the open message with no provider: language files from Mozilla are downloaded once, after you agree, and the mail stays on the device. | yes | no | no | no | no | yes |
+| [Key sentences](feature-guide.md#key-sentences) | Up to three sentences of the open message, found on the device and copied word for word. | yes | no | no | no | no | yes |
+| [Wino Assistant](feature-guide.md#wino-assistant) | Type a request; your AI provider reads it, Wino shows the steps and runs them after Yes (dictation not yet). | yes | no | no | no | no | partial |
 | [What Wino remembers](feature-guide.md#what-wino-remembers) | Review and forget what the assistant remembers. | yes | yes | no | no | no | yes |
 
 ## Local AI
 
 | Feature | What it is | Windows | macOS | iPhone | iPad | Android | Linux |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [AI Features](feature-guide.md#ai-features) | Pro: one switch for Wino's own small models, built into the app, that run on the device and read all seven languages. | yes | yes | no | no | no | yes |
-| [Smart labels on this device](feature-guide.md#smart-labels-on-this-device) | Pro: the local model reads every downloaded mail once and shows smart label chips in the mail list, without Wino Intelligence: categories, the action to take ("Sign", "Reply"), a one-time code to copy and potential junk. | yes | yes | ? | ? | no | yes |
+| [AI Features](feature-guide.md#ai-features) | One switch for Wino's own small models, built into the app, that run on the device and read all seven languages. | yes | yes | no | no | no | yes |
+| [Smart labels on this device](feature-guide.md#smart-labels-on-this-device) | The local model reads every downloaded mail once and shows smart label chips in the mail list, without Wino Intelligence: categories, the action to take ("Sign", "Reply"), a one-time code to copy and potential junk. | yes | yes | ? | ? | no | yes |
 | [Dates found in messages](feature-guide.md#dates-found-in-messages) | Dates the local model finds in a message are underlined, with Add to calendar, Create task and Copy. | yes | yes | no | no | no | yes |
 | [Checks when you send](feature-guide.md#checks-when-you-send) | Marked dates in your own text and a missing attachment. | yes | yes | no | no | no | yes |
 | [Suggestion chips](feature-guide.md#suggestion-chips) | A strip of chips for what the local model found in a message and a draft: add a meeting to the calendar, make a task for a deadline, copy a code. | yes | yes | no | no | no | yes |
@@ -171,7 +164,6 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 | [Mail, calendar and To Do notifications](feature-guide.md#mail-calendar-and-to-do-notifications) | Alerts for new mail, events and task reminders. | yes | yes | yes | yes | yes | yes |
 | [Snooze notifications and quiet hours](feature-guide.md#snooze-notifications-and-quiet-hours) | Pause notifications or set a daily quiet window. | yes | yes | partial | partial | partial | partial |
 | [Hide notification content](feature-guide.md#hide-notification-content) | Show only a message count for an account. | yes | yes | yes | yes | yes | yes |
-| [Live notifications (push relay)](feature-guide.md#live-notifications-push-relay) | Instant updates when mail reaches your server. | yes | partial | yes | yes | ? | no |
 
 ## Desktop integration
 
@@ -196,7 +188,7 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [App lock](feature-guide.md#app-lock) | Unlock Wino with Windows Hello or a PIN. | yes | no | no | no | no | partial |
 | [Attachment safety (Windows)](feature-guide.md#attachment-safety-windows) | Scan attachments and warn about runnable files. | yes | no | no | no | no | no |
-| [Attachment content check](feature-guide.md#attachment-content-check) | Pro: warn when an attachment's content does not match its file type. | yes | partial | partial | partial | no | no |
+| [Attachment content check](feature-guide.md#attachment-content-check) | Warn when an attachment's content does not match its file type. | yes | partial | partial | partial | no | no |
 | [Privacy & security page](feature-guide.md#privacy--security-page) | Privacy and security settings in one page. | yes | yes | yes | yes | yes | yes |
 | [Credential storage](feature-guide.md#credential-storage) | Passwords and tokens kept in the system's secure storage. | yes | yes | yes | yes | ? | yes |
 
@@ -211,7 +203,7 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 
 | Feature | What it is | Windows | macOS | iPhone | iPad | Android | Linux |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Logs and diagnostics](feature-guide.md#logs-and-diagnostics) | Turn on logs and send them to support. | yes | yes | yes | yes | yes | yes |
+| [Logs and diagnostics](feature-guide.md#logs-and-diagnostics) | Turn on logs and share them with support. | yes | yes | yes | yes | yes | yes |
 | [Per-account protocol logs](feature-guide.md#per-account-protocol-logs) | Points to protocol diagnostics under Accounts. | yes | yes | yes | yes | yes | yes |
 | [Sign-in problems and app passwords](feature-guide.md#sign-in-problems-and-app-passwords) | App passwords, provider setup hints and certificate prompts. | yes | yes | yes | yes | yes | yes |
 | [Sync problems](feature-guide.md#sync-problems) | Disabled folders, disconnected live updates, online search. | yes | yes | yes | yes | yes | yes |
@@ -234,7 +226,6 @@ The guide does not confirm these cells, or marks them unverified:
 - List options: iPhone and iPad (import and export), Android.
 - Show or hide app modes: iPhone, iPad and Android.
 - Rewrite: Android.
-- Live notifications (push relay): Android (push is built but not relied on).
 - Dock, Services and quick actions: Windows, Android and Linux (the guide names only macOS, iPhone and iPad).
 - Settings search: iPhone and iPad.
 - Credential storage: Android.

@@ -16,7 +16,7 @@ public sealed record SettingsCatalogEntry(string Title, WinoPage? Page, WinoIcon
 public sealed record SettingsCatalogSection(string? Title, List<SettingsCatalogEntry> Entries);
 
 /// <summary>
-/// The page lookups of the Settings list that do not depend on the platform or the entitlement: the default page, the
+/// The page lookups of the Settings list that do not depend on the platform or the available AI features: the default page, the
 /// list row a page belongs to, titles, glyphs and groups. The list itself is <see cref="ISettingsCatalog"/>.
 /// </summary>
 public static class SettingsCatalog

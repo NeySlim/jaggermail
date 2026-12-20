@@ -59,7 +59,6 @@ public static class ProtectedFileCredentialStorage
             provider.GetRequiredService<IDatabaseService>(),
             provider.GetRequiredService<SecureItemAccountCredentialPersistence>(),
             provider.GetRequiredService<IAccountService>,
-            provider.GetRequiredService<IWinoAccountSessionService>,
             provider.GetServices<ILegacyCredentialFileMigration>()));
 
         return services;

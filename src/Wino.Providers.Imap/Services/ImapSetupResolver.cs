@@ -18,6 +18,13 @@ namespace Wino.Providers.Imap.Services;
 public sealed class ImapSetupResolver : IImapSetupResolver
 {
     private static readonly TimeSpan SignInCheckTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How long the calendar and contacts discovery may still run once the mail servers are settled. It started with
+    /// the mail discovery; past this, the setup goes on without what it has not found, so a slow DAV lookup never
+    /// costs the mail servers that were found.
+    /// </summary>
+    private static readonly TimeSpan DavGraceAfterMail = TimeSpan.FromSeconds(4);
     private static readonly ILogger Logger = Log.ForContext<ImapSetupResolver>();
 
     private static readonly HashSet<string> OAuthMechanisms = new(StringComparer.OrdinalIgnoreCase)
@@ -121,7 +128,7 @@ public sealed class ImapSetupResolver : IImapSetupResolver
 
             if (serverInformation is null)
             {
-                var (missingMailCalDav, missingMailCardDav) = await AwaitDavAsync(calDavTask, cardDavTask).ConfigureAwait(false);
+                var (missingMailCalDav, missingMailCardDav) = await AwaitDavAsync(calDavTask, cardDavTask, davCancellation, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
 
                 return new ImapSetupResolution
@@ -175,7 +182,7 @@ public sealed class ImapSetupResolver : IImapSetupResolver
                 AccountRouteFindingKind.SignIn,
                 request.AllowBrowserSignIn && oauthDiscovery.CanSignIn ? oauthDiscovery.IssuerHost ?? incomingHost : string.Empty));
 
-            var (calDavUri, cardDavUri) = await AwaitDavAsync(calDavTask, cardDavTask).ConfigureAwait(false);
+            var (calDavUri, cardDavUri) = await AwaitDavAsync(calDavTask, cardDavTask, davCancellation, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             return new ImapSetupResolution
@@ -409,8 +416,21 @@ public sealed class ImapSetupResolver : IImapSetupResolver
         }
     }
 
-    private static async Task<(Uri? CalDav, Uri? CardDav)> AwaitDavAsync(Task<Uri?> calDavTask, Task<Uri?> cardDavTask)
+    /// <summary>Both DAV results, null for one that is not there after <see cref="DavGraceAfterMail"/>.</summary>
+    private static async Task<(Uri? CalDav, Uri? CardDav)> AwaitDavAsync(
+        Task<Uri?> calDavTask,
+        Task<Uri?> cardDavTask,
+        CancellationTokenSource davCancellation,
+        CancellationToken cancellationToken)
     {
+        var both = Task.WhenAll(calDavTask, cardDavTask);
+        var grace = Task.Delay(DavGraceAfterMail, cancellationToken);
+        if (await Task.WhenAny(both, grace).ConfigureAwait(false) != both)
+        {
+            // A cancelled discovery returns null, so the awaits below end at once.
+            davCancellation.Cancel();
+        }
+
         var calDav = await calDavTask.ConfigureAwait(false);
         var cardDav = await cardDavTask.ConfigureAwait(false);
         return (calDav, cardDav);

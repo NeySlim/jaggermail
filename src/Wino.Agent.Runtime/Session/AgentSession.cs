@@ -4,6 +4,7 @@ using Wino.Agent.Runtime.Plan;
 using Wino.Agent.Runtime.Ports;
 using Wino.Agent.Runtime.Reading;
 using Wino.Agent.Runtime.Resolve;
+using Wino.Agent.Runtime.Policy;
 using Wino.Mail.Api.Contracts.Assistant;
 
 namespace Wino.Agent.Runtime.Session;
@@ -28,13 +29,6 @@ public interface IAgentSession : IAsyncDisposable
 
     /// <summary>The turn in progress, if a clarification is pending.</summary>
     Clarification? PendingClarification { get; }
-
-    /// <summary>
-    /// The read request this session would send for <paramref name="request"/> (clock, locale, selection description,
-    /// previous turns). A spoken request opens the socket with it and streams audio; the reading frame then comes back
-    /// to <see cref="HandleAsync"/> as <see cref="AgentRequest.PreRead"/>.
-    /// </summary>
-    AssistantReadRequest CreateReadRequest(AgentRequest request);
 }
 
 /// <summary>The turn loop: read -> resolve -> clarify -> policy -> plan, over the conversation context.</summary>
@@ -45,6 +39,8 @@ public sealed class AgentSession : IAgentSession
     private readonly AgentBrain _brain;
     private readonly IAgentClock _clock;
     private readonly IAgentPrompter? _prompter;
+    private readonly IAgentMailMatcher? _matcher;
+    private readonly IAgentPlanWording? _wording;
     private readonly Proposals _proposals;
     private readonly ConversationContext _context = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -52,8 +48,11 @@ public sealed class AgentSession : IAgentSession
     private ResolvedPlan? _lastPlan;
     private ConversationContext.Turn? _lastTurn;
 
-    public AgentSession(IReadingClient reader, IAgentDomainQueries queries, AgentBrain brain, IAgentClock clock, IAgentPrompter? prompter, AgentSessionOptions? options = null)
+    public AgentSession(IReadingClient reader, IAgentDomainQueries queries, AgentBrain brain, IAgentClock clock, IAgentPrompter? prompter, AgentSessionOptions? options = null,
+        IAgentMailMatcher? matcher = null, IAgentPlanWording? wording = null)
     {
+        _matcher = matcher;
+        _wording = wording;
         _reader = reader;
         _queries = queries;
         _brain = brain;
@@ -69,8 +68,11 @@ public sealed class AgentSession : IAgentSession
 
     public Clarification? PendingClarification => _turn?.Pending?.Clarification;
 
-    /// <summary>Whether a compose call is made for composed content (off: the points are the draft).</summary>
-    public bool ComposeEnabled { get; set; } = true;
+    /// <summary>The most mails one changing step may hold: a larger change is refused rather than shown without its items.</summary>
+    public const int MaxChangedMails = 2000;
+
+    /// <summary>The most drafts one plan may send: each one is listed with its recipients, so the user sees every one.</summary>
+    public const int MaxSentDrafts = 10;
 
     public async Task<AgentTurn> HandleAsync(AgentRequest request, CancellationToken ct)
     {
@@ -82,7 +84,7 @@ public sealed class AgentSession : IAgentSession
             var reading = request.PreRead ?? await _reader.ReadAsync(BuildReadRequest(request, now), ct).ConfigureAwait(false);
             var validated = ReadingValidator.Validate(reading);
             reading = validated.Reading;
-            var turn = new TurnState { Request = request, Reading = reading, StartedAt = now };
+            var turn = new TurnState { Request = request, Reading = reading, StartedAt = now, AllowedActions = _reader.SupportedActions };
             _lastTurn = new ConversationContext.Turn { At = now, Text = request.Text, Reading = reading };
 
             if (reading.Refusal is { } refusal)
@@ -90,6 +92,7 @@ public sealed class AgentSession : IAgentSession
                 {
                     AssistantRefusalReasons.StandingRule => AgentMessageKind.StandingRuleRefused,
                     AssistantRefusalReasons.OutOfScope or AssistantRefusalReasons.Injection => AgentMessageKind.OutOfScope,
+                    ReaderRefusals.RecipientNotFound => AgentMessageKind.RecipientNotFound,
                     _ => AgentMessageKind.NotUnderstood,
                 }, refusal.Say));
             if (reading.Kind == AssistantReadingKinds.Cancel) return Finish(turn, AgentTurn.Nothing.Instance);
@@ -101,7 +104,7 @@ public sealed class AgentSession : IAgentSession
                 && reading.Memory?.Any(m => m.Stated && m.Predicate is AssistantMemoryPredicates.Default or AssistantMemoryPredicates.Preference) == true)
             {
                 reading = reading with { Kind = AssistantReadingKinds.Teach, Steps = [], Memory = reading.Memory.Where(m => m.Predicate is AssistantMemoryPredicates.Default or AssistantMemoryPredicates.Preference).ToList() };
-                turn = new TurnState { Request = request, Reading = reading, StartedAt = now };
+                turn = new TurnState { Request = request, Reading = reading, StartedAt = now, AllowedActions = _reader.SupportedActions };
                 _lastTurn = new ConversationContext.Turn { At = now, Text = request.Text, Reading = reading };
             }
 
@@ -113,7 +116,7 @@ public sealed class AgentSession : IAgentSession
                 && reading.Steps.All(s => s.Cond is null && !AssistantActionCatalog.IsFind(s.Action)))
             {
                 reading = reading with { Kind = AssistantReadingKinds.Teach, Steps = [] };
-                turn = new TurnState { Request = request, Reading = reading, StartedAt = now };
+                turn = new TurnState { Request = request, Reading = reading, StartedAt = now, AllowedActions = _reader.SupportedActions };
                 _lastTurn = new ConversationContext.Turn { At = now, Text = request.Text, Reading = reading };
             }
 
@@ -205,13 +208,12 @@ public sealed class AgentSession : IAgentSession
         turn.Proposals.Clear();
         turn.Forget.Clear();
         turn.MemoryMessages.Clear();
-        turn.Composes.Clear();
         turn.People.Clear();
         try
         {
             var plan = await resolver.ResolveAsync(ct).ConfigureAwait(false);
             await WriteLearnedAsync(turn, ct).ConfigureAwait(false);
-            plan = await ComposeAsync(turn, plan, ct).ConfigureAwait(false);
+            plan = await FinishPlanAsync(plan, index, ct).ConfigureAwait(false);
             if (plan.Steps.Count == 0)
             {
                 var kind = turn.MemoryMessages.Contains(AgentMessageKind.Remembered) ? AgentMessageKind.Remembered
@@ -274,55 +276,78 @@ public sealed class AgentSession : IAgentSession
         turn.Learned.Clear();
     }
 
-    /// <summary>Composed content: one compose call per composed body or message, with the hint built from stated preferences.</summary>
-    private async Task<ResolvedPlan> ComposeAsync(TurnState turn, ResolvedPlan plan, CancellationToken ct)
+    /// <summary>
+    /// The last checks before a plan is shown: no action outside what the reader supports, every changing mail step
+    /// frozen to the exact mails it will change (so the count the user confirms is what runs), and each line written on
+    /// the device from resolved values instead of the reader's words.
+    /// </summary>
+    private async Task<ResolvedPlan> FinishPlanAsync(ResolvedPlan plan, DomainIndex index, CancellationToken ct)
     {
-        if (turn.Composes.Count == 0) return plan;
-        var steps = plan.Steps.ToList();
-        foreach (var c in turn.Composes)
+        if (_reader.SupportedActions is { } allowed && plan.Steps.Any(s => !allowed.Contains(s.Action)))
+            throw new TurnMessageException(AgentMessageKind.NotUnderstood);
+
+        var steps = new List<ResolvedStep>(plan.Steps.Count);
+        foreach (var resolved in plan.Steps)
         {
-            var i = steps.FindIndex(s => s.N == c.StepN);
-            if (i < 0) continue;
-            var hints = HintBuilder.Build(_brain, c.Recipients, c.AccountId, c.Language, c.Tone, c.Length);
-            // The hint already puts a stated preference before the request's own language; the compose request carries the result as its language too, since the server lets the request's fields win.
-            var language = hints?.Language ?? c.Language ?? turn.Reading.Lang;
-            AssistantComposeResult? composed = null;
-            if (ComposeEnabled)
+            var step = resolved;
+            IReadOnlyList<ItemRef>? items = null;
+            if (_matcher is not null && step.Target is StepTarget.Mails mails && ChangesMails(step.Action))
             {
-                try
-                {
-                    composed = await _reader.ComposeAsync(new AssistantComposeRequest(c.Points.Take(AssistantComposeRequest.MaxPoints).Select(p => p.Length > AssistantComposeRequest.MaxPointCharacters ? p[..AssistantComposeRequest.MaxPointCharacters] : p).ToList(),
-                        c.Kind, language, hints?.Tone ?? c.Tone, c.Length, hints), ct).ConfigureAwait(false);
-                }
-                catch (Exception) when (!ct.IsCancellationRequested)
-                {
-                    composed = null;
-                }
+                items = await _matcher.FindMailsAsync(mails.AccountId, mails.Query, step.Action, MaxChangedMails, ct).ConfigureAwait(false);
+                if (items.Count > MaxChangedMails) throw new TurnMessageException(AgentMessageKind.TooManyItems);
+                if (items.Count == 0) throw new TurnMessageException(AgentMessageKind.NothingMatched);
+            }
+            else if (_matcher is not null && step.Target is StepTarget.MailItems held && ChangesMails(step.Action))
+            {
+                // The selection, or what the previous request found: already exact, checked like a query's mails.
+                items = held.Items;
+                if (items.Count > MaxChangedMails) throw new TurnMessageException(AgentMessageKind.TooManyItems);
+                if (items.Count == 0) throw new TurnMessageException(AgentMessageKind.NothingMatched);
+            }
+            else if (_matcher is not null && step.Target is StepTarget.Folder folder && step.Action == AgentAction.EmptyFolder)
+            {
+                // Emptying acts on the folder: the count the user confirms is checked again just before it runs (the
+                // executor refuses when the folder holds more by then), and a folder too large to count is refused.
+                var inFolder = await _matcher.FindMailsAsync(folder.AccountId, MailQuery.Empty with { FolderIds = [folder.FolderId], AllFolders = false }, step.Action, MaxChangedMails, ct).ConfigureAwait(false);
+                if (inFolder.Count > MaxChangedMails) throw new TurnMessageException(AgentMessageKind.FolderTooLarge);
+                if (inFolder.Count == 0) throw new TurnMessageException(AgentMessageKind.NothingMatched);
+                step = step with { EstimatedCount = inFolder.Count, Permanent = true };
             }
 
-            var step = steps[i];
-            steps[i] = step.Args switch
+            if (items is not null && step.Action == AgentAction.SendDrafts && items.Count > MaxSentDrafts)
+                throw new TurnMessageException(AgentMessageKind.TooManyDrafts);
+
+            if (_matcher is not null && items is not null && step.Action == AgentAction.Delete
+                && await _matcher.CountDeletedForGoodAsync(items, ct).ConfigureAwait(false) is > 0 and var forGood)
             {
-                StepArgs.DraftArgs d when c.Slot == "body" => step with
+                // A delete that removes mails for good (already in a trash folder, or drafts) is never shown as a move to
+                // the trash: it gets the "delete for good" wording, its count, and the second confirmation.
+                step = step with { Permanent = true, PermanentCount = forGood, Risk = RiskLevel.High, NeedsConfirmation = true };
+            }
+
+            var current = _wording is null ? step : step with { Gloss = await _wording.DescribeAsync(step, items, index, ct).ConfigureAwait(false) };
+            if (items is not null)
+            {
+                var policy = PlanPolicy.Assess(current.Action, current.Target, current.Args, items.Count, index);
+                current = current with
                 {
-                    Args = d with
-                    {
-                        Body = composed is null ? new DraftBody(string.Join("\n", c.Points), BodyKind.Points, language) : new DraftBody(composed.Text, BodyKind.Composed, language),
-                        Subject = d.Subject ?? composed?.Subject,
-                        Language = language,
-                        Tone = c.Tone ?? hints?.Tone ?? d.Tone,
-                    },
-                },
-                StepArgs.EventChangeArgs e when c.Slot == "message" => step with { Args = e with { Message = composed?.Text ?? string.Join("\n", c.Points) } },
-                _ => step,
-            };
+                    Target = new StepTarget.MailItems(items),
+                    EstimatedCount = items.Count,
+                    Risk = policy.Risk > current.Risk ? policy.Risk : current.Risk,
+                    NeedsConfirmation = current.NeedsConfirmation || policy.NeedsConfirmation,
+                    Permanent = current.Permanent || policy.Permanent,
+                };
+            }
+
+            steps.Add(current);
         }
 
-        return plan with { Steps = steps };
+        return plan with { Steps = steps, Gloss = _wording is null ? plan.Gloss : null };
     }
 
-    public AssistantReadRequest CreateReadRequest(AgentRequest request) => BuildReadRequest(request, _clock.LocalNow);
-
+    private static bool ChangesMails(AgentAction action)
+        => ActionCatalog.IsMailAction(action) && !ActionCatalog.IsFind(action)
+           && action is not (AgentAction.Summarize or AgentAction.Translate or AgentAction.CopyCode or AgentAction.AnalyzeMail);
     private AssistantReadRequest BuildReadRequest(AgentRequest request, DateTime now)
     {
         var selection = request.Selection is { } s ? new AssistantSelection(s.Kind, Math.Max(1, s.Items.Count), s.Flags.Count == 0 ? null : s.Flags.ToList()) : null;

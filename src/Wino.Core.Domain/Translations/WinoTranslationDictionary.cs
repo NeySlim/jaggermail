@@ -15,6 +15,9 @@ public class WinoTranslationDictionary : Dictionary<string, string>
     private Dictionary<string, string>? _english;
     private AppLanguage _language = AppLanguage.None;
 
+    /// <summary>The language whose strings are loaded.</summary>
+    public AppLanguage Language => _language;
+
     /// <summary>
     /// The text of <paramref name="key"/> in the loaded language. A key the language does not have, or has without
     /// text, reads in English; the key itself comes back only when English does not have it either.
@@ -66,9 +69,32 @@ public class WinoTranslationDictionary : Dictionary<string, string>
     {
         using var stream = GetLanguageStream(language);
 
-        return stream is null
-            ? null
-            : JsonSerializer.Deserialize(stream, BasicTypesJsonContext.Default.DictionaryStringString);
+        if (stream is null)
+            return null;
+
+        var strings = JsonSerializer.Deserialize(stream, BasicTypesJsonContext.Default.DictionaryStringString);
+        if (strings is not null)
+        {
+            AddForkStrings(strings, language);
+            ForkBranding.Apply(strings, language);
+        }
+
+        return strings;
+    }
+
+    // The fork's own text for a language whose upstream file it must not edit: new keys, and keys whose upstream text
+    // still describes Wino's services.
+    private static void AddForkStrings(Dictionary<string, string> strings, AppLanguage language)
+    {
+        var executingAssembly = Assembly.GetExecutingAssembly();
+        using var stream = executingAssembly.GetManifestResourceStream(
+            $"{executingAssembly.GetName().Name}.Translations.ForkStrings_{GetLanguageFileNameRelativePath(language)}.json");
+
+        if (stream is null || JsonSerializer.Deserialize(stream, BasicTypesJsonContext.Default.DictionaryStringString) is not { } forkStrings)
+            return;
+
+        foreach (var pair in forkStrings)
+            strings[pair.Key] = pair.Value;
     }
 
     public static Stream GetLanguageStream(AppLanguage language)

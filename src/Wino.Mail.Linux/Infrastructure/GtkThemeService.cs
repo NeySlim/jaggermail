@@ -89,7 +89,7 @@ internal sealed partial class GtkThemeService(IDispatcher dispatcher, IConfigura
         _rootTheme = configuration.Get(WinoThemeCatalog.SelectedAppThemeKey, ApplicationElementTheme.Default);
         _accent = configuration.Get(WinoThemeCatalog.AccentColorKey, string.Empty) ?? string.Empty;
 
-        // A stored id that is neither predefined nor a custom theme on this machine (restored from a Wino Account) stays
+        // A stored id that is neither predefined nor a custom theme on this machine (restored from a backup) stays
         // stored and shows as Default.
         var stored = configuration.Get<Guid?>(WinoThemeCatalog.CurrentApplicationThemeKey, null);
         _themeId = WinoThemeCatalog.DefaultThemeId;

@@ -4,6 +4,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Services;
 
@@ -21,7 +22,7 @@ public sealed class ConfigurationStatePersistenceService : ObservableObject, ISt
     private CalendarDisplayType _calendarDisplayType;
     private int _dayDisplayCount;
     private string _coreWindowTitle = string.Empty;
-    private string _appModeTitle = "Wino Mail";
+    private string _appModeTitle = ForkBranding.Mail;
     private WinoApplicationMode _applicationMode = WinoApplicationMode.Mail;
     private bool _isReadingMail, _isReaderNarrowed, _isEventDetailsVisible, _shouldShiftMailRenderingDesign;
 

@@ -52,27 +52,6 @@
         </accessibilityControls:WinoSettingsCard>
 
         <accessibilityControls:WinoSettingsCard
-            AutomationProperties.AutomationId="AboutPageSettingsCard"
-            Command="{x:Bind ViewModel.NavigateCommand}"
-            CommandParameter="{x:Bind ViewModel.WebsiteUrl}"
-            Description="{x:Bind domain:Translator.SettingsWebsite_Description}"
-            Header="{x:Bind domain:Translator.SettingsWebsite_Title}"
-            IsClickEnabled="True">
-            <controls:SettingsCard.HeaderIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="Globe" />
-            </controls:SettingsCard.HeaderIcon>
-            <controls:SettingsCard.ActionIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="Open" />
-            </controls:SettingsCard.ActionIcon>
-        </accessibilityControls:WinoSettingsCard>
-
-        <accessibilityControls:WinoSettingsCard
             AutomationProperties.AutomationId="AboutPageSettingsCard2"
             Command="{x:Bind ViewModel.NavigateCommand}"
             CommandParameter="{x:Bind ViewModel.GitHubUrl}"
@@ -114,66 +93,6 @@
             </controls:SettingsCard.ActionIcon>
         </accessibilityControls:WinoSettingsCard>
 
-        <accessibilityControls:WinoSettingsCard
-            AutomationProperties.AutomationId="AboutPageSettingsCard4"
-            Command="{x:Bind ViewModel.NavigateCommand}"
-            CommandParameter="Store"
-            Description="{x:Bind domain:Translator.SettingsStore_Description}"
-            Header="{x:Bind domain:Translator.SettingsStore_Title}"
-            IsClickEnabled="True">
-            <controls:SettingsCard.HeaderIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="MicrosoftStore" />
-            </controls:SettingsCard.HeaderIcon>
-            <controls:SettingsCard.ActionIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="Open" />
-            </controls:SettingsCard.ActionIcon>
-        </accessibilityControls:WinoSettingsCard>
-
-        <accessibilityControls:WinoSettingsCard
-            AutomationProperties.AutomationId="AboutPageSettingsCard5"
-            Command="{x:Bind ViewModel.NavigateCommand}"
-            CommandParameter="{x:Bind ViewModel.PaypalUrl}"
-            Description="{x:Bind domain:Translator.SettingsPaypal_Description}"
-            Header="{x:Bind domain:Translator.SettingsPaypal_Title}"
-            IsClickEnabled="True">
-            <controls:SettingsCard.HeaderIcon>
-                <coreControls:WinoFontIcon Icon="PayPal" />
-            </controls:SettingsCard.HeaderIcon>
-            <controls:SettingsCard.ActionIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="Open" />
-            </controls:SettingsCard.ActionIcon>
-        </accessibilityControls:WinoSettingsCard>
-
-        <accessibilityControls:WinoSettingsCard
-            AutomationProperties.AutomationId="AboutPageSettingsCard6"
-            Command="{x:Bind ViewModel.NavigateCommand}"
-            CommandParameter="{x:Bind ViewModel.PrivacyPolicyUrl}"
-            Description="{x:Bind domain:Translator.SettingsPrivacyPolicy_Description}"
-            Header="{x:Bind domain:Translator.SettingsPrivacyPolicy_Title}"
-            IsClickEnabled="True">
-            <controls:SettingsCard.HeaderIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="Eye" />
-            </controls:SettingsCard.HeaderIcon>
-            <controls:SettingsCard.ActionIcon>
-                <coreControls:WinoFontIcon
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Icon="Open" />
-            </controls:SettingsCard.ActionIcon>
-        </accessibilityControls:WinoSettingsCard>
-
         <controls:SettingsExpander
             AutomationProperties.AutomationId="AboutPageSettingsExpander"
             Description="{x:Bind domain:Translator.SettingsDiagnostics_Description}"
@@ -195,10 +114,6 @@
                             AutomationProperties.AutomationId="AboutPageButton"
                             Command="{x:Bind ViewModel.ShareWinoLogCommand}"
                             Content="{x:Bind domain:Translator.Buttons_Share}" />
-                        <Button
-                            AutomationProperties.AutomationId="AboutPageButton2"
-                            Command="{x:Bind ViewModel.UploadWinoLogsCommand}"
-                            Content="{x:Bind domain:Translator.Buttons_UploadLogs}" />
                         <ToggleSwitch AutomationProperties.AutomationId="AboutPageToggleSwitch" IsOn="{x:Bind ViewModel.PreferencesService.IsLoggingEnabled, Mode=TwoWay}" />
                     </StackPanel>
                 </controls:SettingsCard>

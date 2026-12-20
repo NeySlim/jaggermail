@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Wino.Core.Domain;
+using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Intelligence;
 using Wino.Mail.ViewModels.Data;
@@ -58,20 +59,19 @@ public readonly record struct DailyBriefingShellState(bool IsAvailable, bool Has
 
 /// <summary>
 /// The shell rule for the Daily briefing entry (Windows ShellWindow title-bar button, Mac and iOS presenters): it is
-/// offered only while the signed-in Wino account can use Intelligence surfaces, and it is unseen only when at least one
+/// offered only while an AI provider serves classification, and it is unseen only when at least one
 /// account is eligible and the local store has unseen content.
 /// </summary>
 public static class DailyBriefingAvailability
 {
     public static async Task<DailyBriefingShellState> ReadAsync(
-        IWinoAccountIntelligenceSnapshotService entitlements,
+        IIntelligenceAccessService intelligenceAccess,
         ILocalIntelligenceService localIntelligence,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(entitlements);
+        ArgumentNullException.ThrowIfNull(intelligenceAccess);
         ArgumentNullException.ThrowIfNull(localIntelligence);
-        var entitlement = await entitlements.GetEntitlementAsync(cancellationToken).ConfigureAwait(false);
-        if (!entitlement.CanAccessSurfaces) return DailyBriefingShellState.Unavailable;
+        if (!intelligenceAccess.IsAvailable(IntelligenceFeatures.Classification)) return DailyBriefingShellState.Unavailable;
         var eligible = await localIntelligence.GetEligibleAccountsAsync(cancellationToken).ConfigureAwait(false);
         if (eligible.Count == 0) return new DailyBriefingShellState(true, false);
         var unseen = await localIntelligence.GetUnseenStateAsync(cancellationToken).ConfigureAwait(false);

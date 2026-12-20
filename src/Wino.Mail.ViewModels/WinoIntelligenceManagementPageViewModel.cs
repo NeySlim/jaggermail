@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,18 +13,16 @@ using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Intelligence;
-using Wino.Mail.Api.Contracts.Common;
 using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Domain.Models.Navigation;
 using Wino.Core.Domain.Models.SemanticIndexing;
-using Wino.Mail.Contracts.Intelligence;
 using Wino.Mail.ViewModels.Data;
 using Wino.Core.Domain.Messaging.Client.Navigation;
 using Wino.Core.Domain.Messaging.UI;
 
 namespace Wino.Mail.ViewModels;
 
-public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel, IRecipient<MailIntelligenceJobChanged>, IRecipient<WinoIntelligenceAccessChanged>, IRecipient<WinoAccountProfileDeletedMessage>, IRecipient<WinoAccountProfileUpdatedMessage>
+public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel, IRecipient<MailIntelligenceJobChanged>, IRecipient<MailSortingStateChanged>
 {
     private const int LargeMailboxMessageThreshold = 2_000;
 
@@ -40,16 +37,9 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     private readonly IFolderService _folderService;
     private readonly IMailIntelligenceCoordinator _coordinator;
     private readonly IIntelligenceMessageContextResolver _messageContextResolver;
-    private readonly IWinoAccountApiClient _apiClient;
     private readonly IMailIntelligenceStore _localStore;
-    private readonly ITranslationService _translationService;
-    private readonly IWinoAccountProfileService? _profileService;
-    private readonly IWinoAccountIntelligenceSnapshotService? _snapshotService;
-    private readonly IWinoPurchaseReconciliationService? _purchaseReconciliation;
-    private readonly IWinoAccountSessionService? _sessions;
-    private readonly IWinoLogger? _logger;
-    private readonly SemaphoreSlim _remoteRefreshLock = new(1, 1);
     private readonly IIntelligenceCoverageHandoff _coverageHandoff;
+    private readonly IMailSortingService _sorting;
     private readonly SemaphoreSlim _intelligenceIndicatorUpdateGate = new(1, 1);
     private bool _isApplyingProfile;
     private HashSet<string> _selectedRemoteMessageIds = new(StringComparer.Ordinal);
@@ -74,40 +64,22 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         IFolderService folderService,
         IMailIntelligenceCoordinator semanticIndexCoordinator,
         IIntelligenceMessageContextResolver messageContextResolver,
-        IWinoAccountApiClient apiClient,
         IMailIntelligenceStore localStore,
-        ITranslationService translationService,
         IIntelligenceCoverageHandoff coverageHandoff,
-        IWinoAccountProfileService? profileService = null,
-        IWinoAccountIntelligenceSnapshotService? snapshotService = null,
-        IWinoPurchaseReconciliationService? purchaseReconciliation = null,
-        IWinoAccountSessionService? sessions = null,
-        IWinoLogger? logger = null) : base(messenger)
+        IMailSortingService sorting) : base(messenger)
     {
+        _sorting = sorting;
         _coverageHandoff = coverageHandoff;
         _dialogService = dialogService;
         _accountService = accountService;
         _folderService = folderService;
         _coordinator = semanticIndexCoordinator;
         _messageContextResolver = messageContextResolver;
-        _apiClient = apiClient;
         _localStore = localStore;
-        _translationService = translationService;
-        _profileService = profileService;
-        _snapshotService = snapshotService;
-        _purchaseReconciliation = purchaseReconciliation;
-        _sessions = sessions;
-        _logger = logger;
     }
 
     [ObservableProperty]
     public partial MailAccount Account { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPurchaseStatus))]
-    public partial string PurchaseStatusMessage { get; set; } = string.Empty;
-
-    public bool HasPurchaseStatus => !string.IsNullOrWhiteSpace(PurchaseStatusMessage);
 
     [ObservableProperty]
     public partial bool IsDailyBriefingEnabled { get; set; } = true;
@@ -216,10 +188,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     [NotifyPropertyChangedFor(nameof(StatusInfoBarType))]
     public partial MailIntelligenceJobStatus JobStatus { get; set; } = MailIntelligenceJobStatus.Idle;
 
-    /// <summary>How many batches of this account's run are streaming right now.</summary>
-    [ObservableProperty]
-    public partial int ActiveBatchCount { get; set; }
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShouldShowEverythingWarning))]
     [NotifyPropertyChangedFor(nameof(CanEditMessageRange))]
@@ -253,15 +221,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     public partial bool HasError { get; set; }
 
     [ObservableProperty]
-    public partial bool IsConsentActionVisible { get; set; }
-
-    [ObservableProperty]
-    public partial bool HasAccountConsent { get; set; }
-
-    [ObservableProperty]
-    public partial Guid? SemanticMailboxId { get; set; }
-
-    [ObservableProperty]
     public partial string StartButtonText { get; set; } = Translator.SemanticIndex_StartButton;
 
     [ObservableProperty]
@@ -273,21 +232,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     public partial bool HasLocalIndexData { get; set; }
 
     [ObservableProperty]
-    public partial bool IsUpgradeRecommended { get; set; }
-
-    private string _recommendedProfileId = string.Empty;
-
-    [ObservableProperty]
     public partial string CoverageDescription { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool IsRemoteRefreshInProgress { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRemoteRefreshError))]
-    public partial string RemoteRefreshError { get; set; } = string.Empty;
-
-    public bool HasRemoteRefreshError => !string.IsNullOrWhiteSpace(RemoteRefreshError);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlanCardDescription))]
@@ -317,15 +262,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     [ObservableProperty]
     public partial string IndexedMessageCountDetail { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool IsQuotaAvailable { get; set; }
-
-    [ObservableProperty]
-    public partial double QuotaUsagePercentage { get; set; }
-
-    [ObservableProperty]
-    public partial string QuotaSummary { get; set; } = Translator.Intelligence_QuotaUnavailable;
-
     #endregion
 
     /// <summary>
@@ -353,18 +289,14 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         ? string.Join(", ", IntelligenceFolderCoverageItems.Select(item => item.DisplayName))
         : Translator.SemanticIndex_FoldersNoneSelected;
 
-    public bool IsIndexingInProgress => JobStatus is
-        MailIntelligenceJobStatus.Calculating or
-        MailIntelligenceJobStatus.Uploading or
-        MailIntelligenceJobStatus.Waiting or
-        MailIntelligenceJobStatus.Downloading;
+    public bool IsIndexingInProgress => JobStatus == MailIntelligenceJobStatus.Running;
     public string StatusInfoBarTitle => IsIndexingInProgress ? Translator.SemanticIndex_IndexingInfoBarTitle : string.Empty;
     public string StatusInfoBarMessage => IsIndexingInProgress ? Translator.SemanticIndex_IndexingInfoBarMessage : StatusMessage;
     public InfoBarMessageType StatusInfoBarType => IsIndexingInProgress ? InfoBarMessageType.Information : StatusType;
     /// <summary>
     /// The hero already carries the busy message and the healthy state, and the plan card states
     /// how many messages are still waiting, so the status bar is only raised for what needs the
-    /// user: consent, errors and a quota pause. Informational status text stays in the hero.
+    /// user: errors. Informational status text stays in the hero.
     /// </summary>
     public bool IsStatusInfoBarVisible => IsPageReady && !IsBusy &&
         (IsIndexingInProgress ||
@@ -382,7 +314,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
 
     /// <summary>
     /// The warning tells the user that "Everything" is a poor default, so it is only
-    /// raised for a whole-mailbox selection that is also large enough to exhaust the quota.
+    /// raised for a whole-mailbox selection that is also large.
     /// </summary>
     public bool ShouldShowEverythingWarning => IsSemanticIndexingEnabled &&
         IsEverythingSelected &&
@@ -467,9 +399,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         RefreshGroupStates();
         RefreshHeroState();
     }
-    partial void OnHasAccountConsentChanged(bool value) => RefreshHeroState();
     partial void OnHasIndexDataChanged(bool value) => RefreshHeroState();
-    partial void OnIsUpgradeRecommendedChanged(bool value) => RefreshHeroState();
     partial void OnHasErrorChanged(bool value) => RefreshHeroState();
     partial void OnEstimatedMissingMessageCountChanged(int value) => RefreshHeroState();
 
@@ -519,54 +449,17 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
                 IsSemanticIndexingEnabled = account.Preferences.IsSemanticIndexingEnabled;
                 IsDailyBriefingEnabled = account.Preferences.IsDailyBriefingEnabled;
                 ReplaceIntelligenceIndicatorSettings(account.Preferences.ExcludedIntelligenceIndicatorIds);
+                ApplySortingState(_sorting.State);
 
                 // A job that started before this page opened is still running in the coordinator.
                 // Seeding from it is what makes the progress card and its Cancel button appear on
                 // arrival, instead of waiting for whatever snapshot the job broadcasts next.
                 ApplySnapshot(_coordinator.GetJobSnapshot(accountId));
             });
-            // The one mail read this page performs. It is deliberately before the consent check:
-            // it is a local query, so the coverage editor is usable the moment consent is granted,
-            // and nothing below this line queries mail again.
+            // The one mail read this page performs; nothing below this line queries mail again.
             await LoadCoverageAsync(account).ConfigureAwait(false);
+            await RefreshLocalIndexStateAsync().ConfigureAwait(false);
 
-            var hasSnapshot = await TryApplyCachedAccountSnapshotAsync(account).ConfigureAwait(false);
-            if (!hasSnapshot && _snapshotService is not null)
-            {
-                await RefreshCachedAccountSnapshotAsync(account).ConfigureAwait(false);
-                hasSnapshot = await TryApplyCachedAccountSnapshotAsync(account).ConfigureAwait(false);
-                if (!hasSnapshot)
-                {
-                    await RefreshLocalIndexStateAsync().ConfigureAwait(false);
-                    await ExecuteUIThread(() => IsPageReady = true);
-                    return;
-                }
-            }
-
-            if (hasSnapshot)
-            {
-                await RefreshLocalIndexStateAsync().ConfigureAwait(false);
-                var currentState = await _coordinator.GetStateAsync(account.Id).ConfigureAwait(false);
-                await ExecuteUIThread(() => ApplyState(currentState));
-                await ExecuteUIThread(() => IsPageReady = true);
-                if (IsSemanticIndexingEnabled)
-                    await RecalculatePlanAsync().ConfigureAwait(false);
-                return;
-            }
-
-            var hasAccountConsent = await LoadAccountConsentAsync().ConfigureAwait(false);
-            if (!hasAccountConsent)
-            {
-                await _coordinator.DeleteLocalIntelligenceAsync(account.Id).ConfigureAwait(false);
-                account.Preferences.IsSemanticIndexingEnabled = false;
-                await _accountService.UpdateAccountAsync(account).ConfigureAwait(false);
-                await ExecuteUIThread(() =>
-                {
-                    IsSemanticIndexingEnabled = false;
-                    ApplyErrorStatus(WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode);
-                });
-                return;
-            }
             var state = await _coordinator.GetStateAsync(account.Id).ConfigureAwait(false);
             await ExecuteUIThread(() => ApplyState(state));
         }
@@ -580,7 +473,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             await SetBusyAsync(false);
         }
 
-        await RefreshQuotaAsync().ConfigureAwait(false);
         await RefreshIndexedMessageCountAsync().ConfigureAwait(false);
 
         if (IsSemanticIndexingEnabled)
@@ -591,12 +483,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     {
         if (!IsPageReady || Account is null || isEnabled == IsSemanticIndexingEnabled)
             return IsSemanticIndexingEnabled;
-        if (isEnabled && !HasAccountConsent)
-        {
-            await ExecuteUIThread(() => ApplyErrorStatus(WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode));
-            return false;
-        }
-
         var previous = IsSemanticIndexingEnabled;
         try
         {
@@ -605,7 +491,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             Account.Preferences.IsSemanticIndexingEnabled = isEnabled;
             await _accountService.UpdateAccountAsync(Account).ConfigureAwait(false);
             await ExecuteUIThread(() => IsSemanticIndexingEnabled = isEnabled);
-            Messenger.Send(new WinoIntelligenceAccessChanged());
+            Messenger.Send(new IntelligenceMetadataChanged(Account.Id, new HashSet<string>(StringComparer.Ordinal), IntelligenceMetadataChangeScope.MailboxReset));
         }
         catch (Exception exception)
         {
@@ -755,6 +641,9 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         try
         {
             var selectedIds = _selectedRemoteMessageIds.ToArray();
+            if (!await ConfirmSortingOlderMailAsync(Account.Id, selectedIds).ConfigureAwait(false))
+                return;
+
             await _coordinator.StartProcessingAsync(Account.Id, selectedIds).ConfigureAwait(false);
             await ExecuteUIThread(() => ApplySnapshot(_coordinator.GetJobSnapshot(Account.Id)));
         }
@@ -766,156 +655,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         {
             await SetBusyAsync(false);
         }
-    }
-
-    private async Task<bool> TryApplyCachedAccountSnapshotAsync(MailAccount account)
-    {
-        if (_profileService is null || _snapshotService is null) return false;
-        var session = _sessions is null ? null : await _sessions.CaptureAsync().ConfigureAwait(false);
-        var winoAccount = await _profileService.GetActiveAccountAsync().ConfigureAwait(false);
-        if (winoAccount is null) return false;
-        var snapshot = await _snapshotService.GetCachedAsync(winoAccount.Id).ConfigureAwait(false);
-        if (snapshot?.HasData != true) return false;
-        var access = await _localStore.GetAccessAsync(account.Id).ConfigureAwait(false);
-        var currentConsent = snapshot.Consent is { } consent && consent.Status == ConsentStatuses.Active &&
-            consent.AcceptedPolicyVersion == consent.CurrentPolicyVersion;
-        await ApplySessionUIAsync(session, account, () =>
-        {
-            SemanticMailboxId = access is { MailboxId: var cachedId } && cachedId != Guid.Empty ? cachedId : null;
-            HasAccountConsent = currentConsent;
-            ApplyQuota(snapshot.Usage);
-        });
-        return true;
-    }
-
-    private async Task RefreshCachedAccountSnapshotAsync(MailAccount account, bool forcePurchases = false)
-    {
-        if (_snapshotService is null) return;
-        await _remoteRefreshLock.WaitAsync().ConfigureAwait(false);
-        var session = _sessions is null ? null : await _sessions.CaptureAsync().ConfigureAwait(false);
-        await ExecuteUIThread(() =>
-        {
-            IsRemoteRefreshInProgress = true;
-            RemoteRefreshError = string.Empty;
-            PurchaseStatusMessage = string.Empty;
-        });
-        try
-        {
-            if (forcePurchases && _purchaseReconciliation is not null)
-            {
-                var purchase = await _purchaseReconciliation.RefreshAsync(cancellationToken: session?.CancellationToken ?? default).ConfigureAwait(false);
-                await ApplySessionUIAsync(session, account, () =>
-                {
-                    PurchaseStatusMessage = purchase.Outcome == WinoPurchaseRefreshOutcome.Pending ? Translator.WinoAccount_PurchasePending : string.Empty;
-                    RemoteRefreshError = purchase.Outcome is WinoPurchaseRefreshOutcome.Failed or WinoPurchaseRefreshOutcome.SignInRequired
-                        ? Translator.WinoAccount_PurchaseRefreshFailed : string.Empty;
-                });
-                if (purchase.Outcome != WinoPurchaseRefreshOutcome.Refreshed) return;
-            }
-            var result = await _snapshotService.RefreshAsync(session?.CancellationToken ?? default).ConfigureAwait(false);
-            if (result is not null)
-            {
-                var access = await _localStore.GetAccessAsync(account.Id).ConfigureAwait(false);
-                var currentConsent = result.Snapshot.Consent is { } consent && consent.Status == ConsentStatuses.Active &&
-                    consent.AcceptedPolicyVersion == consent.CurrentPolicyVersion;
-                await ApplySessionUIAsync(session, account, () =>
-                {
-                    SemanticMailboxId = access is { MailboxId: var refreshedId } && refreshedId != Guid.Empty ? refreshedId : null;
-                    HasAccountConsent = currentConsent;
-                    ApplyQuota(result.Snapshot.Usage);
-                    if (!string.IsNullOrWhiteSpace(result.Error))
-                    {
-                        RemoteRefreshError = string.Format(
-                            Translator.WinoIntelligence_CachedRefreshFailed,
-                            result.Snapshot.LastSuccessfulRefreshUtc?.LocalDateTime.ToString("g") ?? Translator.GeneralTitle_Info);
-                    }
-                });
-            }
-        }
-        catch (OperationCanceledException) when (session?.CancellationToken.IsCancellationRequested == true) { }
-        catch (Exception exception)
-        {
-            _logger?.CaptureException(exception, nameof(RefreshCachedAccountSnapshotAsync));
-            // Cached data remains authoritative for this visit. API operations still validate live access.
-            await ApplySessionUIAsync(session, account, () => RemoteRefreshError = string.Format(
-                Translator.WinoIntelligence_CachedRefreshFailed,
-                Translator.GeneralTitle_Info));
-        }
-        finally
-        {
-            await ExecuteUIThread(() => IsRemoteRefreshInProgress = false);
-            _remoteRefreshLock.Release();
-        }
-    }
-
-    [RelayCommand]
-    private Task RetryRemoteRefreshAsync()
-        => Account is null ? Task.CompletedTask : RefreshCachedAccountSnapshotAsync(Account, forcePurchases: true);
-
-    public void Receive(WinoIntelligenceAccessChanged message)
-    {
-        if (Account is { } account) TrackAcceptedWork(() => ApplyAccessChangeAsync(account));
-    }
-
-    public void Receive(WinoAccountProfileDeletedMessage message) => TrackAcceptedWork(ResetAccountAccessAsync);
-
-    public void Receive(WinoAccountProfileUpdatedMessage message)
-    {
-        if (Account is { } account) TrackAcceptedWork(() => ReloadAccountAccessAsync(account));
-    }
-
-    private async Task ReloadAccountAccessAsync(MailAccount account)
-    {
-        await ResetAccountAccessAsync().ConfigureAwait(false);
-        await ApplyAccessChangeAsync(account).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// The quota line shows how many of the month's intelligence messages are used and when it resets.
-    /// </summary>
-    private void ApplyQuota(AiUsageStatusDto? usage)
-    {
-        var headline = IntelligenceUsage.Headline(usage);
-
-        IsQuotaAvailable = headline is not null;
-        QuotaUsagePercentage = headline?.Percentage ?? 0;
-        QuotaSummary = headline is null
-            ? Translator.Intelligence_QuotaUnavailable
-            : string.Format(
-                Translator.Intelligence_QuotaUsage,
-                headline.Used,
-                usage?.ResetsAtUtc is { } resetsAtUtc ? resetsAtUtc.LocalDateTime.ToString("M", CultureInfo.CurrentCulture) : string.Empty,
-                headline.Limit);
-    }
-
-    private Task ResetAccountAccessAsync() => ExecuteUIThread(() =>
-    {
-        HasAccountConsent = false;
-        SemanticMailboxId = null;
-        ApplyQuota(null);
-        PurchaseStatusMessage = string.Empty;
-        RemoteRefreshError = string.Empty;
-        HasIndexData = false;
-        HasLocalIndexData = false;
-        IndexedMessageCount = 0;
-    });
-
-    private Task ApplySessionUIAsync(WinoAccountSession? session, MailAccount account, Action action)
-    {
-        Task ApplyAsync() => ExecuteUIThread(() =>
-        {
-            if (ReferenceEquals(Account, account)) action();
-        });
-        return _sessions is null ? ApplyAsync()
-            : session is null ? Task.CompletedTask
-            : _sessions.CommitAsync(session, ApplyAsync);
-    }
-
-    private async Task ApplyAccessChangeAsync(MailAccount account)
-    {
-        try { await TryApplyCachedAccountSnapshotAsync(account).ConfigureAwait(false); }
-        catch (OperationCanceledException) { }
-        catch (Exception) { /* The explicit refresh flow reports recoverable failures. */ }
     }
 
     [RelayCommand(CanExecute = nameof(CanCancelIndexing))]
@@ -974,9 +713,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
                 RefreshHeroState();
             });
             await RefreshLocalIndexStateAsync().ConfigureAwait(false);
-
-            // Mail lists and the Daily Briefing read the same local store, so they refresh too.
-            Messenger.Send(new WinoIntelligenceAccessChanged());
         }
         catch (Exception exception)
         {
@@ -998,7 +734,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         TrackAcceptedWork(() => ExecuteUIThread(() => ApplySnapshot(message.Snapshot)));
         if (message.Snapshot.Status is
             MailIntelligenceJobStatus.Completed or
-            MailIntelligenceJobStatus.PausedForQuota or
             MailIntelligenceJobStatus.Failed or
             MailIntelligenceJobStatus.Cancelled)
         {
@@ -1013,18 +748,14 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         // Open this lifetime only after that reset, so active recipients accept work.
         lock (_acceptedWorkGate) _acceptMessageWork = true;
         Messenger.Register<MailIntelligenceJobChanged>(this);
-        Messenger.Register<WinoIntelligenceAccessChanged>(this);
-        Messenger.Register<WinoAccountProfileDeletedMessage>(this);
-        Messenger.Register<WinoAccountProfileUpdatedMessage>(this);
+        Messenger.Register<MailSortingStateChanged>(this);
     }
 
     protected override void UnregisterRecipients()
     {
         lock (_acceptedWorkGate) _acceptMessageWork = false;
         Messenger.Unregister<MailIntelligenceJobChanged>(this);
-        Messenger.Unregister<WinoIntelligenceAccessChanged>(this);
-        Messenger.Unregister<WinoAccountProfileDeletedMessage>(this);
-        Messenger.Unregister<WinoAccountProfileUpdatedMessage>(this);
+        Messenger.Unregister<MailSortingStateChanged>(this);
         base.UnregisterRecipients();
     }
 
@@ -1038,10 +769,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             RecomputeCoverage();
             PlanSummary = TotalMissingMessageCount == 0
                 ? Translator.SemanticIndex_PlanEmpty
-                : string.Format(
-                    Translator.SemanticIndex_PlanSummary,
-                    TotalMissingMessageCount,
-                    FormatDuration(TimeSpan.FromSeconds(TotalMissingMessageCount)));
+                : string.Format(Translator.IsSingular(TotalMissingMessageCount) ? Translator.SemanticIndex_PlanSummary_Singular : Translator.SemanticIndex_PlanSummary, TotalMissingMessageCount);
             ProgressSummary = TotalMissingMessageCount == 0
                 ? Translator.SemanticIndex_PlanEmpty
                 : FormatMessagesBeingIndexed(TotalMissingMessageCount);
@@ -1159,13 +887,12 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     }
 
     private bool CanStartIndexing()
-        => IsPageReady && IsSemanticIndexingEnabled && !IsBusy && !IsCalculatingPlan && !IsJobActive &&
+        => IsPageReady && IsSemanticIndexingEnabled && CanSortOlderMail && !IsBusy && !IsCalculatingPlan && !IsJobActive &&
            _selectedRemoteMessageIds.Count > 0;
 
     private void ApplyState(MailIntelligenceAccountState state)
     {
         HasError = false;
-        IsConsentActionVisible = false;
         IsSemanticIndexingEnabled = state.IsEnabled;
         HasIndexData = state.HasIntelligenceData;
         IndexedMessageCount = state.ProcessedMessageCount;
@@ -1173,7 +900,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         CoverageDescription = CreateCoverageDescription(state);
 
         // Waiting and up-to-date counts are already stated by the hero and the plan card. A job
-        // snapshot applied below raises the actionable statuses (quota pause, failure) again.
+        // snapshot applied below raises a failure again.
         StatusMessage = string.Empty;
         StatusType = state.IsUpToDate ? InfoBarMessageType.Success : InfoBarMessageType.Information;
         ApplySnapshot(_coordinator.GetJobSnapshot(Account.Id));
@@ -1199,7 +926,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
     {
         JobStatus = snapshot.Status;
         IsJobActive = snapshot.IsActive;
-        ActiveBatchCount = snapshot.ActiveBatchCount;
 
         // Results stream in per message, so the card counts the messages done once there are any.
         ProgressSummary = snapshot.IsActive && snapshot.ProcessedMessageCount > 0 && snapshot.SelectedMessageCount > 0
@@ -1208,15 +934,10 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
                 ? FormatMessagesBeingIndexed(snapshot.SelectedMessageCount)
                 : Translator.SemanticIndex_PlanEmpty;
 
-        if (snapshot.Status == MailIntelligenceJobStatus.PausedForQuota)
-        {
-            StatusMessage = Translator.SemanticIndex_PausedForQuota;
-            StatusType = InfoBarMessageType.Warning;
-        }
-        else if (snapshot.Status == MailIntelligenceJobStatus.Failed)
-        {
-            ApplyErrorStatus(snapshot.ErrorCode ?? Translator.SemanticIndex_NotReady);
-        }
+        // A run that sorting's pause or the monthly ceiling stopped is not an error: the sorting notice says why.
+        if (snapshot.Status == MailIntelligenceJobStatus.Failed &&
+            !(_sorting.State.IsPaused && string.Equals(snapshot.ErrorMessage, _sorting.State.StatusText, StringComparison.Ordinal)))
+            ApplyErrorStatus(snapshot.ErrorMessage);
 
         RefreshHeroState();
     }
@@ -1246,7 +967,6 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             var state = await _coordinator.GetStateAsync(Account.Id).ConfigureAwait(false);
             await ExecuteUIThread(() => ApplyState(state));
             await RefreshLocalIndexStateAsync().ConfigureAwait(false);
-            await RefreshQuotaAsync().ConfigureAwait(false);
             if (!IsJobActive)
                 await RecalculatePlanAsync().ConfigureAwait(false);
         }
@@ -1257,17 +977,16 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
 
     private async Task RefreshIntelligenceStatusAsync()
     {
-        if (SemanticMailboxId is not { } mailboxId)
+        if (Account is null)
             return;
         try
         {
-            _ = mailboxId;
             var state = await _coordinator.GetStateAsync(Account.Id).ConfigureAwait(false);
             await ExecuteUIThread(() => ApplyState(state));
         }
         catch
         {
-            // Enabling or accepting consent already succeeded. A status refresh is
+            // Enabling already succeeded. A status refresh is
             // best-effort and the next page refresh will retry it.
         }
     }
@@ -1279,11 +998,8 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             return Translator.WinoIntelligence_Classification_NoneYet;
         }
 
-        return string.Format(Translator.SemanticIndex_IndexedCount, state.ProcessedMessageCount);
+        return string.Format(Translator.IsSingular(state.ProcessedMessageCount) ? Translator.SemanticIndex_IndexedCount_Singular : Translator.SemanticIndex_IndexedCount, state.ProcessedMessageCount);
     }
-
-    private string LanguageName(string code)
-        => _translationService.GetAvailableLanguages().FirstOrDefault(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? code;
 
     /// <summary>
     /// Loads the retrieved message range once. It is a local query that does not depend
@@ -1538,20 +1254,17 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         if (IsBusy)
             return (StatusMessage, InfoBarMessageType.Information, true);
 
-        if (!HasAccountConsent)
-            return (Translator.SemanticIndex_HeroStateAttention, InfoBarMessageType.Error, false);
-
         if (!IsSemanticIndexingEnabled)
             return (Translator.SemanticIndex_HeroStateOff, InfoBarMessageType.Information, false);
 
         if (HasError)
             return (Translator.SemanticIndex_HeroStateAttention, InfoBarMessageType.Error, false);
 
-        if (JobStatus == MailIntelligenceJobStatus.PausedForQuota)
-            return (Translator.SemanticIndex_HeroStateAttention, InfoBarMessageType.Warning, false);
-
         if (IsJobActive)
             return (Translator.SemanticIndex_HeroStateIndexing, InfoBarMessageType.Information, false);
+
+        if (IsSortingNoticeVisible)
+            return (Translator.MailSorting_HeroPaused, InfoBarMessageType.Warning, false);
 
         if (IsCalculatingPlan)
             return (Translator.SemanticIndex_PlanCalculating, InfoBarMessageType.Information, true);
@@ -1560,7 +1273,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             return (Translator.SemanticIndex_DeviceEmptyTitle, InfoBarMessageType.Information, false);
 
         return EstimatedMissingMessageCount > 0
-            ? (string.Format(Translator.SemanticIndex_HeroStatePending, EstimatedMissingMessageCount), InfoBarMessageType.Warning, false)
+            ? (string.Format(Translator.IsSingular(EstimatedMissingMessageCount) ? Translator.SemanticIndex_HeroStatePending_Singular : Translator.SemanticIndex_HeroStatePending, EstimatedMissingMessageCount), InfoBarMessageType.Warning, false)
             : (Translator.SemanticIndex_HeroStateUpToDate, InfoBarMessageType.Success, false);
     }
 
@@ -1568,33 +1281,8 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
         => IndexedMessageCountDetail = IsJobActive
             ? string.Empty
             : IndexedMessageCount > 0
-                ? string.Format(Translator.SemanticIndex_IndexedCount, IndexedMessageCount)
+                ? string.Format(Translator.IsSingular(IndexedMessageCount) ? Translator.SemanticIndex_IndexedCount_Singular : Translator.SemanticIndex_IndexedCount, IndexedMessageCount)
                 : Translator.SemanticIndex_NoIndexedMessages;
-
-    /// <summary>
-    /// The period usage endpoint is account wide and unrelated to this mailbox's index,
-    /// so a failure only hides the quota tile instead of failing the page.
-    /// </summary>
-    private async Task RefreshQuotaAsync()
-    {
-        try
-        {
-            var response = await _apiClient.GetAiUsageAsync().ConfigureAwait(false);
-            var usage = response?.IsSuccess == true ? response.Result : null;
-            await ExecuteUIThread(() =>
-            {
-                ApplyQuota(usage);
-            });
-        }
-        catch
-        {
-            await ExecuteUIThread(() =>
-            {
-                IsQuotaAvailable = false;
-                QuotaSummary = Translator.Intelligence_QuotaUnavailable;
-            });
-        }
-    }
 
     /// <summary>
     /// Re-reads the processed message count from the local intelligence store after an operation
@@ -1658,10 +1346,7 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
             StatusType = InfoBarMessageType.Information;
         }
         if (value)
-        {
             HasError = false;
-            IsConsentActionVisible = false;
-        }
         RefreshHeroState();
     });
 
@@ -1669,49 +1354,10 @@ public partial class WinoIntelligenceManagementPageViewModel : MailBaseViewModel
 
     private void ApplyErrorStatus(string? error)
     {
-        var isConsentRequired = error is WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode or WinoAccountApiErrorTranslator.IntelligenceConsentVersionOutdatedCode ||
-                                string.Equals(error, Translator.WinoAccount_IntelligenceConsentNotGranted, StringComparison.Ordinal);
         HasError = true;
-        IsConsentActionVisible = isConsentRequired;
-        StatusMessage = string.IsNullOrWhiteSpace(error)
-            ? Translator.SemanticIndex_NotReady
-            : WinoAccountApiErrorTranslator.Translate(error);
+        StatusMessage = string.IsNullOrWhiteSpace(error) ? Translator.SemanticIndex_NotReady : error;
         StatusType = InfoBarMessageType.Error;
         RefreshHeroState();
     }
 
-    private async Task<bool> LoadAccountConsentAsync()
-    {
-        var consent = await _apiClient.GetIntelligenceConsentAsync().ConfigureAwait(false);
-
-        // The mailbox id is whatever account synchronization already established. There is
-        // no separate intelligence mailbox registry to query.
-        var state = await _coordinator.GetStateAsync(Account.Id).ConfigureAwait(false);
-        var current = consent.Status == ConsentStatuses.Active && consent.AcceptedPolicyVersion == consent.CurrentPolicyVersion;
-        await ExecuteUIThread(() =>
-        {
-            SemanticMailboxId = state.MailboxId;
-            HasAccountConsent = current;
-        });
-        return current;
-    }
-
-    private static string FormatDuration(TimeSpan duration)
-        => duration.TotalMinutes >= 1
-            ? string.Format(Translator.SemanticIndex_DurationMinutes, Math.Ceiling(duration.TotalMinutes))
-            : string.Format(Translator.SemanticIndex_DurationSeconds, Math.Ceiling(duration.TotalSeconds));
-
-    private static string FormatStorageSize(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB"];
-        var value = Math.Max(0, bytes);
-        var unit = 0;
-        var display = (double)value;
-        while (display >= 1024 && unit < units.Length - 1)
-        {
-            display /= 1024;
-            unit++;
-        }
-        return $"{display:0.##} {units[unit]}";
-    }
 }

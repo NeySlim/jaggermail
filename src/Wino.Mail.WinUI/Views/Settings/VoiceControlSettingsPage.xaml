@@ -23,6 +23,19 @@
 
     <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
 
+        <!--  Which provider gets the requests, or why the assistant is off; shown also while it is off, and leads to where the provider is chosen.  -->
+        <coreControls:WinoSettingsCard
+            AutomationProperties.AutomationId="VoiceControlSettingsProviderCard"
+            AutomationProperties.LiveSetting="Polite"
+            Command="{x:Bind ViewModel.OpenAssistantProviderCommand}"
+            Description="{x:Bind ViewModel.AssistantStatusText, Mode=OneWay}"
+            Header="{x:Bind domain:Translator.Assistant_ProviderTitle, Mode=OneTime}"
+            IsClickEnabled="True">
+            <controls:SettingsCard.HeaderIcon>
+                <coreControls:WinoFontIcon Icon="Sparkle" />
+            </controls:SettingsCard.HeaderIcon>
+        </coreControls:WinoSettingsCard>
+
         <StackPanel
             AutomationProperties.AutomationId="VoiceControlSettingsAvailablePanel"
             Spacing="{StaticResource SettingsCardSpacing}"
@@ -59,7 +72,8 @@
                     <controls:SettingsCard
                         AutomationProperties.AutomationId="VoiceControlSettingsHotKeyCard"
                         Description="{x:Bind domain:Translator.VoiceControlSettings_HotKey_Description, Mode=OneTime}"
-                        Header="{x:Bind domain:Translator.VoiceControlSettings_HotKey_Title, Mode=OneTime}">
+                        Header="{x:Bind domain:Translator.VoiceControlSettings_HotKey_Title, Mode=OneTime}"
+                        Visibility="{x:Bind ViewModel.IsVoiceInputVisible, Mode=OneTime}">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <hotKey:WinoHotKeyInput
                                 x:Name="HotKeyInput"
@@ -116,7 +130,8 @@
                 AutomationProperties.AutomationId="VoiceControlSettingsMicrophoneCard"
                 Description="{x:Bind domain:Translator.VoiceControlSettings_Microphone_Description, Mode=OneTime}"
                 Header="{x:Bind domain:Translator.VoiceControlSettings_Microphone_Title, Mode=OneTime}"
-                IsEnabled="{x:Bind ViewModel.IsVoiceControlEnabled, Mode=OneWay}">
+                IsEnabled="{x:Bind ViewModel.IsVoiceControlEnabled, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsVoiceInputVisible, Mode=OneTime}">
                 <controls:SettingsCard.HeaderIcon>
                     <coreControls:WinoFontIcon Icon="Microphone" />
                 </controls:SettingsCard.HeaderIcon>
@@ -167,7 +182,8 @@
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.HasMicrophoneProblem, Mode=OneWay}"
                 Message="{x:Bind ViewModel.MicrophoneProblemMessage, Mode=OneWay}"
-                Severity="Warning">
+                Severity="Warning"
+                Visibility="{x:Bind ViewModel.IsVoiceInputVisible, Mode=OneTime}">
                 <InfoBar.ActionButton>
                     <HyperlinkButton
                         AutomationProperties.AutomationId="VoiceControlSettingsOpenPrivacySettings"
@@ -277,20 +293,6 @@
                     <coreControls:WinoFontIcon Icon="Lightbulb" />
                 </controls:SettingsCard.HeaderIcon>
             </coreControls:WinoSettingsCard>
-
-            <controls:SettingsCard
-                AutomationProperties.AutomationId="VoiceControlSettingsAutoConfirmCard"
-                Description="{x:Bind domain:Translator.VoiceControlSettings_AutoConfirm_Description, Mode=OneTime}"
-                Header="{x:Bind domain:Translator.VoiceControlSettings_AutoConfirm_Title, Mode=OneTime}"
-                IsEnabled="{x:Bind ViewModel.IsVoiceControlEnabled, Mode=OneWay}">
-                <controls:SettingsCard.HeaderIcon>
-                    <coreControls:WinoFontIcon Icon="Shield" />
-                </controls:SettingsCard.HeaderIcon>
-                <ToggleSwitch
-                    AutomationProperties.AutomationId="VoiceControlSettingsAutoConfirmToggle"
-                    AutomationProperties.Name="{x:Bind domain:Translator.VoiceControlSettings_AutoConfirm_Title, Mode=OneTime}"
-                    IsOn="{x:Bind ViewModel.IsAutoConfirmEnabled, Mode=TwoWay}" />
-            </controls:SettingsCard>
         </StackPanel>
     </StackPanel>
 </viewsAbstract:VoiceControlSettingsPageAbstract>

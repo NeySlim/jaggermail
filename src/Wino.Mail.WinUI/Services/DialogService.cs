@@ -41,19 +41,13 @@ namespace Wino.Mail.WinUI.Services;
 
 public class DialogService : DialogServiceBase, IMailDialogService, IWinoDialogService, IRecipient<SemanticIndexingCompleted>
 {
-    private readonly IWinoAccountProfileService _winoAccountProfileService;
-    private readonly IWinoAccountExternalSignInService _winoAccountExternalSignInService;
     private readonly IAppLockService _appLockService;
 
     public DialogService(INewThemeService themeService,
                          IConfigurationService configurationService,
                          IApplicationResourceManager<ResourceDictionary> applicationResourceManager,
-                         IWinoAccountProfileService winoAccountProfileService,
-                         IWinoAccountExternalSignInService winoAccountExternalSignInService,
                          IAppLockService appLockService) : base(themeService, configurationService, applicationResourceManager)
     {
-        _winoAccountProfileService = winoAccountProfileService;
-        _winoAccountExternalSignInService = winoAccountExternalSignInService;
         _appLockService = appLockService;
         WeakReferenceMessenger.Default.Register(this);
     }
@@ -62,7 +56,7 @@ public class DialogService : DialogServiceBase, IMailDialogService, IWinoDialogS
         => InfoBarMessage(
             Translator.SemanticIndex_CompletedNotificationTitle,
             string.Format(
-                Translator.SemanticIndex_CompletedNotificationMessage,
+                Translator.IsSingular(message.IndexedMessageCount) ? Translator.SemanticIndex_CompletedNotificationMessage_Singular : Translator.SemanticIndex_CompletedNotificationMessage,
                 message.IndexedMessageCount,
                 message.AccountAddress),
             InfoBarMessageType.Success);
@@ -507,135 +501,9 @@ public class DialogService : DialogServiceBase, IMailDialogService, IWinoDialogS
         return dialog.Result;
     }
 
-    public async Task<WinoAccount?> ShowWinoAccountRegistrationDialogAsync()
+    public async Task<string?> ShowBackupPassphraseDialogAsync(BackupPassphraseRequest request)
     {
-        var dialog = new WinoAccountRegistrationDialog(_winoAccountProfileService, _winoAccountExternalSignInService)
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        await HandleDialogPresentationAsync(dialog);
-
-        // Sign in with Microsoft, Google or Apple ends signed in; the e-mail form ends with a confirmation mail.
-        if (dialog.Result != null)
-            return dialog.Result;
-
-        if (!string.IsNullOrWhiteSpace(dialog.ConfirmationEmailAddress))
-        {
-            await ShowMessageAsync(
-                string.Format(Translator.WinoAccount_EmailConfirmationSentDialog_Message, dialog.ConfirmationEmailAddress),
-                Translator.WinoAccount_EmailConfirmationSentDialog_Title);
-        }
-
-        return null;
-    }
-
-    public async Task<WinoAccount?> ShowWinoAccountLoginDialogAsync()
-    {
-        var dialog = new WinoAccountLoginDialog(_winoAccountProfileService, _winoAccountExternalSignInService)
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        var result = await HandleDialogPresentationAsync(dialog);
-
-        if (dialog.EmailConfirmationRequiredDetails != null && !string.IsNullOrWhiteSpace(dialog.PendingConfirmationEmailAddress))
-        {
-            var confirmationDialog = new WinoAccountEmailConfirmationRequiredDialog(
-                _winoAccountProfileService,
-                dialog.PendingConfirmationEmailAddress,
-                dialog.EmailConfirmationRequiredDetails)
-            {
-                RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-            };
-
-            await HandleDialogPresentationAsync(confirmationDialog);
-
-            if (confirmationDialog.ResendSucceeded)
-            {
-                await ShowMessageAsync(
-                    string.Format(Translator.WinoAccount_EmailConfirmationResentDialog_Message, dialog.PendingConfirmationEmailAddress),
-                    Translator.WinoAccount_EmailConfirmationResentDialog_Title);
-            }
-
-            return null;
-        }
-
-        if (!string.IsNullOrWhiteSpace(dialog.PasswordResetEmailAddress))
-        {
-            await ShowMessageAsync(
-                string.Format(Translator.WinoAccount_ForgotPasswordDialog_SuccessMessage, dialog.PasswordResetEmailAddress),
-                Translator.WinoAccount_ForgotPasswordDialog_SuccessTitle);
-
-            return null;
-        }
-
-        return dialog.Result;
-    }
-
-    public async Task<bool> ShowWinoAccountExportDialogAsync()
-    {
-        var dialog = new WinoAccountSyncExportDialog
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        return await HandleDialogPresentationAsync(dialog) == ContentDialogResult.Primary;
-    }
-
-    public async Task<string?> ShowWinoAccountSyncSecretDialogAsync(SyncSnapshotSecretRequest request)
-    {
-        var dialog = new WinoAccountSyncSecretDialog(request)
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        await HandleDialogPresentationAsync(dialog);
-
-        return dialog.Result;
-    }
-
-    public Task<UnlimitedAccountsPurchaseChannel?> ShowUnlimitedAccountsPurchaseChannelDialogAsync()
-        => ShowPurchaseChannelDialogAsync(WinoAddOnProductType.PLUS);
-
-    public async Task<WinoAddOnProductType?> ShowAccountLimitDialogAsync()
-    {
-        var dialog = new AccountLimitDialog
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        return await HandleDialogPresentationAsync(dialog) switch
-        {
-            ContentDialogResult.Primary => WinoAddOnProductType.PLUS,
-            ContentDialogResult.Secondary => WinoAddOnProductType.PRO,
-            _ => null
-        };
-    }
-
-    public async Task<WinoAddOnProductType?> ShowUpgradeDialogAsync(WinoUpgradeOffer offer)
-    {
-        var dialog = new UpgradeDialog(offer)
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        await HandleDialogPresentationAsync(dialog);
-
-        return dialog.Result;
-    }
-
-    public async Task<UnlimitedAccountsPurchaseChannel?> ShowPurchaseChannelDialogAsync(WinoAddOnProductType productType)
-    {
-        var isWinoAccountAvailable = await _winoAccountProfileService.HasSignedInAccountAsync();
-        var productName = productType switch
-        {
-            WinoAddOnProductType.PRO => Translator.WinoAddOn_PRO_Name,
-            WinoAddOnProductType.PLUS_UPGRADE => Translator.WinoAddOn_PLUS_UPGRADE_Name,
-            _ => Translator.WinoAddOn_PLUS_Name
-        };
-
-        var dialog = new UnlimitedAccountsPurchaseChannelDialog(isWinoAccountAvailable, productName)
+        var dialog = new BackupPassphraseDialog(request)
         {
             RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
         };
@@ -751,40 +619,6 @@ public class DialogService : DialogServiceBase, IMailDialogService, IWinoDialogS
         await HandleDialogPresentationAsync(dialog);
 
         return dialog.Result;
-    }
-
-    public async Task ShowWinoAssistantDemoAsync()
-    {
-        var dialog = new WinoAssistantDemoDialog()
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        await HandleDialogPresentationAsync(dialog);
-    }
-
-    public async Task<bool> ShowIntelligenceConsentPolicyDialogAsync(Uri? policyUri, Func<Task<bool>> acceptAsync)
-    {
-        var dialog = new IntelligenceConsentPolicyDialog(policyUri, acceptAsync)
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        await HandleDialogPresentationAsync(dialog);
-
-        return dialog.IsAccepted;
-    }
-
-    public async Task<bool> ShowRelayPolicyDialogAsync(Uri policyUri, Func<Task<bool>> acceptAsync)
-    {
-        var dialog = new RelayPolicyDialog(policyUri, acceptAsync)
-        {
-            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
-        };
-
-        await HandleDialogPresentationAsync(dialog);
-
-        return dialog.IsAccepted;
     }
 
     public ExternalBrowserAuthenticationDialog? OpenExternalBrowserAuthenticationDialog(ExternalBrowserAuthenticationRequest request, Action cancelRequested)

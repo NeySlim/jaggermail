@@ -4972,11 +4972,7 @@ IAuthenticator authenticator,
                 if (matchedEvent == null || string.IsNullOrWhiteSpace(matchedEvent.Id))
                     continue;
 
-                var fullEvent = await _graphClient.Me.Calendars[calendar.RemoteCalendarId].Events[matchedEvent.Id]
-                    .GetAsync(requestConfiguration =>
-                    {
-                        requestConfiguration.QueryParameters.Expand = ["attachments($select=id,name,contentType,size,isInline)"];
-                    }, cancellationToken: cancellationToken)
+                var fullEvent = await GetCalendarEventWithAttachmentsAsync(calendar.RemoteCalendarId, matchedEvent.Id, cancellationToken)
                     .ConfigureAwait(false);
 
                 if (fullEvent == null)
@@ -5010,6 +5006,104 @@ IAuthenticator authenticator,
                 _logger.Warning(ex, "Failed to map Outlook calendar invitation mail {MailCopyId} for calendar {CalendarId}", mailCopy.Id, calendar.Id);
             }
         }
+    }
+
+    /// <summary>
+    /// The event with the metadata of its attachments, not their content. Null when the answer cannot be read: for
+    /// some events Microsoft Graph returns JSON that stops before its end, with or without the attachments. The shape
+    /// of such an answer goes to the log, without its values.
+    /// </summary>
+    private async Task<Event> GetCalendarEventWithAttachmentsAsync(string remoteCalendarId, string remoteEventId, CancellationToken cancellationToken)
+    {
+        var eventRequest = _graphClient.Me.Calendars[remoteCalendarId].Events[remoteEventId];
+
+        try
+        {
+            return await eventRequest
+                .GetAsync(requestConfiguration =>
+                {
+                    requestConfiguration.QueryParameters.Expand = ["attachments($select=id,name,contentType,size,isInline)"];
+                }, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (System.Text.Json.JsonException exception)
+        {
+            var shape = await DescribeUnreadableAnswerAsync(eventRequest.ToGetRequestInformation(), cancellationToken).ConfigureAwait(false);
+            _logger.Debug("The answer for event {Id} could not be read ({Reason}). Its shape: {Shape}", remoteEventId, exception.Message, shape);
+
+            return null;
+        }
+    }
+
+    private async Task<string> DescribeUnreadableAnswerAsync(RequestInformation requestInformation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await _graphClient.RequestAdapter
+                .SendPrimitiveAsync<Stream>(requestInformation, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+
+            if (stream == null)
+                return "no content";
+
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+
+            return DescribeJsonShape(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return $"the second read failed with {exception.GetType().Name}";
+        }
+    }
+
+    /// <summary>
+    /// How far the JSON can be read and what surrounds the place where it stops: sizes, the last property names and
+    /// the end of the text with every letter and digit masked, so no value of the event reaches the log.
+    /// </summary>
+    private static string DescribeJsonShape(ReadOnlySpan<byte> utf8)
+    {
+        var names = new List<string>();
+        var reader = new System.Text.Json.Utf8JsonReader(utf8, isFinalBlock: false, state: default);
+        var isInvalid = false;
+
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.TokenType == System.Text.Json.JsonTokenType.PropertyName)
+                    names.Add(reader.GetString());
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            isInvalid = true;
+        }
+
+        var nonAscii = 0;
+        foreach (var value in utf8)
+        {
+            if (value >= 0x80)
+                nonAscii++;
+        }
+
+        var tail = utf8[Math.Max(0, utf8.Length - 80)..];
+        var masked = new StringBuilder(tail.Length);
+        foreach (var value in tail)
+        {
+            masked.Append(value switch
+            {
+                >= 0x80 => '?',
+                >= (byte)'0' and <= (byte)'9' => '0',
+                >= (byte)'a' and <= (byte)'z' => 'a',
+                >= (byte)'A' and <= (byte)'Z' => 'A',
+                < 0x20 => '^',
+                _ => (char)value
+            });
+        }
+
+        return $"{utf8.Length} bytes, {utf8.Length - (int)reader.BytesConsumed} not parsed, {nonAscii} non-ASCII, depth {reader.CurrentDepth}, " +
+               $"last token {reader.TokenType}{(isInvalid ? " (invalid)" : string.Empty)}, last properties [{string.Join(", ", names.Skip(Math.Max(0, names.Count - 8)))}], end [{masked}]";
     }
 
     protected override async Task<CalendarSynchronizationResult> SynchronizeCalendarEventsInternalAsync(CalendarSynchronizationOptions options, CancellationToken cancellationToken = default)
@@ -5132,13 +5226,11 @@ IAuthenticator authenticator,
 
                     try
                     {
-                        Event fullEvent = await _graphClient.Me.Calendars[calendar.RemoteCalendarId].Events[item.Id]
-                            .GetAsync(requestConfiguration =>
-                            {
-                                // Expand attachments but only get metadata, not the full content
-                                requestConfiguration.QueryParameters.Expand = new[] { "attachments($select=id,name,contentType,size,isInline)" };
-                            }, cancellationToken: cancellationToken).ConfigureAwait(false);
-                        await _outlookChangeProcessor.ManageCalendarEventAsync(fullEvent, calendar, Account).ConfigureAwait(false);
+                        Event fullEvent = await GetCalendarEventWithAttachmentsAsync(calendar.RemoteCalendarId, item.Id, cancellationToken)
+                            .ConfigureAwait(false);
+
+                        // The calendar view already gave this event whole; only the metadata of its attachments is missing.
+                        await _outlookChangeProcessor.ManageCalendarEventAsync(fullEvent ?? item, calendar, Account).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
                     {

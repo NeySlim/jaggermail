@@ -12,8 +12,6 @@ public interface IPlatformCapabilities
     bool Tray { get; }
     bool GlobalHotkeys { get; }
     bool GeneralActivation { get; }
-    bool MicrosoftStore { get; }
-    bool AppleAppStore { get; }
 
     /// <summary>The app handles configurable hardware keyboard shortcuts (the Keyboard shortcuts settings page).</summary>
     bool KeyboardShortcuts { get; }
@@ -23,15 +21,6 @@ public interface IPlatformCapabilities
     /// import a snapshot file.
     /// </summary>
     bool FileBackup { get; }
-
-    /// <summary>
-    /// The app sells add-ons here (a store, or Wino Account checkout). False on Android v1, which has no Play Billing:
-    /// purchase entry points are hidden and the account limit is only explained.
-    /// </summary>
-    bool Purchases { get; }
-
-    /// <summary>The platform can receive relay pushes (APNs). Live notifications follow the app-wide sync method on desktop and are always on when mobile.</summary>
-    bool RemoteNotifications { get; }
 
     /// <summary>Each app mode has its own taskbar entry, so the window's taskbar identity can follow the mode (Windows).</summary>
     bool AppModeTaskbarIdentity { get; }

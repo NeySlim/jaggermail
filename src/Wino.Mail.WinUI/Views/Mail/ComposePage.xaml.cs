@@ -55,7 +55,7 @@ namespace Wino.Mail.WinUI.Views.Mail;
 public sealed partial class ComposePage : ComposePageAbstract,
     IPopoutClient,
     IRecipient<ApplicationThemeChanged>,
-    IRecipient<WinoIntelligenceAccessChanged>
+    IRecipient<IntelligenceAccessChanged>
 {
     private const int InitialFocusRetryCount = 3;
     private EngineMailEditorSession EditorSession => ComposeEditor.Session;
@@ -1345,7 +1345,7 @@ public sealed partial class ComposePage : ComposePageAbstract,
         base.RegisterRecipients();
 
         WeakReferenceMessenger.Default.Register<ApplicationThemeChanged>(this);
-        WeakReferenceMessenger.Default.Register<WinoIntelligenceAccessChanged>(this);
+        WeakReferenceMessenger.Default.Register<IntelligenceAccessChanged>(this);
     }
 
     protected override void UnregisterRecipients()
@@ -1353,10 +1353,10 @@ public sealed partial class ComposePage : ComposePageAbstract,
         base.UnregisterRecipients();
 
         WeakReferenceMessenger.Default.Unregister<ApplicationThemeChanged>(this);
-        WeakReferenceMessenger.Default.Unregister<WinoIntelligenceAccessChanged>(this);
+        WeakReferenceMessenger.Default.Unregister<IntelligenceAccessChanged>(this);
     }
 
-    public void Receive(WinoIntelligenceAccessChanged message)
+    public void Receive(IntelligenceAccessChanged message)
         => DispatcherQueue.TryEnqueue(() =>
         {
             Bindings.Update();

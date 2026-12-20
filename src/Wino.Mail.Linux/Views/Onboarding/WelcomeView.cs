@@ -11,7 +11,7 @@ namespace Wino.Mail.Linux.Views.Onboarding;
 
 /// <summary>
 /// The first-run page (Windows WelcomePageV2): app mark, title and description, Get started right below them, then
-/// one wrapping row of links to restore a Wino Account or a backup file or to import accounts from other mail clients,
+/// one wrapping row of links to restore a backup file or to import accounts from other mail clients,
 /// and the import status. Get started opens the address-first setup in the same window; a finished import or a
 /// created account replaces this page with the shell.
 /// </summary>
@@ -52,7 +52,6 @@ internal sealed class WelcomeView : WinoView<WelcomePageV2ViewModel>
         links.SetLineSpacing(0);
         links.SetHalign(Gtk.Align.Center);
         links.SetAlign(0.5f);
-        links.Append(Link(Translator.WelcomeWindow_RestoreLinkWinoAccount, Translator.WelcomeWindow_ImportFromWinoAccount, Gated(vm.ImportFromWinoAccountCommand)));
         links.Append(Link(Translator.WelcomeWindow_BackupFileLink, Translator.WelcomeWindow_ImportFromJsonFile, Gated(vm.ImportFromJsonCommand)));
         links.Append(Link(Translator.WelcomeWindow_RestoreLinkOtherClients, Translator.MailClientImport_Title, Gated(vm.ImportFromOtherMailClientsCommand)));
 

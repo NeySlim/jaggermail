@@ -33,7 +33,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
     IRecipient<AccountCreatedMessage>,
     IRecipient<AccountRemovedMessage>,
     IRecipient<AccountUpdatedMessage>,
-    IRecipient<WinoIntelligenceEntitlementChanged>,
+    IRecipient<IntelligenceAccessChanged>,
     IInnerNavigationHost,
     ITitleBarSearchHost
 {
@@ -44,12 +44,12 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
     public SettingsPage()
     {
         InitializeComponent();
-        EntitlementService = WinoApplication.Current.Services.GetRequiredService<IWinoAccountIntelligenceSnapshotService>();
+        IntelligenceAccess = WinoApplication.Current.Services.GetRequiredService<IIntelligenceAccessService>();
     }
 
-    private IWinoAccountIntelligenceSnapshotService EntitlementService { get; }
+    private IIntelligenceAccessService IntelligenceAccess { get; }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
 
@@ -61,8 +61,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
         var initialPage = activationContext?.TargetPage
                           ?? e.Parameter as WinoPage?
                           ?? WinoPage.SettingOptionsPage;
-        await EntitlementService.GetEntitlementAsync();
-        if (IsIntelligenceSubPage(initialPage) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
+        if (!CanOpen(initialPage))
             initialPage = WinoPage.WinoIntelligencePage;
         NavigateToRootPage(initialPage, activationContext?.PageParameter);
     }
@@ -84,13 +83,6 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
         if (manageAccountsEntry != null)
         {
             manageAccountsEntry.Title = Translator.SettingsManageAccountSettings_Title;
-        }
-
-        var winoAccountEntry = PageHistory.FirstOrDefault(a => a.Request.PageType == WinoPage.WinoAccountManagementPage);
-
-        if (winoAccountEntry != null)
-        {
-            winoAccountEntry.Title = Translator.WinoAccount_SettingsSection_Title;
         }
 
         var intelligenceEntry = PageHistory.FirstOrDefault(a => a.Request.PageType == WinoPage.WinoIntelligencePage);
@@ -134,7 +126,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
         WeakReferenceMessenger.Default.Register<AccountCreatedMessage>(this);
         WeakReferenceMessenger.Default.Register<AccountRemovedMessage>(this);
         WeakReferenceMessenger.Default.Register<AccountUpdatedMessage>(this);
-        WeakReferenceMessenger.Default.Register<WinoIntelligenceEntitlementChanged>(this);
+        WeakReferenceMessenger.Default.Register<IntelligenceAccessChanged>(this);
     }
 
     protected override void UnregisterRecipients()
@@ -148,7 +140,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
         WeakReferenceMessenger.Default.Unregister<AccountCreatedMessage>(this);
         WeakReferenceMessenger.Default.Unregister<AccountRemovedMessage>(this);
         WeakReferenceMessenger.Default.Unregister<AccountUpdatedMessage>(this);
-        WeakReferenceMessenger.Default.Unregister<WinoIntelligenceEntitlementChanged>(this);
+        WeakReferenceMessenger.Default.Unregister<IntelligenceAccessChanged>(this);
     }
 
     void IRecipient<BreadcrumbNavigationRequested>.Receive(BreadcrumbNavigationRequested message)
@@ -214,7 +206,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
 
     public void Receive(SettingsRootNavigationRequested message)
     {
-        if (IsIntelligenceSubPage(message.PageType) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
+        if (!CanOpen(message.PageType))
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);
             return;
@@ -254,9 +246,9 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
         }
     }
 
-    public void Receive(WinoIntelligenceEntitlementChanged message)
+    public void Receive(IntelligenceAccessChanged message)
     {
-        if (message.Entitlement.CanAccessSurfaces)
+        if (message.Available.HasFlag(IntelligenceFeatures.Classification))
             return;
 
         DispatcherQueue.TryEnqueue(() =>
@@ -308,7 +300,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
 
     private void NavigateBreadcrumb(BreadcrumbNavigationRequested message)
     {
-        if (IsIntelligenceSubPage(message.PageType) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
+        if (!CanOpen(message.PageType))
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);
             return;
@@ -324,7 +316,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
 
     private void NavigateToRootPage(WinoPage targetPage, object? pageParameter = null)
     {
-        if (IsIntelligenceSubPage(targetPage) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
+        if (!CanOpen(targetPage))
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);
             return;
@@ -372,13 +364,16 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
             or WinoPage.IntelligenceCoveragePage
             or WinoPage.MailClassificationPage;
 
+    private bool CanOpen(WinoPage page)
+        => !IsIntelligenceSubPage(page) || IntelligenceAccess.IsAvailable(IntelligenceFeatures.Classification);
+
     private void NavigateToRoute(SettingsNavigationRoute route)
     {
         if (route.Steps.Count == 0)
             return;
 
         var destination = route.Destination;
-        if (IsIntelligenceSubPage(destination.PageType) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
+        if (!CanOpen(destination.PageType))
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);
             return;

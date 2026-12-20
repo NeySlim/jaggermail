@@ -1401,7 +1401,7 @@
             <!--
                 No Mail Selected Message. The layout states own the wrapper's Visibility; the
                 custom theme binding stays on the inner panel so Bindings.Update() (for example
-                after an async entitlement refresh) can't undo the state.
+                after an async intelligence access refresh) can't undo the state.
             -->
             <Grid x:Name="NoMailSelectedPanel">
                 <StackPanel

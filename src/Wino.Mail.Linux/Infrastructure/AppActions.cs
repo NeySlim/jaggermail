@@ -5,9 +5,9 @@ using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Messaging.UI;
 using Wino.Mail.Controls.Core.VoiceBubble;
-using Wino.Mail.Linux.Infrastructure.Updates;
 using Wino.Mail.Linux.Infrastructure.Voice;
 using Wino.Mail.Linux.Views;
+using Wino.Mail.ViewModels.Voice;
 using Wino.Platform.Linux;
 
 namespace Wino.Mail.Linux.Infrastructure;
@@ -19,7 +19,7 @@ namespace Wino.Mail.Linux.Infrastructure;
 /// </summary>
 internal static class AppActions
 {
-    public const string ApplicationName = "Wino Mail";
+    public const string ApplicationName = ForkBranding.Mail;
 
     public const string Preferences = "preferences";
     public const string Shortcuts = "shortcuts";
@@ -32,8 +32,6 @@ internal static class AppActions
     public const string Search = "search";
     public const string Briefing = "briefing";
     public const string Agenda = "agenda";
-    public const string Account = "account";
-    public const string CheckForUpdates = "check-updates";
     public const string AssistantVoice = "assistant-voice";
     public const string AssistantText = "assistant-text";
     public const string CommandPalette = "command-palette";
@@ -42,15 +40,11 @@ internal static class AppActions
 
     public static string Detailed(string name) => "app." + name;
 
-    /// <summary>Whether this copy came from a package with an update channel; a development build has no update check.</summary>
-    public static bool HasUpdates => LinuxDistribution.Current.IsPackaged && LinuxUpdateService.Kind is not null;
-
     public static void Register(Adw.Application application, Func<IServiceProvider?> services, Func<MainWindow?> window, Action quit)
     {
         Add(application, window, Preferences, () => OpenPreferences(services()));
         Add(application, window, Shortcuts, static () => { });
         Add(application, window, WhatsNew, () => Shell(services())?.HandleAction(WhatsNew));
-        Add(application, window, CheckForUpdates, () => _ = services()?.GetService<LinuxUpdatePresenter>()?.CheckNowAsync());
         Add(application, window, About, () => ShowAbout(services(), window()));
         Add(application, window, Quit, quit);
         Add(application, window, LinuxKeymap.CloseWindow, () => CloseActiveWindow(application));
@@ -66,8 +60,10 @@ internal static class AppActions
             if (window()?.Window is { IsActive: true }) Shell(services())?.HandleAction(Search);
         });
         // The assistant keys act in every Wino window, the bubble's included, where a second press sends or closes it;
-        // LinuxVoiceCoordinator enables them while Wino Assistant runs and voice control is on.
-        AddUnguarded(application, AssistantVoice, () => services()?.GetService<LinuxVoiceCoordinator>()?.PressShortcut(VoiceBubbleInputMode.Voice));
+        // LinuxVoiceCoordinator enables them while Wino Assistant runs and voice control is on. The voice key exists only
+        // while requests can be spoken on this device.
+        if (AssistantDictation.IsAvailable)
+            AddUnguarded(application, AssistantVoice, () => services()?.GetService<LinuxVoiceCoordinator>()?.PressShortcut(VoiceBubbleInputMode.Voice));
         AddUnguarded(application, AssistantText, () => services()?.GetService<LinuxVoiceCoordinator>()?.PressShortcut(VoiceBubbleInputMode.Text));
         // The palette window is not an application window, so its own key handler closes it with the same keys.
         AddUnguarded(application, CommandPalette, () =>
@@ -75,7 +71,7 @@ internal static class AppActions
             if (window()?.Window is { IsActive: true }) services()?.GetService<IMessenger>()?.Send(new CommandPaletteToggleRequested());
             else Serilog.Log.Debug("The command palette shortcut was ignored: the main window is not active.");
         });
-        foreach (var name in new[] { ToggleSidebar, Synchronize, Back, Briefing, Agenda, Account })
+        foreach (var name in new[] { ToggleSidebar, Synchronize, Back, Briefing, Agenda })
         {
             Add(application, window, name, () => Shell(services())?.HandleAction(name));
         }
@@ -88,7 +84,6 @@ internal static class AppActions
 
         SetEnabled(application, Shortcuts, false);
         SetEnabled(application, WhatsNew, false);
-        SetEnabled(application, CheckForUpdates, HasUpdates);
         SetEnabled(application, AssistantVoice, false);
         SetEnabled(application, AssistantText, false);
         SetEnabled(application, CommandPalette, false);
@@ -167,7 +162,6 @@ internal static class AppActions
         dialog.SetApplicationName(ApplicationName);
         if (services?.GetService<IAppMetadataService>() is { } metadata)
             dialog.SetVersion(MarketingVersion(metadata.AppVersion) + (LinuxDistribution.Current.IsBeta ? " (Beta)" : string.Empty));
-        dialog.SetWebsite(AppUrls.Website);
         dialog.SetIssueUrl(AppUrls.GitHub.TrimEnd('/') + "/issues");
         dialog.SetDeveloperName(DeveloperName);
         dialog.Present(window?.Window);

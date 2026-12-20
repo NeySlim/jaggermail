@@ -6,14 +6,17 @@
     <Platforms>x64;arm64</Platforms>
     <WinoTargetPlatform>Linux</WinoTargetPlatform>
     <RootNamespace>Wino.Mail.Linux</RootNamespace>
-    <AssemblyName>wino-mail</AssemblyName>
+    <AssemblyName>jaggermail</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Wino.Core.Domain.Translations" />
+  </ItemGroup>
   <!-- The Windows manifest version names every build like the Apple and Android heads (2.2.15.0 becomes 2.2.15).
-       No prerelease suffix: the update check and What's New parse a plain a.b.c. -->
+       No prerelease suffix: What's New parses a plain a.b.c. -->
   <PropertyGroup>
     <WinoManifestVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Wino.Mail.WinUI/Package.appxmanifest')), '(?&lt;=&lt;Identity[^&gt;]*\sVersion=")\d+\.\d+\.\d+'))</WinoManifestVersion>
     <Version Condition="'$(Version)' == ''">$(WinoManifestVersion)</Version>
@@ -59,21 +62,21 @@
     <ProjectReference Include="..\Wino.Mail.Search\Wino.Mail.Search.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Resources\app.winomail.Mail.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="Resources\app.winomail.Mail.metainfo.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\branding\jaggermail\linux\app.jaggermail.Mail.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\branding\jaggermail\linux\app.jaggermail.Mail.metainfo.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The app icon is the macOS one (no separate source exists); icons/ is a hicolor theme root that the app adds to its
+  <!-- The fork icon comes from branding/jaggermail/build-artwork.ps1; icons/ is a hicolor theme root that the app adds to its
        icon search path and install-desktop-entry.sh copies to $XDG_DATA_HOME/icons. -->
   <PropertyGroup>
-    <WinoAppIconSet>..\Wino.Mail.MacOS\Assets.xcassets\AppIcon.appiconset</WinoAppIconSet>
+    <WinoAppIconSet>..\..\branding\jaggermail\linux\icons</WinoAppIconSet>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="$(WinoAppIconSet)\icon_16x16.png" Link="icons\hicolor\16x16\apps\app.winomail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(WinoAppIconSet)\icon_32x32.png" Link="icons\hicolor\32x32\apps\app.winomail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(WinoAppIconSet)\icon_32x32@2x.png" Link="icons\hicolor\64x64\apps\app.winomail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(WinoAppIconSet)\icon_128x128.png" Link="icons\hicolor\128x128\apps\app.winomail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(WinoAppIconSet)\icon_256x256.png" Link="icons\hicolor\256x256\apps\app.winomail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(WinoAppIconSet)\icon_512x512.png" Link="icons\hicolor\512x512\apps\app.winomail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\icon_16x16.png" Link="icons\hicolor\16x16\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\icon_32x32.png" Link="icons\hicolor\32x32\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\icon_64x64.png" Link="icons\hicolor\64x64\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\icon_128x128.png" Link="icons\hicolor\128x128\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\icon_256x256.png" Link="icons\hicolor\256x256\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\icon_512x512.png" Link="icons\hicolor\512x512\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- What's New release notes and illustrations, shared with Windows, plus Linux's own pictures in linux\. WhatsNewService reads them beside the assembly. -->
   <ItemGroup>

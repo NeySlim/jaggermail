@@ -1807,6 +1807,12 @@ IGmailChangeProcessor gmailChangeProcessor,
             try
             {
                 var download = await DownloadCalendarEventsAsync(calendar, cancellationToken).ConfigureAwait(false);
+                if (download == null)
+                {
+                    UpdateSyncProgress(totalCalendars, totalCalendars - (i + 1), Translator.SyncAction_SynchronizingCalendarEvents);
+                    continue;
+                }
+
                 var allEvents = download.Events;
 
                 var eventByRemoteId = allEvents
@@ -1904,10 +1910,27 @@ IGmailChangeProcessor gmailChangeProcessor,
         DateTimeOffset WindowStartUtc,
         DateTimeOffset WindowEndUtc);
 
+    /// <summary>
+    /// How long a calendar waits between full downloads once Google has rejected its sync token twice in a row.
+    /// Google does this for some calendars (seen on a public holiday calendar) minutes after issuing the token, and
+    /// every synchronization pass then downloaded and stored the whole calendar again.
+    /// </summary>
+    private static readonly TimeSpan RejectedTokenFullDownloadInterval = TimeSpan.FromHours(1);
+
+    /// <summary>Per calendar, how many sync tokens Google rejected since the last one it accepted.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, int> RejectedCalendarTokens = new();
+
+    /// <summary>Per calendar whose tokens do not hold, the time before which it is not downloaded again.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTimeOffset> NextCalendarFullDownloadUtc = new();
+
+    /// <summary>The changes of the calendar, or null while a calendar whose sync tokens do not hold waits for its next full download.</summary>
     private async Task<CalendarDownloadResult> DownloadCalendarEventsAsync(
         AccountCalendar calendar,
         CancellationToken cancellationToken)
     {
+        if (NextCalendarFullDownloadUtc.TryGetValue(calendar.Id, out var notBeforeUtc) && DateTimeOffset.UtcNow < notBeforeUtc)
+            return null;
+
         // Google keeps the timeMin/timeMax of the initial request attached to the sync token,
         // so the tracked window never moves on its own. Re-anchor with a fresh full download
         // once the window end gets close. Tokens stored before window anchoring re-anchor once.
@@ -1926,7 +1949,15 @@ IGmailChangeProcessor gmailChangeProcessor,
 
         try
         {
-            return await DownloadCalendarEventsAsync(calendar, currentSyncToken, storedWindowEndUtc, cancellationToken).ConfigureAwait(false);
+            var download = await DownloadCalendarEventsAsync(calendar, currentSyncToken, storedWindowEndUtc, cancellationToken).ConfigureAwait(false);
+
+            if (!download.IsFullDownload)
+            {
+                RejectedCalendarTokens.TryRemove(calendar.Id, out _);
+                NextCalendarFullDownloadUtc.TryRemove(calendar.Id, out _);
+            }
+
+            return download;
         }
         catch (GoogleApiException ex) when (
             !string.IsNullOrWhiteSpace(currentSyncToken) &&
@@ -1935,16 +1966,34 @@ IGmailChangeProcessor gmailChangeProcessor,
             // Google invalidates calendar sync tokens independently from OAuth access tokens.
             // Persist the reset before retrying so a cancelled/failed full sync cannot leave the
             // account permanently retrying the rejected token.
-            _logger.Warning(
-                ex,
-                "Calendar sync token expired for {CalendarName} in {Name}. Retrying with a full sync.",
-                calendar.Name,
-                Account.Name);
+            var rejectedInARow = RejectedCalendarTokens.AddOrUpdate(calendar.Id, 1, (_, count) => count + 1);
+            if (rejectedInARow == 1)
+            {
+                _logger.Warning(
+                    ex,
+                    "Calendar sync token expired for {CalendarName} in {Name}. Retrying with a full sync.",
+                    calendar.Name,
+                    Account.Name);
+            }
+            else
+            {
+                _logger.Information(
+                    "Google rejected {Count} sync tokens in a row for {CalendarName} in {Name}. Downloading it in full, then again in {Interval}.",
+                    rejectedInARow,
+                    calendar.Name,
+                    Account.Name,
+                    RejectedTokenFullDownloadInterval);
+            }
 
             calendar.SynchronizationDeltaToken = null;
             await _gmailChangeProcessor.UpdateAccountCalendarAsync(calendar).ConfigureAwait(false);
 
-            return await DownloadCalendarEventsAsync(calendar, null, null, cancellationToken).ConfigureAwait(false);
+            var fullDownload = await DownloadCalendarEventsAsync(calendar, null, null, cancellationToken).ConfigureAwait(false);
+
+            if (rejectedInARow > 1)
+                NextCalendarFullDownloadUtc[calendar.Id] = DateTimeOffset.UtcNow + RejectedTokenFullDownloadInterval;
+
+            return fullDownload;
         }
     }
 

@@ -17,7 +17,7 @@ namespace Wino.Services;
 public sealed class LinkBrowserService : ILinkBrowserService
 {
     // Stored in device-local configuration instead of IPreferencesService, whose properties all sync
-    // through Wino Account and would carry another machine's browser ids here.
+    // through the backup and would carry another machine's browser ids here.
     private const string AllAccountsBrowserIdKey = "LinkBrowserId";
     private const string AllAccountsBrowserProfileIdKey = "LinkBrowserProfileId";
     private const string AllAccountsBrowserNameKey = "LinkBrowserName";

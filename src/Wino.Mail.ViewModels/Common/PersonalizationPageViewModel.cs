@@ -17,6 +17,7 @@ using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Domain.Models.Navigation;
 using Wino.Core.Domain.Models.Personalization;
 using Wino.Core.Domain.Messaging.Client.Navigation;
+using Wino.Core.Domain.Translations;
 using Wino.Mail.ViewModels.Common.Data;
 
 namespace Wino.Mail.ViewModels.Common;
@@ -42,7 +43,7 @@ public partial class PersonalizationPageViewModel : CoreBaseViewModel
         FromName = "Sender Name",
         FromAddress = "sender@wino.mail",
         Subject = "Mail Subject",
-        PreviewText = "Thank you for using Wino Mail. We hope you enjoy the experience.",
+        PreviewText = $"Thank you for using {ForkBranding.Mail}. We hope you enjoy the experience.",
     };
 
     public IMailItemDisplayInformation DemoPreviewMailItemInformation { get; }

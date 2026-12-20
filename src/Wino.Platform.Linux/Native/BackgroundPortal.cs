@@ -44,7 +44,7 @@ internal static class BackgroundPortal
                 var options = GLib.Variant.NewArray(GLib.VariantType.New("{sv}"),
                 [
                     Entry("handle_token", GLib.Variant.NewString(token)),
-                    Entry("reason", GLib.Variant.NewString("Wino Mail checks for new mail and reminders after you sign in.")),
+                    Entry("reason", GLib.Variant.NewString("Jaggermail checks for new mail and reminders after you sign in.")),
                     Entry("autostart", GLib.Variant.NewBoolean(autostart)),
                     Entry("commandline", GLib.Variant.NewStrv(commandLine)),
                     Entry("dbus-activatable", GLib.Variant.NewBoolean(false)),

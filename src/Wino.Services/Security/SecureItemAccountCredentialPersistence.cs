@@ -41,7 +41,6 @@ public sealed class SecureItemAccountCredentialPersistence : IAccountCredentialP
 {
     internal const string Prefix = "wino-keychain:v1:";
     private const string MailPurpose = "mail-passwords";
-    private const string WinoPurpose = "wino-tokens";
 
     private readonly ISecureItemStore _store;
     private readonly AccountCredentialPersistenceOptions _options;
@@ -88,36 +87,8 @@ public sealed class SecureItemAccountCredentialPersistence : IAccountCredentialP
         return Task.CompletedTask;
     }
 
-    public Task<WinoAccount> PrepareWinoAccountForStorageAsync(WinoAccount account, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(account);
-        cancellationToken.ThrowIfCancellationRequested();
-        var stored = account.CloneForCredentialStorage();
-        string?[] secrets = [account.AccessToken, account.RefreshToken];
-        var reference = WriteRevision(account.Id, WinoPurpose, secrets);
-        if (reference is not null)
-        {
-            stored.AccessToken = stored.RefreshToken = reference;
-            _revisions[reference] = secrets;
-        }
-        return Task.FromResult(stored);
-    }
-
-    public Task RestoreWinoAccountSecretsAsync(WinoAccount account, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(account);
-        cancellationToken.ThrowIfCancellationRequested();
-        var secrets = ReadRevision(account.Id, WinoPurpose, [account.AccessToken, account.RefreshToken]);
-        // WinoAccount tokens are non-null (empty when absent); a revision stores an absent token as null.
-        if (secrets is not null) { account.AccessToken = secrets[0] ?? string.Empty; account.RefreshToken = secrets[1] ?? string.Empty; }
-        return Task.CompletedTask;
-    }
-
     public Task DeleteMailAccountSecretsAsync(Guid accountId, CancellationToken cancellationToken = default)
         => DeleteScopeAsync(accountId, MailPurpose, cancellationToken);
-
-    public Task DeleteWinoAccountSecretsAsync(Guid accountId, CancellationToken cancellationToken = default)
-        => DeleteScopeAsync(accountId, WinoPurpose, cancellationToken);
 
     public Task DeleteSupersededSecretsAsync(Guid accountId, string? previousStoredValue, string? currentStoredValue, CancellationToken cancellationToken = default)
     {
@@ -125,14 +96,8 @@ public sealed class SecureItemAccountCredentialPersistence : IAccountCredentialP
         if (string.IsNullOrEmpty(previousStoredValue) || string.Equals(previousStoredValue, currentStoredValue, StringComparison.Ordinal))
             return Task.CompletedTask;
 
-        foreach (var purpose in (string[])[MailPurpose, WinoPurpose])
-        {
-            if (TryParseReference(previousStoredValue, accountId, purpose, out var revision))
-            {
-                DeleteRevision(accountId, purpose, previousStoredValue, revision);
-                break;
-            }
-        }
+        if (TryParseReference(previousStoredValue, accountId, MailPurpose, out var revision))
+            DeleteRevision(accountId, MailPurpose, previousStoredValue, revision);
         return Task.CompletedTask;
     }
 
@@ -234,7 +199,7 @@ public sealed class SecureItemAccountCredentialPersistence : IAccountCredentialP
 
         if (_options.AcceptLegacyPlaintext && IsLegacyPlaintext(references))
         {
-            _options.LegacyPlaintextFound?.Invoke(purpose == MailPurpose ? StoredCredentialKind.MailServerPasswords : StoredCredentialKind.WinoAccountTokens, accountId);
+            _options.LegacyPlaintextFound?.Invoke(StoredCredentialKind.MailServerPasswords, accountId);
             return null;
         }
 
@@ -306,7 +271,6 @@ public sealed class SecureItemAccountCredentialPersistence : IAccountCredentialP
     private static string PurposeOf(StoredCredentialKind kind) => kind switch
     {
         StoredCredentialKind.MailServerPasswords => MailPurpose,
-        StoredCredentialKind.WinoAccountTokens => WinoPurpose,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 

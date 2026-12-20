@@ -8,57 +8,45 @@ using Wino.Core.Domain.Enums;
 
 namespace Wino.Mail.ViewModels.Common.Data;
 
+/// <summary>One mail account on the classification page: its switch and the way to its management page.</summary>
 public partial class WinoIntelligenceMailboxItemViewModel : ObservableObject
 {
-    public required Guid MailboxId { get; init; }
+    public required Guid LocalAccountId { get; init; }
     public required string Address { get; init; }
     public required string IntelligenceSummary { get; init; }
     public required MailProviderType ProviderType { get; init; }
     public SpecialImapProvider SpecialProvider { get; init; }
-    public Guid? LocalAccountId { get; init; }
     public MailAccount? Account { get; init; }
-    public bool HasServerIntelligence { get; init; }
     public bool CanToggle { get; init; }
 
-    public bool CanManage => LocalAccountId.HasValue;
-    public bool IsManageUnavailable => !CanManage;
+    /// <summary>False for POP3 and Exchange: their mail cannot be sorted, so the switch cannot be turned on.</summary>
+    public bool IsSortingSupported { get; init; } = true;
 
-    /// <summary>
-    /// Explains why Manage is disabled. Null for mailboxes that are present on this
-    /// device, so they get no tooltip at all.
-    /// </summary>
-    public string? ManageUnavailableTooltip => IsManageUnavailable
-        ? Translator.WinoAccount_Management_IntelligenceManageUnavailable
-        : null;
-    public string ManageAutomationId => $"WinoAccountIntelligenceManage_{MailboxId:N}";
-    public string DeleteAutomationId => $"WinoAccountIntelligenceDelete_{MailboxId:N}";
-    public string ToggleAutomationId => $"WinoAccountIntelligenceToggle_{MailboxId:N}";
+    public string ManageAutomationId => $"MailClassificationManage_{LocalAccountId:N}";
+    public string ToggleAutomationId => $"MailClassificationToggle_{LocalAccountId:N}";
     public bool CanChangeEnabled => CanToggle && !IsChangingEnabled;
     public string? ToggleUnavailableTooltip => CanToggle
         ? null
-        : Translator.WinoIntelligence_MailboxToggleUnavailable;
-    public ICommand? ManageCommand { get; init; }
-    public ICommand? DeleteCommand { get; init; }
+        : IsSortingSupported ? Translator.WinoIntelligence_MailboxToggleUnavailable : Translator.MailSorting_AccountNotSupported;
     public ICommand? ToggleEnabledCommand { get; init; }
     public ICommand? OpenCommand { get; init; }
 
-    public string SmartLabelsDescription => IsEnabled
+    public string SmartLabelsDescription => !IsSortingSupported
+        ? Translator.MailSorting_AccountNotSupported
+        : IsEnabled
         ? $"{IntelligenceSummary} · {(IsInDailyBriefing ? Translator.WinoIntelligence_Briefing_InBriefing : Translator.WinoIntelligence_Briefing_NotInBriefing)}"
         : Translator.WinoIntelligence_Briefing_ClassificationOff;
 
     public bool HasSameContent(WinoIntelligenceMailboxItemViewModel other)
-        => MailboxId == other.MailboxId &&
+        => LocalAccountId == other.LocalAccountId &&
            Address == other.Address &&
            IntelligenceSummary == other.IntelligenceSummary &&
            ProviderType == other.ProviderType &&
            SpecialProvider == other.SpecialProvider &&
-           LocalAccountId == other.LocalAccountId &&
            CanToggle == other.CanToggle &&
+           IsSortingSupported == other.IsSortingSupported &&
            IsEnabled == other.IsEnabled &&
            IsInDailyBriefing == other.IsInDailyBriefing;
-
-    [ObservableProperty]
-    public partial bool IsDeleting { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SmartLabelsDescription))]

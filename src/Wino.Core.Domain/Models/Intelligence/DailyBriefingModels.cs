@@ -7,18 +7,7 @@ using Wino.Mail.Contracts.Intelligence;
 
 namespace Wino.Core.Domain.Models.Intelligence;
 
-public sealed record LocalIntelligenceAccessSnapshot(
-    Guid LocalAccountId,
-    Guid WinoAccountId,
-    bool HasAiPack,
-    bool HasIntelligenceConsent,
-    Guid? MailboxId,
-    DateTimeOffset UpdatedAtUtc)
-{
-    public bool IsEligible => HasAiPack && HasIntelligenceConsent && MailboxId is not null;
-}
-
-public sealed record DailyBriefingAccount(MailAccount Account, Guid? MailboxId = null);
+public sealed record DailyBriefingAccount(MailAccount Account);
 
 /// <summary>
 /// Which indicators the user wants to see for one account. Filtering happens at display

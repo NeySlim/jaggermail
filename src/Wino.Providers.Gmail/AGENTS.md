@@ -1,6 +1,6 @@
 # Wino.Providers.Gmail
 
-Gmail mailboxes over Google's REST APIs: the synchronizer for mail, calendar, contacts and tasks, its change processor and error handlers, the REST clients for Gmail, Calendar, People, Tasks and Drive, the push relay registration, and the Google mailbox profile service. It references `Wino.Core` only. Read [Wino.Core](../Wino.Core/AGENTS.md) first for the request pipeline and the provider registry.
+Gmail mailboxes over Google's REST APIs: the synchronizer for mail, calendar, contacts and tasks, its change processor and error handlers, the REST clients for Gmail, Calendar, People, Tasks and Drive and the Google mailbox profile service. It references `Wino.Core` only. Read [Wino.Core](../Wino.Core/AGENTS.md) first for the request pipeline and the provider registry.
 
 ## Hard stops
 

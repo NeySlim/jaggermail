@@ -10,7 +10,7 @@ namespace Wino.Mail.Linux.Views.Settings.Accounts;
 
 /// <summary>
 /// Troubleshooting of an account (Windows AccountTroubleshootingPage, macOS AccountTroubleshootingPageViewController): the
-/// "no logs yet" note, the protocol log switch, and export and upload of the logs. The navigation parameter is the account id.
+/// "no logs yet" note, the protocol log switch, and export of the logs. The navigation parameter is the account id.
 /// </summary>
 internal sealed class AccountTroubleshootingPage(AccountTroubleshootingPageViewModel viewModel, WinoViewServices services)
     : SettingsPageView<AccountTroubleshootingPageViewModel>(viewModel, services)
@@ -22,7 +22,7 @@ internal sealed class AccountTroubleshootingPage(AccountTroubleshootingPageViewM
 
     internal string DebugDescribe()
         => $"page=AccountTroubleshooting account={ViewModel.Account?.Address} log={ViewModel.IsProtocolLogEnabled} hasLogs={ViewModel.HasLogs} note={ViewModel.IsNoLogsNoteVisible}"
-           + $" export={ViewModel.ExportProtocolLogsCommand.CanExecute(null)} upload={ViewModel.UploadProtocolLogsCommand.CanExecute(null)}\n";
+           + $" export={ViewModel.ExportProtocolLogsCommand.CanExecute(null)}\n";
 #endif
 
     protected override void BuildPage()
@@ -50,7 +50,6 @@ internal sealed class AccountTroubleshootingPage(AccountTroubleshootingPageViewM
             nameof(vm.IsProtocolLogEnabled), static s => s.IsProtocolLogEnabled, static (s, v) => s.IsProtocolLogEnabled = v);
         var export = WinoSettingsRows.Action(Translator.ProtocolLog_ExportTitle, Translator.ProtocolLog_ExportDescription, WinoIconGlyph.ArrowDownload);
         WinoSettingsRows.Suffix(export, WinoA11y.Rename(Settings.Button(Translator.ProtocolLog_ExportAction, vm.ExportProtocolLogsCommand), Translator.ProtocolLog_ExportAction));
-        WinoSettingsRows.Suffix(export, WinoA11y.Rename(Settings.Button(Translator.ProtocolLog_UploadAction, vm.UploadProtocolLogsCommand), Translator.ProtocolLog_UploadAction));
         Page.AddGroup(Translator.AccountHub_TroubleshootingTitle, null, protocolLog, export);
     }
 }

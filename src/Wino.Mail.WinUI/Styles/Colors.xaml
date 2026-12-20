@@ -27,11 +27,6 @@
             <SolidColorBrush x:Key="DeleteButtonForegroundBrush">White</SolidColorBrush>
             <SolidColorBrush x:Key="WinoAccentIndicatorBrush" Color="{ThemeResource SystemAccentColor}" />
             <SolidColorBrush x:Key="MailListUnreadSubjectBrush" Color="{ThemeResource SystemAccentColor}" />
-            <LinearGradientBrush x:Key="WinoAccountHeroBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" Color="#1A6EE7B7" />
-                <GradientStop Offset="0.5" Color="#2038BDF8" />
-                <GradientStop Offset="1" Color="#1A818CF8" />
-            </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Name="Dark">
             <SolidColorBrush x:Key="AttachmentBrush">#fdcb6e</SolidColorBrush>
@@ -47,11 +42,6 @@
             <SolidColorBrush x:Key="DeleteButtonForegroundBrush">White</SolidColorBrush>
             <SolidColorBrush x:Key="WinoAccentIndicatorBrush" Color="{ThemeResource SystemAccentColor}" />
             <SolidColorBrush x:Key="MailListUnreadSubjectBrush" Color="{ThemeResource SystemAccentColor}" />
-            <LinearGradientBrush x:Key="WinoAccountHeroBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" Color="#1A6EE7B7" />
-                <GradientStop Offset="0.5" Color="#2038BDF8" />
-                <GradientStop Offset="1" Color="#1A818CF8" />
-            </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Name="HighContrast">
             <StaticResource x:Key="AttachmentBrush" ResourceKey="SystemColorWindowTextColorBrush" />
@@ -67,7 +57,6 @@
             <StaticResource x:Key="DeleteButtonForegroundBrush" ResourceKey="SystemColorWindowColorBrush" />
             <StaticResource x:Key="WinoAccentIndicatorBrush" ResourceKey="SystemColorHighlightColorBrush" />
             <StaticResource x:Key="MailListUnreadSubjectBrush" ResourceKey="SystemColorWindowTextColorBrush" />
-            <StaticResource x:Key="WinoAccountHeroBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

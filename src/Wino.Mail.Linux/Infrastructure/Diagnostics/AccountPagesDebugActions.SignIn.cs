@@ -6,7 +6,7 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 /// <summary>
 /// Sign-in and Troubleshooting: <c>['signin-state', path]</c>, <c>['signin', 'again']</c>,
 /// <c>['signin', 'password', user, '@lab:…']</c> (Exchange password; the value is read from the file, never logged),
-/// <c>['trouble-state', path]</c>, <c>['trouble', 'log-on'|'log-off'|'export'|'upload']</c>.
+/// <c>['trouble-state', path]</c>, <c>['trouble', 'log-on'|'log-off'|'export']</c>.
 /// </summary>
 internal static partial class AccountPagesDebugActions
 {
@@ -39,7 +39,6 @@ internal static partial class AccountPagesDebugActions
                     case "log-on": vm.IsProtocolLogEnabled = true; break;
                     case "log-off": vm.IsProtocolLogEnabled = false; break;
                     case "export": Execute(vm.ExportProtocolLogsCommand, null); break;
-                    case "upload": Execute(vm.UploadProtocolLogsCommand, null); break;
                     default: return false;
                 }
                 return true;

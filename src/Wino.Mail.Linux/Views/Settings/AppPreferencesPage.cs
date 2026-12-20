@@ -5,19 +5,16 @@ using Wino.Core.Domain.Models.Navigation;
 using Wino.Core.Domain.Models.Translations;
 using Wino.Mail.Controls.Linux.Settings;
 using Wino.Mail.Linux.Infrastructure;
-using Wino.Mail.Linux.Infrastructure.Updates;
 using Wino.Presentation.Linux;
 using Wino.Mail.ViewModels;
 
 namespace Wino.Mail.Linux.Views.Settings;
 
 /// <summary>
-/// General: display language, launch at sign-in and close behaviour (Windows AppPreferencesPage), and in a packaged copy
-/// the update check (macOS AppPreferencesPageViewController), and AI Features: the switch, its unsupported and failed
-/// notes, and "See plans" while the plan has no Wino Pro.
+/// General: display language, launch at sign-in and close behaviour (Windows AppPreferencesPage), and AI Features: the
+/// switch and its unsupported and failed notes.
 /// </summary>
-internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, WinoViewServices services, LinuxUpdateService updates,
-    LinuxUpdatePresenter updatePresenter)
+internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, WinoViewServices services)
     : SettingsPageView<AppPreferencesPageViewModel>(viewModel, services)
 {
     protected override void BuildPage()
@@ -38,8 +35,7 @@ internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, 
                     static s => s.CloseBehaviorModes, static item => item,
                     nameof(vm.SelectedCloseBehaviorMode), static s => s.SelectedCloseBehaviorMode, static (s, v) => s.SelectedCloseBehaviorMode = v,
                     itemsProperty: nameof(vm.CloseBehaviorModes))
-                : BackgroundRow(vm.PreferencesService),
-            UpdatesRow());
+                : BackgroundRow(vm.PreferencesService));
 
         if (vm.IsLocalAiSettingAvailable) BuildAiFeatures(vm);
     }
@@ -58,31 +54,10 @@ internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, 
         failed.RemoveCssClass("dim-label");
         failed.AddCssClass("error");
 
-        var proRequired = WinoSettingsRows.Action(Translator.WinoPlan_LocalAiRequiresPro, null, WinoIconGlyph.Info);
-        var seePlans = Settings.Button(Translator.WinoPlan_SeePlans, vm.OpenPlansCommand);
-        seePlans.SetValign(Gtk.Align.Center);
-        WinoA11y.Rename(seePlans, Translator.WinoPlan_SeePlans);
-        WinoSettingsRows.Suffix(proRequired, seePlans);
-        proRequired.SetActivatableWidget(seePlans);
-
         AddGroup(Translator.SettingsAppPreferences_AiFeatures_Title,
             enabled,
             Settings.Visible(WinoSettingsRows.Custom(unsupported), vm, nameof(vm.IsLocalAiUnsupported), static s => s.IsLocalAiUnsupported),
-            Settings.Visible(WinoSettingsRows.Custom(failed), vm, nameof(vm.IsLocalAiFailed), static s => s.IsLocalAiFailed),
-            Settings.Visible(proRequired, vm, nameof(vm.IsLocalAiNotEntitled), static s => s.IsLocalAiNotEntitled));
-    }
-
-    private Adw.SwitchRow? UpdatesRow()
-    {
-        if (!updates.IsAvailable) return null;
-        var row = WinoSettingsRows.Switch(Translator.MacOS_SettingsUpdates_Title, Translator.MacOS_SettingsUpdates_Description, WinoIconGlyph.ArrowDownload);
-        row.SetActive(updates.AutomaticCheck);
-        var check = Gtk.Button.NewWithLabel(Translator.MacOS_SettingsUpdates_CheckNow);
-        check.SetValign(Gtk.Align.Center);
-        WinoSettingsRows.Suffix(row, check);
-        Bindings.Own(GtkSignals.OnNotify(row, "active", () => updates.AutomaticCheck = row.GetActive()));
-        Bindings.Own(GtkSignals.OnClicked(check, () => _ = updatePresenter.CheckNowAsync()));
-        return row;
+            Settings.Visible(WinoSettingsRows.Custom(failed), vm, nameof(vm.IsLocalAiFailed), static s => s.IsLocalAiFailed));
     }
 
     // The shared row needs a tray, which stock GNOME has not; Linux offers background or quit and reads a stored

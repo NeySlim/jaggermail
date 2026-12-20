@@ -137,7 +137,6 @@ internal static class SettingsDebugActions
             nameof(IPreferencesService.IsTaskDeleteConfirmationEnabled) => Flag(() => p.IsTaskDeleteConfirmationEnabled, v => p.IsTaskDeleteConfirmationEnabled = v, value),
             nameof(IPreferencesService.IconStyle) => Choice(() => p.IconStyle, v => p.IconStyle = v, value),
             nameof(IPreferencesService.IsCompactAccountMenuItemEnabled) => Flag(() => p.IsCompactAccountMenuItemEnabled, v => p.IsCompactAccountMenuItemEnabled = v, value),
-            nameof(IPreferencesService.IsWinoAccountButtonHidden) => Flag(() => p.IsWinoAccountButtonHidden, v => p.IsWinoAccountButtonHidden = v, value),
             nameof(IPreferencesService.FirstDayOfWeek) => Choice(() => p.FirstDayOfWeek, v => p.FirstDayOfWeek = v, value),
             nameof(IPreferencesService.IsWorkingHoursEnabled) => Flag(() => p.IsWorkingHoursEnabled, v => p.IsWorkingHoursEnabled = v, value),
             nameof(IPreferencesService.WorkingHourStart) => p.WorkingHourStart.ToString(),

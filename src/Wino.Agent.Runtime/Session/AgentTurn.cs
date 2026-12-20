@@ -37,6 +37,18 @@ public enum AgentMessageKind
     Answer,
     /// <summary>The request named nothing the device has (an account, a calendar) and there was nothing to pick from.</summary>
     Unavailable,
+
+    /// <summary>The reader named a recipient the user did not write and the device does not know: nothing was planned.</summary>
+    RecipientNotFound,
+
+    /// <summary>A change would touch more mails than one plan may hold (<see cref="AgentSession.MaxChangedMails"/>): nothing was planned.</summary>
+    TooManyItems,
+
+    /// <summary>Sending would send more drafts than one plan may list (<see cref="AgentSession.MaxSentDrafts"/>): nothing was planned.</summary>
+    TooManyDrafts,
+
+    /// <summary>A folder to empty holds more mails than one plan may hold (<see cref="AgentSession.MaxChangedMails"/>): nothing was planned.</summary>
+    FolderTooLarge,
 }
 
 /// <summary>A button the app may offer under a message. <see cref="RunOnce"/> re-submits the refused standing rule as a one-time plan (<see cref="Resubmit"/> carries the reading without its condition; pass it as <see cref="AgentRequest.PreRead"/>).</summary>
@@ -48,8 +60,8 @@ public enum AgentFollowUpKind
 }
 
 /// <summary>
-/// One request. <see cref="PreRead"/> carries a reading the app already has (the socket's reading frame for a spoken
-/// request, or a follow-up's resubmission); otherwise the runtime reads the text through <see cref="Ports.IReadingClient"/>.
+/// One request. <see cref="PreRead"/> carries a reading the app already has (a follow-up's resubmission); otherwise
+/// the runtime reads the text, typed or transcribed on the device, through <see cref="Ports.IReadingClient"/>.
 /// <see cref="CurrentAccountId"/> is the account the request was typed inside, if any.
 /// </summary>
 public sealed record AgentRequest(

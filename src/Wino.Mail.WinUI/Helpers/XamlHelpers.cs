@@ -180,7 +180,6 @@ public static class XamlHelpers
     public static string GetExpanderGlyph(bool isExpanded) => isExpanded ? "\uE70E" : "\uE70D";
 
     public static string GetFavoriteTooltip(bool isFavorite) => isFavorite ? Translator.ContactAction_Unfavorite : Translator.ContactAction_Favorite;
-    public static bool HasText(string value) => !string.IsNullOrWhiteSpace(value);
     public static ContactPhoneKind[] GetPhoneKinds() => Enum.GetValues<ContactPhoneKind>();
     /// <summary>Each postal address slot is labelled with the glyph for its kind.</summary>
     public static WinoIconGlyph GetPostalAddressKindGlyph(ContactPostalAddressKind kind) => kind switch
@@ -238,12 +237,6 @@ public static class XamlHelpers
     public static Visibility NotNullToVisibility(object value) => value is null ? Visibility.Collapsed : Visibility.Visible;
     public static Visibility CountToInvertedVisibility(int count) => count > 0 ? Visibility.Collapsed : Visibility.Visible;
     public static Visibility NullToVisibility(object value) => value is null ? Visibility.Visible : Visibility.Collapsed;
-
-    // Profile editor footer: visible while saving or when the ViewModel left a message behind.
-    public static Visibility GetProfileStatusVisibility(bool isBusy, string message) => isBusy || !string.IsNullOrWhiteSpace(message) ? Visibility.Visible : Visibility.Collapsed;
-    public static Visibility GetProfileSavedVisibility(string message) => message == Translator.WinoAccount_Profile_Saved ? Visibility.Visible : Visibility.Collapsed;
-    public static Visibility GetProfileFailedVisibility(string message) => !string.IsNullOrWhiteSpace(message) && message != Translator.WinoAccount_Profile_Saved ? Visibility.Visible : Visibility.Collapsed;
-    public static string GetProfileStatusText(bool isBusy, string message) => isBusy ? Translator.WinoAccount_Profile_Saving : message;
 
     // Contact detail helpers take the contact itself: x:Bind skips a function call when a leaf argument is null,
     // so binding nullable fields directly would keep the previous contact's value on screen.
@@ -414,9 +407,6 @@ public static class XamlHelpers
             return null;
         }
     }
-
-    public static Microsoft.UI.Xaml.Media.Imaging.BitmapImage? AccountAvatarToBitmapImage(string? path)
-        => GetContactEditorPreviewPicture(null, path);
 
     public static Microsoft.UI.Xaml.Media.Imaging.BitmapImage? StringToBitmapImage(string? imagePath)
     {

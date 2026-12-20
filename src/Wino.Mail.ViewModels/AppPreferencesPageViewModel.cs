@@ -62,7 +62,6 @@ public partial class AppPreferencesPageViewModel : MailBaseViewModel
 
     public bool IsLaunchAtSignInAvailable => SettingAvailability.IsAvailable(PlatformSetting.LaunchAtSignIn, PlatformCapabilities);
     public bool IsCloseBehaviorAvailable => SettingAvailability.IsAvailable(PlatformSetting.CloseBehavior, PlatformCapabilities);
-    public bool IsStoreUpdateNotificationsAvailable => SettingAvailability.IsAvailable(PlatformSetting.StoreUpdateNotifications, PlatformCapabilities);
     public bool IsAppModeTaskbarIdentityAvailable => SettingAvailability.IsAvailable(PlatformSetting.AppModeTaskbarIdentity, PlatformCapabilities);
     public bool IsLocalAiSettingAvailable => SettingAvailability.IsAvailable(PlatformSetting.LocalAi, PlatformCapabilities);
 
@@ -77,13 +76,6 @@ public partial class AppPreferencesPageViewModel : MailBaseViewModel
     public partial bool IsLocalAiFailed { get; set; }
 
     public bool CanChangeLocalAi => !IsLocalAiUnsupported && !IsLocalAiFailed;
-
-    /// <summary>AI Features is on but the plan has no Wino Pro, so nothing runs.</summary>
-    [ObservableProperty]
-    public partial bool IsLocalAiNotEntitled { get; set; }
-
-    [RelayCommand]
-    private void OpenPlans() => Messenger.Send(new SettingsRootNavigationRequested(WinoPage.WinoAccountManagementPage));
 
     [ObservableProperty]
     public partial List<string> CloseBehaviorModes { get; set; }
@@ -174,7 +166,6 @@ public partial class AppPreferencesPageViewModel : MailBaseViewModel
     {
         IsLocalAiUnsupported = state == LocalAiState.Unsupported;
         IsLocalAiFailed = state == LocalAiState.RuntimeFailed;
-        IsLocalAiNotEntitled = state == LocalAiState.NotEntitled;
     }
 
     partial void OnSelectedLanguageChanged(AppLanguageModel value)

@@ -23,8 +23,7 @@ internal interface IAppActivationHandlerHost
     Task LaunchWelcomeWindowAsync();
     Task<bool> HandleShareTargetActivationAsync(AppActivationArguments activationArgs, bool activateWindow);
     Task<bool> HandleMailToProtocolActivationAsync(MailToUri mailToUri, bool activateWindow);
-    Task HandleBillingSuccessProtocolActivationAsync(bool activateWindow);
-    bool HandleWinoAccountAuthCallbackActivation(Uri? callback);
+    bool HandleAuthCallbackActivation(Uri? callback);
     Task<bool> HandlePendingBootstrapActivationAsync(PendingBootstrapActivation pendingBootstrapActivation);
     Task HandleFileActivationAsync(WinoApplicationMode mode, IReadOnlyList<string> filePaths, bool activateWindow);
     Task CompleteStandardLaunchAsync(Microsoft.UI.Xaml.LaunchActivatedEventArgs launchArgs, bool hasAnyAccount);
@@ -36,7 +35,6 @@ internal interface IAppNotificationHandlerHost
     bool IsAppRunning();
     void ExitApplication();
     void LogActivation(string message);
-    Task HandleStoreUpdateToastAsync();
     Task HandleNotificationDismissAsync();
     Task HandleNotificationResponseAsync(NotificationResponse response);
     Task HandleWidgetActionAsync(string action, string? value);
@@ -57,10 +55,8 @@ public partial class App : IAppActivationHandlerHost, IAppNotificationHandlerHos
         => HandleShareTargetActivationAsync(activationArgs, activateWindow);
     Task<bool> IAppActivationHandlerHost.HandleMailToProtocolActivationAsync(MailToUri mailToUri, bool activateWindow)
         => HandleMailToProtocolActivationAsync(mailToUri, activateWindow);
-    Task IAppActivationHandlerHost.HandleBillingSuccessProtocolActivationAsync(bool activateWindow)
-        => HandleBillingSuccessProtocolActivationAsync(activateWindow);
-    bool IAppActivationHandlerHost.HandleWinoAccountAuthCallbackActivation(Uri? callback)
-        => HandleWinoAccountAuthCallbackActivation(callback);
+    bool IAppActivationHandlerHost.HandleAuthCallbackActivation(Uri? callback)
+        => HandleAuthCallbackActivation(callback);
     Task<bool> IAppActivationHandlerHost.HandlePendingBootstrapActivationAsync(PendingBootstrapActivation pendingBootstrapActivation)
         => HandlePendingBootstrapActivationAsync(pendingBootstrapActivation);
     Task IAppActivationHandlerHost.HandleFileActivationAsync(WinoApplicationMode mode, IReadOnlyList<string> filePaths, bool activateWindow)
@@ -74,7 +70,6 @@ public partial class App : IAppActivationHandlerHost, IAppNotificationHandlerHos
     bool IAppNotificationHandlerHost.IsAppRunning() => IsAppRunning() || _backgroundLifetimeWindow != null || _isResidentBackgroundStart;
     void IAppNotificationHandlerHost.ExitApplication() => ExitApplication();
     void IAppNotificationHandlerHost.LogActivation(string message) => LogActivation(message);
-    Task IAppNotificationHandlerHost.HandleStoreUpdateToastAsync() => HandleStoreUpdateToastAsync();
     Task IAppNotificationHandlerHost.HandleNotificationDismissAsync()
     {
         LogActivation("Handling notification dismiss action.");

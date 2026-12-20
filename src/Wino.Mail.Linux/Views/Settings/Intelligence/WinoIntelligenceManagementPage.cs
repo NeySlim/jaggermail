@@ -14,8 +14,8 @@ namespace Wino.Mail.Linux.Views.Settings.Intelligence;
 
 /// <summary>
 /// Per-mailbox Wino Intelligence (Windows WinoIntelligenceManagementPage, macOS WinoIntelligenceManagementPageViewController):
-/// the hero with state, counts and quota, the status bars, the enable switch, what gets indexed (folders, new mail, plan or
-/// progress), the intelligence features and the local data. The page title follows the mailbox address. Most rows read
+/// the hero with state and counts, the status bars, the enable switch, what gets sorted (folders, new mail, why automatic
+/// sorting waits, plan or progress; Start asks before older mail is sent), the intelligence features and the local data. The page title follows the mailbox address. Most rows read
 /// derived ViewModel state, so they bind to any property change.
 /// </summary>
 internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceManagementPageViewModel viewModel, WinoViewServices services,
@@ -29,6 +29,7 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
     private GtkBinder<WinoIntelligenceManagementPageViewModel>? _folderBinder;
     private GtkBinder<WinoIntelligenceManagementPageViewModel>? _indicatorBinder;
     private bool _applying;
+    private WinoInfoBar? _sortingNotice;
 
     public string? PageTitle => string.IsNullOrWhiteSpace(ViewModel.AccountAddress) ? Translator.SemanticIndex_Title : ViewModel.AccountAddress;
 
@@ -43,16 +44,6 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
         top.HidesWhenEmpty = false;
         var stack = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
         stack.Append(Hero());
-        var updating = Gtk.Box.New(Gtk.Orientation.Horizontal, 8);
-        updating.Append(Adw.Spinner.New());
-        updating.Append(Gtk.Label.New(Translator.WinoIntelligence_Updating));
-        Bind.BindAny(static s => s.IsRemoteRefreshInProgress, updating.SetVisible);
-        stack.Append(updating);
-        stack.Append(Bar(static s => s.HasPurchaseStatus ? s.PurchaseStatusMessage : null, WinoInfoBarSeverity.Informational,
-            Translator.WinoAccount_Management_RefreshPurchases, vm.RetryRemoteRefreshCommand).Root);
-        // Windows: only the remote-refresh error bar is closable.
-        stack.Append(Bar(static s => s.HasRemoteRefreshError ? s.RemoteRefreshError : null, WinoInfoBarSeverity.Warning,
-            Translator.Buttons_Retry, vm.RetryRemoteRefreshCommand, closable: true).Root);
         stack.Append(StatusBar().Root);
         stack.Append(Bar(static s => s.ShouldShowEverythingWarning ? Translator.SemanticIndex_EverythingWarning : null, WinoInfoBarSeverity.Warning).Root);
         top.Root.Add(stack);
@@ -99,19 +90,10 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
         return base.DeactivateAsync();
     }
 
-    private WinoInfoBar Bar(Func<WinoIntelligenceManagementPageViewModel, string?> message, WinoInfoBarSeverity severity,
-        string? action = null, System.Windows.Input.ICommand? command = null, bool closable = false)
+    private WinoInfoBar Bar(Func<WinoIntelligenceManagementPageViewModel, string?> message, WinoInfoBarSeverity severity)
     {
-        var bar = new WinoInfoBar(severity) { IsClosable = closable };
+        var bar = new WinoInfoBar(severity);
         Settings.Own(bar);
-        if (action is not null && command is not null)
-        {
-            bar.ActionTitle = action;
-            bar.ActionInvoked += _ =>
-            {
-                if (command.CanExecute(null)) command.Execute(null);
-            };
-        }
         Bind.BindAny(message, text =>
         {
             bar.Message = text ?? string.Empty;
@@ -122,25 +104,19 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
 
     private WinoInfoBar StatusBar()
     {
-        var vm = ViewModel;
         var bar = new WinoInfoBar(WinoInfoBarSeverity.Informational);
         Settings.Own(bar);
-        Bind.BindAny(static s => (s.IsStatusInfoBarVisible, s.StatusInfoBarTitle, s.StatusInfoBarMessage, s.StatusInfoBarType, s.IsConsentActionVisible), state =>
+        Bind.BindAny(static s => (s.IsStatusInfoBarVisible, s.StatusInfoBarTitle, s.StatusInfoBarMessage, s.StatusInfoBarType), state =>
         {
             bar.Severity = IntelligenceViews.Severity(state.StatusInfoBarType);
             bar.Title = state.StatusInfoBarTitle;
             bar.Message = state.StatusInfoBarMessage;
-            bar.ActionTitle = state.IsConsentActionVisible ? Translator.Intelligence_ReviewPrivacyPolicyButton : null;
             bar.IsOpen = state.IsStatusInfoBarVisible;
         });
-        bar.ActionInvoked += _ =>
-        {
-            if (vm.OpenIntelligenceSettingsCommand.CanExecute(null)) vm.OpenIntelligenceSettingsCommand.Execute(null);
-        };
         return bar;
     }
 
-    /// <summary>Hero: brand tile, title and address, the state pill; counts, the coverage chip and the quota.</summary>
+    /// <summary>Hero: brand tile, title and address, the state pill; counts and the coverage chip.</summary>
     private Gtk.Widget Hero()
     {
         var title = IntelligenceViews.Text(Translator.SemanticIndex_Title, "title-4");
@@ -209,30 +185,11 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
             coverage.SetText(state.TotalCoverageSummary);
             coverage.SetVisible(state.IsPageReady);
         });
-        var quotaText = IntelligenceViews.Text(null, "caption", "dim-label");
-        quotaText.SetXalign(1);
-        quotaText.SetWrap(false);
-        quotaText.SetEllipsize(Pango.EllipsizeMode.End);
-        var quotaBar = IntelligenceViews.Bar(0, false, 180);
-        WinoA11y.Label(quotaBar, Translator.WinoIntelligence_AvailableQuota);
-        Bind.BindAny(static s => (s.QuotaSummary, s.IsQuotaAvailable, s.QuotaUsagePercentage), state =>
-        {
-            quotaText.SetText(state.QuotaSummary ?? string.Empty);
-            quotaText.SetTooltipText(state.QuotaSummary);
-            quotaBar.SetVisible(state.IsQuotaAvailable);
-            IntelligenceViews.SetBar(quotaBar, state.QuotaUsagePercentage, false);
-        });
-        var quota = Gtk.Box.New(Gtk.Orientation.Vertical, 5);
-        quota.SetHexpand(true);
-        quota.SetHalign(Gtk.Align.End);
-        quota.Append(quotaText);
-        quota.Append(quotaBar);
         var bottom = Gtk.Box.New(Gtk.Orientation.Horizontal, 10);
         indexed.SetValign(Gtk.Align.End);
         coverage.SetValign(Gtk.Align.End);
         bottom.Append(indexed);
         bottom.Append(coverage);
-        bottom.Append(quota);
 
         var card = Gtk.Box.New(Gtk.Orientation.Vertical, 12);
         card.AddCssClass("card");
@@ -334,6 +291,13 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
             folders.SetSensitive(on);
             newMail.SetSensitive(on);
         });
+
+        // Why automatic sorting waits (a pause or the monthly ceiling), next to Start, which stays off at the ceiling.
+        var notice = _sortingNotice = Bar(static s => s.IsSortingNoticeVisible ? s.SortingNoticeText : null, WinoInfoBarSeverity.Warning);
+        notice.IsClosable = false;
+        var noticeRow = WinoSettingsRows.Custom(notice.Root, Translator.MailSorting_SectionTitle);
+        Bind.BindAny(static s => s.IsSortingNoticeVisible, noticeRow.SetVisible);
+        group.Add(noticeRow);
 
         var start = Settings.Button(string.Empty, vm.StartIndexingCommand, suggested: true);
         start.SetValign(Gtk.Align.Center);
@@ -483,9 +447,11 @@ internal sealed partial class WinoIntelligenceManagementPage(WinoIntelligenceMan
     {
         var vm = ViewModel;
         return $"address='{vm.AccountAddress}' ready={vm.IsPageReady} enabled={vm.IsSemanticIndexingEnabled} busy={vm.IsBusy} job={vm.IsJobActive} "
-            + $"hero='{vm.HeroStateText}' quota='{vm.QuotaSummary}' folders={vm.IntelligenceFolderCoverageItems.Count} folderRows={_folderRows.Count} "
+            + $"hero='{vm.HeroStateText}' folders={vm.IntelligenceFolderCoverageItems.Count} folderRows={_folderRows.Count} "
             + $"indicators={vm.IntelligenceIndicatorSettings.Count} indicatorRows={_indicatorRows.Count} features={vm.IsFeaturesGroupVisible} "
-            + $"empty={vm.IsCoverageEmptyStateVisible} start='{vm.StartButtonText}' status={vm.IsStatusInfoBarVisible}:'{vm.StatusInfoBarTitle}'";
+            + $"empty={vm.IsCoverageEmptyStateVisible} start='{vm.StartButtonText}' status={vm.IsStatusInfoBarVisible}:'{vm.StatusInfoBarTitle}' "
+            + $"sortingNotice={vm.IsSortingNoticeVisible}:'{vm.SortingNoticeText}' noticeBar={_sortingNotice?.Describe()} canSortOlder={vm.CanSortOlderMail} "
+            + $"canStart={vm.StartIndexingCommand.CanExecute(null)} plan='{vm.PlanCardTitle}'";
     }
 #endif
 }

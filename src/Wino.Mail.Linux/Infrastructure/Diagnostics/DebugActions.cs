@@ -182,6 +182,13 @@ internal static class DebugActions
 
     private static Gtk.Widget? FindByLabel(string label)
     {
+        // A window named like the label wins over a widget of another window: the assistant's bubble is named like a
+        // group of the settings.
+        foreach (var window in Toplevels())
+        {
+            if (window.GetMapped() && string.Equals(AccessibleLabel(window), label, StringComparison.Ordinal)) return window;
+        }
+
         foreach (var window in Toplevels())
         {
             if (Find(window, label) is { } widget) return widget;

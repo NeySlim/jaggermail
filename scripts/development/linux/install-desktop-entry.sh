@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Registers a built Wino Mail with the desktop for the current user: the .desktop file named after the application
+# Registers a built Jaggermail with the desktop for the current user: the .desktop file named after the application
 # id (GNOME shows notifications and the window icon under it, and its desktop actions: New Mail, New Event, Calendar,
 # Contacts, To Do), the app icon in the hicolor theme, the AppStream metainfo and the wino:// scheme handler. The entry
 # also lists mailto:, message/rfc822 (.eml), text/calendar (.ics) and text/vcard (.vcf), so they can open with Wino; the
 # script does not make Wino their default application unless --default-mail is given, which makes it the mailto handler.
-#   install-desktop-entry.sh [--default-mail] <path to the wino-mail executable>
+#   install-desktop-entry.sh [--default-mail] <path to the jaggermail executable>
 #   install-desktop-entry.sh --remove
 # Files go to $XDG_DATA_HOME (~/.local/share: applications, icons/hicolor, metainfo) and scheme defaults to
 # $XDG_CONFIG_HOME/mimeapps.list; nothing needs root. --remove deletes the files only: gio cannot unset a default, and
 # an entry that names a missing .desktop file is ignored.
 set -euo pipefail
 
-id="app.winomail.Mail"
+id="app.jaggermail.Mail"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 applications="$data/applications"
 icons="$data/icons/hicolor"
 metainfo="$data/metainfo"
 entry="$applications/$id.desktop"
-resources="$(cd "$(dirname "$0")/../../.." && pwd)/src/Wino.Mail.Linux/Resources"
+resources="$(cd "$(dirname "$0")/../../.." && pwd)/branding/jaggermail/linux"
 
 # Only a cache that already exists is refreshed: creating one in the user's folder would hide icons that other apps
 # add later without updating it.
@@ -42,7 +42,7 @@ if [[ "${1:-}" == "--default-mail" ]]; then
     shift
 fi
 
-executable="$(realpath "${1:?path to the wino-mail executable}")"
+executable="$(realpath "${1:?path to the jaggermail executable}")"
 [[ -x "$executable" ]] || { echo "$executable is not an executable file." >&2; exit 1; }
 
 mkdir -p "$applications" "$metainfo"

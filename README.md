@@ -119,7 +119,6 @@ Wino started before the current AI era. The project welcomes AI-assisted contrib
 Donations help to fund the project website and development costs.
 
 - [Donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=LGPERGGXFMQ7U)
-- Buy the Unlimited Accounts add-on in Wino. It is a one-time purchase.
 
 ## License
 

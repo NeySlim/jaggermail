@@ -56,7 +56,7 @@ internal sealed partial class ComposeView
         Bind.For(session).BindAny(static s => (s.IsAvailable, s.IsBusy, s.HasResult, s.IsShowingRewrite, s.StatusText), _ => UpdateRewriteStrip());
         ViewModel.RewriteErrorHandler = ShowRewriteError;
         // Signing in or buying a pack changes eligibility while the composer is open.
-        Subscribe<WinoIntelligenceAccessChanged>(_ => Observe(ViewModel.RefreshRewriteAvailabilityAsync()));
+        Subscribe<IntelligenceAccessChanged>(_ => Observe(ViewModel.RefreshRewriteAvailabilityAsync()));
         Observe(ViewModel.RefreshRewriteAvailabilityAsync());
     }
 

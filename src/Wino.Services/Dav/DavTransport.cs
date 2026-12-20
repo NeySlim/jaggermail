@@ -156,7 +156,7 @@ public sealed class DavTransport : IDavTransport
         return new DavCertificateContext(endpointTrust.Protocol, storedTrust, endpointTrust.TransientTrust);
     }
 
-    // Requests without a trust context (relay, discovery lookups, anonymous downloads) keep the system decision.
+    // Requests without a trust context (discovery lookups, anonymous downloads) keep the system decision.
     private static bool ValidateServerCertificate(HttpRequestMessage request, X509Certificate2 certificate, X509Chain chain, SslPolicyErrors sslPolicyErrors)
     {
         if (request?.RequestUri == null ||

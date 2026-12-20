@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Domain.Models.Navigation;
@@ -20,13 +21,12 @@ namespace Wino.Mail.ViewModels;
 public partial class WelcomePageV2ViewModel : MailBaseViewModel
 {
     private readonly IMailDialogService _dialogService;
-    private readonly IWinoAccountDataSyncService _syncService;
+    private readonly IBackupService _backupService;
     private readonly AppearanceSnapshotService _appearance;
     private readonly IPlatformCapabilities _platformCapabilities;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GetStartedCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportFromWinoAccountCommand))]
     [NotifyCanExecuteChangedFor(nameof(ImportFromJsonCommand))]
     [NotifyCanExecuteChangedFor(nameof(ImportFromOtherMailClientsCommand))]
     public partial bool IsImportInProgress { get; set; }
@@ -38,12 +38,12 @@ public partial class WelcomePageV2ViewModel : MailBaseViewModel
     public bool HasImportStatus => !string.IsNullOrWhiteSpace(ImportStatusMessage);
 
     public WelcomePageV2ViewModel(IMessenger messenger, IMailDialogService dialogService,
-                                  IWinoAccountDataSyncService syncService,
+                                  IBackupService backupService,
                                   AppearanceSnapshotService appearance,
                                   IPlatformCapabilities platformCapabilities) : base(messenger)
     {
         _dialogService = dialogService;
-        _syncService = syncService;
+        _backupService = backupService;
         _appearance = appearance;
         _platformCapabilities = platformCapabilities;
     }
@@ -72,50 +72,6 @@ public partial class WelcomePageV2ViewModel : MailBaseViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenWelcomeActions))]
-    private async Task ImportFromWinoAccountAsync()
-    {
-        await ExecuteUIThread(() => ImportStatusMessage = string.Empty);
-
-        try
-        {
-            var account = await ExecuteUIThreadAsync(
-                _dialogService.ShowWinoAccountLoginDialogAsync).ConfigureAwait(false);
-            if (account == null)
-            {
-                return;
-            }
-
-            await ExecuteUIThread(() => IsImportInProgress = true);
-
-            var result = await _syncService.ImportAsync(new WinoAccountSyncSelection(), PromptSyncSecretAsync).ConfigureAwait(false);
-            if (result.ImportedMailboxCount > 0)
-            {
-                ReportUIChange(new WelcomeImportCompletedMessage(result.ImportedMailboxCount, result.Appearance));
-                return;
-            }
-
-            if (result.Appearance != null)
-            {
-                await ExecuteUIThread(() => _appearance.Apply(result.Appearance));
-            }
-
-            await ExecuteUIThread(() => ImportStatusMessage = BuildInlineImportMessage(result));
-        }
-        catch (Exception ex)
-        {
-            await ExecuteUIThreadAsync(() =>
-                _dialogService.ShowMessageAsync(
-                    WinoAccountApiErrorTranslator.Describe(ex),
-                    Translator.GeneralTitle_Error,
-                    WinoCustomMessageDialogIcon.Error)).ConfigureAwait(false);
-        }
-        finally
-        {
-            await ExecuteUIThread(() => IsImportInProgress = false);
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanOpenWelcomeActions))]
     private async Task ImportFromJsonAsync()
     {
         await ExecuteUIThread(() => ImportStatusMessage = string.Empty);
@@ -130,7 +86,7 @@ public partial class WelcomePageV2ViewModel : MailBaseViewModel
 
             await ExecuteUIThread(() => IsImportInProgress = true);
 
-            var result = await _syncService.ImportFromFileAsync(fileContent, PromptSyncSecretAsync);
+            var result = await _backupService.ImportFromFileAsync(fileContent, PromptPassphraseAsync);
             if (result.ImportedMailboxCount > 0)
             {
                 ReportUIChange(new WelcomeImportCompletedMessage(result.ImportedMailboxCount, result.Appearance));
@@ -144,7 +100,10 @@ public partial class WelcomePageV2ViewModel : MailBaseViewModel
 
             await ExecuteUIThread(() => ImportStatusMessage = BuildInlineImportMessage(result));
         }
-        catch (JsonException ex)
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is BackupInvalidFileException or JsonException)
         {
             Debug.WriteLine(ex.Message);
             await _dialogService.ShowMessageAsync(
@@ -154,7 +113,7 @@ public partial class WelcomePageV2ViewModel : MailBaseViewModel
         }
         catch (Exception ex)
         {
-            await _dialogService.ShowMessageAsync(WinoAccountApiErrorTranslator.Describe(ex), Translator.GeneralTitle_Error, WinoCustomMessageDialogIcon.Error);
+            await _dialogService.ShowMessageAsync(ex.Message, Translator.GeneralTitle_Error, WinoCustomMessageDialogIcon.Error);
         }
         finally
         {
@@ -164,10 +123,10 @@ public partial class WelcomePageV2ViewModel : MailBaseViewModel
 
     private bool CanOpenWelcomeActions() => !IsImportInProgress;
 
-    private Task<string?> PromptSyncSecretAsync(SyncSnapshotSecretRequest request)
-        => ExecuteUIThreadAsync(() => _dialogService.ShowWinoAccountSyncSecretDialogAsync(request));
+    private Task<string?> PromptPassphraseAsync(BackupPassphraseRequest request)
+        => ExecuteUIThreadAsync(() => _dialogService.ShowBackupPassphraseDialogAsync(request));
 
-    private static string BuildInlineImportMessage(WinoAccountSyncImportResult result)
+    private static string BuildInlineImportMessage(BackupImportResult result)
     {
         var preferencesMessage = result.FailedPreferenceCount > 0
             ? string.Format(Translator.WinoAccount_Management_ImportPartial, result.AppliedPreferenceCount, result.FailedPreferenceCount)

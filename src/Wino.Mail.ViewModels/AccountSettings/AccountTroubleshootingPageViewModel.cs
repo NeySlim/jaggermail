@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Serilog;
 using Wino.Core.Diagnostics;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Shared;
@@ -18,7 +17,7 @@ using Wino.Services.Interfaces;
 
 namespace Wino.Mail.ViewModels.AccountSettings;
 
-/// <summary>Protocol logging of one account, and saving or sending its logs.</summary>
+/// <summary>Protocol logging of one account, and saving its logs.</summary>
 public partial class AccountTroubleshootingPageViewModel : CoreBaseViewModel
 {
     private readonly IMailDialogService _dialogService;
@@ -26,8 +25,6 @@ public partial class AccountTroubleshootingPageViewModel : CoreBaseViewModel
     private readonly ISynchronizationManager _synchronizationManager;
     private readonly IApplicationConfiguration _applicationConfiguration;
     private readonly IFileService _fileService;
-    private readonly IPreferencesService _preferencesService;
-    private readonly IWinoLogger _winoLogger;
     private bool _isLoading;
 
     public AccountTroubleshootingPageViewModel(
@@ -36,17 +33,13 @@ public partial class AccountTroubleshootingPageViewModel : CoreBaseViewModel
         IAccountService accountService,
         ISynchronizationManager synchronizationManager,
         IApplicationConfiguration applicationConfiguration,
-        IFileService fileService,
-        IPreferencesService preferencesService,
-        IWinoLogger winoLogger) : base(messenger)
+        IFileService fileService) : base(messenger)
     {
         _dialogService = dialogService;
         _accountService = accountService;
         _synchronizationManager = synchronizationManager;
         _applicationConfiguration = applicationConfiguration;
         _fileService = fileService;
-        _preferencesService = preferencesService;
-        _winoLogger = winoLogger;
     }
 
     [ObservableProperty]
@@ -55,11 +48,10 @@ public partial class AccountTroubleshootingPageViewModel : CoreBaseViewModel
     [ObservableProperty]
     public partial bool IsProtocolLogEnabled { get; set; }
 
-    /// <summary>Whether this account has written protocol logs yet; saving and sending need some.</summary>
+    /// <summary>Whether this account has written protocol logs yet; saving needs some.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNoLogsNoteVisible))]
     [NotifyCanExecuteChangedFor(nameof(ExportProtocolLogsCommand))]
-    [NotifyCanExecuteChangedFor(nameof(UploadProtocolLogsCommand))]
     public partial bool HasLogs { get; set; }
 
     public bool IsNoLogsNoteVisible => Account != null && !HasLogs;
@@ -171,41 +163,6 @@ public partial class AccountTroubleshootingPageViewModel : CoreBaseViewModel
         catch (Exception ex)
         {
             _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, ex.Message, InfoBarMessageType.Error);
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(HasLogs))]
-    private async Task UploadProtocolLogsAsync()
-    {
-        var logsFolder = GetLogsFolder();
-        if (logsFolder == null || Account == null)
-            return;
-
-        var archiveFileName = $"Wino-Protocol-{Account.Id:N}.zip";
-        var archivePath = await _fileService.CreateLogsArchiveAsync(
-            logsFolder,
-            _applicationConfiguration.ApplicationTempFolderPath,
-            archiveFileName,
-            sanitizeSensitiveData: true);
-
-        if (string.IsNullOrEmpty(archivePath))
-        {
-            _dialogService.InfoBarMessage(Translator.Info_LogsNotFoundTitle, Translator.ProtocolLog_NoLogsMessage, InfoBarMessageType.Error);
-            return;
-        }
-
-        try
-        {
-            await _winoLogger.UploadDiagnosticLogsAsync(archivePath, _preferencesService.DiagnosticId);
-            _dialogService.InfoBarMessage(
-                Translator.Info_LogsUploadedTitle,
-                string.Format(Translator.Info_LogsUploadedMessage, archiveFileName),
-                InfoBarMessageType.Success);
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to upload protocol logs.");
-            _dialogService.InfoBarMessage(Translator.GeneralTitle_Error, Translator.Info_LogsUploadFailedMessage, InfoBarMessageType.Error);
         }
     }
 }

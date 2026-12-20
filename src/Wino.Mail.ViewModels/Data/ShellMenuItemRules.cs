@@ -25,7 +25,7 @@ public static class ShellMenuItemRules
         NewMailMenuItem or NewContactMenuItem or NewAddressListMenuItem or NewAddressBookMenuItem or NewTaskListMenuItem => false,
         ShellSectionHeaderMenuItem or SeperatorItem or FixAccountIssuesMenuItem => false,
         CalendarDatePickerMenuItem or AccountCalendarGroupMenuItem or UngroupedCalendarMenuItem => false,
-        ContactCategoriesExpanderMenuItem or AccountTaskListGroupMenuItem or RateMenuItem or SettingsItem => false,
+        ContactCategoriesExpanderMenuItem or AccountTaskListGroupMenuItem or SettingsItem => false,
         MergedAccountMenuItem or AccountGroupMenuItem => false,
         AccountMenuItem { IsTreeNode: true } => false,
         IAccountNavigationMenuItem account => account.SelectsOnInvoked,

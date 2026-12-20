@@ -3,8 +3,6 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wino.Core.Domain.Interfaces;
-using Wino.Services.PushRelay;
-using Wino.Core.Domain.Intelligence.Keys;
 using CommunityToolkit.Mvvm.Messaging;
 using Wino.Services.CalDav;
 using Wino.Services.CardDav;
@@ -15,7 +13,6 @@ using Wino.AI;
 using Wino.Services.LocalAi;
 using Wino.Services.Activation;
 using Wino.Services.Interfaces;
-using Wino.Mail.Contracts.Envelope;
 using Wino.Services.ContentProcessing;
 
 namespace Wino.Services;
@@ -42,7 +39,6 @@ public static class ServicesContainerSetup
         services.AddSingleton<IMainDatabaseMailReader, MainDatabaseMailReader>();
 
         services.AddSingleton<IApplicationConfiguration, ApplicationConfiguration>();
-        services.AddSingleton<IWinoTelemetryContextProvider, WinoTelemetryContextProvider>();
         services.AddSingleton<IWinoLogger, WinoLogger>();
         services.AddSingleton<INotificationPolicyService, NotificationPolicyService>();
         // Every head registers an IAppLockPlatform; the lock stays off where that platform is not available.
@@ -60,7 +56,6 @@ public static class ServicesContainerSetup
         services.AddSingleton(provider => provider.GetRequiredService<WinoAiServices>().Get<IMailAnalyzer>());
         services.AddSingleton(provider => provider.GetRequiredService<WinoAiServices>().Get<IContentTypeClassifier>());
         services.AddSingleton<ILocalAiRuntimeState, WinoAiRuntimeState>();
-        services.AddSingleton<ILocalAiEntitlement, ProLocalAiEntitlement>();
         services.AddSingleton<ILocalAiAvailability, LocalAiAvailability>();
         services.AddSingleton<ILocalAiService, LocalAiService>();
         services.AddSingleton<LocalMailAnalysisService>();
@@ -118,37 +113,35 @@ public static class ServicesContainerSetup
         services.AddTransient<ISpecialImapProviderConfigResolver, SpecialImapProviderConfigResolver>();
         services.AddSingleton<IKeyboardShortcutService, KeyboardShortcutService>();
         services.AddSingleton<ICommandPaletteUsageService, CommandPaletteUsageService>();
-        services.AddSingleton<IWinoAccountSessionService, WinoAccountSessionService>();
-        services.AddSingleton<IWinoAccountApiClient, WinoAccountApiClient>();
         RegisterAssistantServices(services);
-        services.AddSingleton<IIntelligenceBackend, CloudIntelligenceBackend>();
-        services.AddSingleton<IWinoAccountProfileService, WinoAccountProfileService>();
-        RegisterPushRelayServices(services);
-        services.AddSingleton<IWinoBillingService, WinoBillingService>();
-        services.AddSingleton<IWinoPendingCheckoutStore, WinoPendingCheckoutStore>();
-        services.AddSingleton<IWinoPurchaseReconciliationService, WinoPurchaseReconciliationService>();
-        services.AddSingleton<IWinoStorePurchaseRedeemService, WinoStorePurchaseRedeemService>();
-        services.AddSingleton<IWinoAppStorePurchaseService, WinoAppStorePurchaseService>();
-        services.AddSingleton<IWinoAccountIntelligenceSnapshotService, WinoAccountIntelligenceSnapshotService>();
         services.AddSingleton<ISettingsCatalog, SettingsCatalogService>();
+        services.AddSingleton<Intelligence.AiProviderKeyStore>();
+        services.AddSingleton<Intelligence.IAiProviderConnector, Intelligence.OpenAiCompatibleConnector>();
+        services.AddSingleton<Intelligence.IAiProviderConnector, Intelligence.ClaudeConnector>();
+        services.AddSingleton<Intelligence.ChatGpt.ChatGptAccountService>();
+        services.AddSingleton<IChatGptAccountService>(provider => provider.GetRequiredService<Intelligence.ChatGpt.ChatGptAccountService>());
+        services.AddSingleton<Intelligence.IAiProviderConnector, Intelligence.ChatGpt.ChatGptConnector>();
+        services.AddSingleton<Intelligence.AiProviderService>();
+        services.AddSingleton<IAiProviderService>(provider => provider.GetRequiredService<Intelligence.AiProviderService>());
+        // On-device translation and key sentences: each implementation lives in its own file under LocalAi/.
+        services.AddSingleton<ILocalTranslationService, LocalAi.Translation.LocalTranslationService>();
+        services.AddSingleton<IKeySentenceService, LocalAi.KeySentences.KeySentenceService>();
+        services.AddSingleton<IIntelligenceAccessService, Intelligence.IntelligenceAccessService>();
+        services.AddSingleton<IMailTextGenerator, Intelligence.MailTextGenerator>();
+        // Sorting goes through the provider chosen and agreed to for it; the assistant has no provider yet: its seams throw.
+        services.AddSingleton<Intelligence.MailSortingService>();
+        services.AddSingleton<IMailSortingService>(provider => provider.GetRequiredService<Intelligence.MailSortingService>());
+        services.AddSingleton<Intelligence.AssistantProviderService>();
+        services.AddSingleton<IAssistantProviderService>(provider => provider.GetRequiredService<Intelligence.AssistantProviderService>());
+        services.AddSingleton<IMailClassifier, Intelligence.ProviderMailClassifier>();
         services.AddSingleton<ISemanticIndexJobRegistry, SemanticIndexJobRegistry>();
         services.AddSingleton<IIntelligenceMessageContextResolver, IntelligenceMessageContextResolver>();
         services.AddSingleton<IMailIntelligenceCoordinator, MailIntelligenceCoordinator>();
-        services.AddSingleton<MailIntelligenceEnvelopeBuilder>();
         services.AddSingleton<IWinoIntelligenceCoordinator, WinoIntelligenceCoordinator>();
         services.AddSingleton<IIntelligenceCoverageHandoff, IntelligenceCoverageHandoff>();
-        services.AddSingleton<MailIntelligenceStore>();
-        services.AddSingleton<IMailIntelligenceStore>(provider => provider.GetRequiredService<MailIntelligenceStore>());
-        services.AddSingleton<IIntelligenceResultKeyRows>(provider => provider.GetRequiredService<MailIntelligenceStore>());
-        services.AddSingleton<IntelligenceResultKeyPresence>();
-        services.AddSingleton<IIntelligenceResultKeyStore, IntelligenceResultKeyStore>();
-        services.AddSingleton<IntelligenceResultKeyLifecycle>();
-        services.AddSingleton<IntelligenceTransportKeyProvider>();
+        services.AddSingleton<IMailIntelligenceStore, MailIntelligenceStore>();
         services.AddSingleton<ILocalIntelligenceService, LocalIntelligenceService>();
-        services.AddSingleton<IContentEnvelopeEncryptor>(_ =>
-            new PemContentEnvelopeEncryptor(EmbeddedIntelligencePublicKeyProvider.Load()));
-        services.AddSingleton<ISyncSnapshotKeyService, SyncSnapshotKeyService>();
-        services.AddTransient<IWinoAccountDataSyncService, WinoAccountDataSyncService>();
+        services.AddTransient<IBackupService, BackupService>();
         services.AddSingleton<IPictureStorageService, PictureStorageService>();
         services.AddSingleton<IThumbnailService, ThumbnailService>();
         services.AddSingleton<IBrandIndicatorService, BrandIndicators.BrandIndicatorService>();
@@ -173,22 +166,8 @@ public static class ServicesContainerSetup
         services.AddSingleton<ICalDavStateStore, CalDavStateStore>();
         services.AddTransient<ICalendarCapabilityService, CalendarCapabilityService>();
         services.AddSingleton<IWhatsNewService, WhatsNewService>();
-        services.AddSingleton<IRelayIntroductionService>(provider => new PushRelay.RelayIntroductionService(
-            provider.GetRequiredService<IPreferencesService>(),
-            provider.GetRequiredService<IConfigurationService>(),
-            provider.GetRequiredService<IAccountService>(),
-            provider.GetRequiredService<IPlatformCapabilities>(),
-            () => provider.GetRequiredService<IPushRelayRegistrationService>(),
-            () => provider.GetRequiredService<IAppPolicyAcceptanceSyncService>()));
-        services.AddSingleton<IAppPolicyAcceptanceSyncService>(provider => new PushRelay.AppPolicyAcceptanceSyncService(
-            provider.GetRequiredService<IConfigurationService>(),
-            provider.GetRequiredService<IWinoAccountProfileService>(),
-            provider.GetRequiredService<IWinoAccountApiClient>(),
-            provider.GetService<IPushRelayDeviceInfo>(),
-            provider.GetService<IMessenger>()));
 
-        // One owner for sync mode, per-account live coverage, intervals, catch-ups and relay retries. It is also the
-        // IRelayHealth the shell binds; the socket coordinator stays the raw input underneath it.
+        // One owner for the automatic synchronization schedule: intervals, per-account live coverage and the quota window.
         services.AddSingleton(provider => new Synchronization.TaskQuotaGate(
             provider.GetRequiredService<IMailProviderRegistry>(),
             provider.GetRequiredService<ITaskService>()));
@@ -196,85 +175,26 @@ public static class ServicesContainerSetup
             provider.GetRequiredService<IPreferencesService>(),
             provider.GetRequiredService<IPlatformCapabilities>(),
             provider.GetRequiredService<IAccountService>(),
-            provider.GetRequiredService<IPushRelayRegistrationService>(),
             provider.GetRequiredService<ISynchronizationManager>(),
             provider.GetRequiredService<IMessenger>(),
             provider.GetRequiredService<Synchronization.TaskQuotaGate>(),
-            provider.GetRequiredService<IMailProviderRegistry>(),
-            provider.GetService<IRelayIntroductionService>(),
-            provider.GetService<IRelaySocketCoordinator>()));
-        services.AddSingleton<IRelayHealth>(provider => provider.GetRequiredService<ISyncCoordinator>());
+            provider.GetRequiredService<IMailProviderRegistry>()));
     }
 
     /// <summary>
-    /// Wino Assistant: the capture transport (the interpret socket), the Wino Agent Runtime's ports (plan section 4.3)
-    /// and the runtime host that owns the brain and its sync. The runtime never executes; <c>Wino.Core</c> registers
-    /// the plan executor.
+    /// Wino Assistant: the assistant's provider choice and agreement, the reader that sends each request to that provider
+    /// once, the Wino Agent Runtime's ports (plan section 4.3) and the runtime host that owns the brain. The runtime never executes; <c>Wino.Core</c> registers the plan executor.
     /// </summary>
     private static void RegisterAssistantServices(IServiceCollection services)
     {
-        services.AddSingleton<IAssistantCommandService, Assistant.AssistantCommandService>();
-        services.AddSingleton<Assistant.AssistantReadingClient>();
-        services.AddSingleton<Wino.Agent.Runtime.Ports.IReadingClient>(provider => provider.GetRequiredService<Assistant.AssistantReadingClient>());
+        services.AddSingleton<Wino.Agent.Runtime.Ports.IReadingClient, Intelligence.ProviderReadingClient>();
+        services.AddSingleton<Wino.Agent.Runtime.Ports.IAgentPlanWording, Assistant.AgentPlanWording>();
         services.AddSingleton<Wino.Agent.Runtime.Ports.IAgentDomainQueries, Assistant.AgentDomainQueries>();
         services.AddSingleton<Wino.Agent.Runtime.Ports.IAgentBrainStorage>(provider => new Assistant.AgentBrainStorage(
             provider.GetRequiredService<IApplicationConfiguration>(), provider.GetService<ISecureItemStore>(), provider.GetService<ISecretProtector>()));
         services.AddSingleton<Wino.Agent.Runtime.Ports.IAgentClock, Assistant.AgentClock>();
-        services.AddSingleton<Wino.Agent.Runtime.Ports.IBrainSyncTransport, Assistant.AgentBrainSyncTransport>();
         services.AddSingleton<Assistant.AgentPrompterRelay>();
         services.AddSingleton<Assistant.IAgentRuntimeHost, Assistant.AgentRuntimeHost>();
         services.AddSingleton<Wino.Agent.Runtime.IAgentRuntime>(provider => provider.GetRequiredService<Assistant.IAgentRuntimeHost>().Runtime);
-    }
-
-    /// <summary>
-    /// Live notifications through WinoRelay. The platform adapters (<see cref="IPushRelayDeviceIdentityStore"/>,
-    /// <see cref="IPushRelayDeviceInfo"/>, <see cref="IPushTokenProvider"/>) come from the heads and are optional:
-    /// without them the registration service reports <c>UnsupportedPlatform</c> and sends nothing.
-    /// </summary>
-    private static void RegisterPushRelayServices(IServiceCollection services)
-    {
-        services.AddSingleton<IPushRelayDeviceCredentialStore>(provider =>
-            provider.GetService<ISecureItemStore>() is { } secureItems
-                ? new SecureItemPushRelayDeviceCredentialStore(secureItems)
-                : new ProtectedFilePushRelayDeviceCredentialStore(provider.GetRequiredService<ISecretProtector>(), provider.GetRequiredService<IApplicationConfiguration>()));
-        services.AddSingleton<IPushRelayTokenProvider>(provider => new PushRelayTokenProvider(
-            provider.GetRequiredService<IWinoAccountApiClient>(),
-            provider.GetRequiredService<IWinoAccountSessionService>(),
-            provider.GetRequiredService<IPushRelayDeviceCredentialStore>(),
-            // Every head registers its provider (iOS App Attest, Android Play Integrity, Windows and macOS bound keys); "none" is the fallback.
-            provider.GetService<IDeviceAttestationProvider>() ?? new NoDeviceAttestationProvider(),
-            provider.GetService<IPushRelayDeviceInfo>()));
-        services.AddSingleton<IPushRelayClient>(provider => new PushRelayClient(provider.GetRequiredService<IPushRelayTokenProvider>()));
-        services.AddSingleton<IPushRelayStateStore>(provider => new ConfigurationPushRelayStateStore(provider.GetRequiredService<IConfigurationService>()));
-        services.AddSingleton<IPushRelayMailboxRegistrationBuilder>(provider => new ImapPushRelayMailboxRegistrationBuilder(
-            provider.GetRequiredService<IAccountService>(), provider.GetService<IPushRelayDeviceInfo>()));
-        services.AddSingleton<IPushRelayRegistrationService>(provider => new PushRelayRegistrationService(
-            provider.GetRequiredService<IPushRelayClient>(),
-            provider.GetRequiredService<IPushRelayTokenProvider>(),
-            provider.GetRequiredService<IPushRelayStateStore>(),
-            provider.GetRequiredService<IWinoAccountSessionService>(),
-            provider.GetRequiredService<IAccountService>(),
-            provider.GetServices<IPushRelayMailboxRegistrationBuilder>(),
-            provider.GetRequiredService<IPlatformCapabilities>(),
-            provider.GetRequiredService<IAppMetadataService>(),
-            provider.GetService<ITranslationService>(),
-            provider.GetService<IMessenger>(),
-            provider.GetService<IPushRelayDeviceIdentityStore>(),
-            provider.GetService<IPushRelayDeviceInfo>(),
-            provider.GetService<IPushTokenProvider>(),
-            socketKeys: provider.GetService<IPushRelaySocketKeyStore>(),
-            preferences: provider.GetService<IPreferencesService>()));
-        // Lazy, so the profile service (which signs the relay device out) is never built around the relay graph.
-        services.AddSingleton<Func<IPushRelayRegistrationService>>(provider => () => provider.GetRequiredService<IPushRelayRegistrationService>());
-        services.AddSingleton<IRelayAlertCoverage>(new RelayAlertCoverage());
-        services.AddSingleton<IPushRelayNotificationHandler>(provider => new PushRelayNotificationHandler(
-            provider.GetRequiredService<IPushRelayRegistrationService>(),
-            provider.GetRequiredService<IAccountService>(),
-            () => provider.GetRequiredService<IApplicationRuntime>(),
-            () => provider.GetService<INotificationBuilder>(),
-            provider.GetService<IPushRelayAppManagedRegistrationStore>(),
-            provider.GetRequiredService<IRelayAlertCoverage>(),
-            provider.GetService<IPushRelayDeviceInfo>(),
-            provider.GetService<IPushRelayClient>()));
     }
 }

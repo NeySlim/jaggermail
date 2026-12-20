@@ -195,6 +195,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -263,7 +264,20 @@
             </FlipView.ItemTemplate>
         </FlipView>
 
-        <Grid Grid.Row="2">
+        <!--  Automatic sorting is paused or at its monthly ceiling: say why above the cards, which stay.  -->
+        <InfoBar
+            Title="{x:Bind domain:Translator.MailSorting_SectionTitle, Mode=OneTime}"
+            Grid.Row="2"
+            Margin="8,8,8,0"
+            AutomationProperties.AutomationId="DailyBriefingSortingNotice"
+            AutomationProperties.LiveSetting="Polite"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasSortingNotice, Mode=OneWay}"
+            Message="{x:Bind ViewModel.SortingNoticeText, Mode=OneWay}"
+            Severity="Warning"
+            Visibility="{x:Bind ViewModel.HasSortingNotice, Mode=OneWay}" />
+
+        <Grid Grid.Row="3">
             <ListView
                 x:Name="BriefingListView"
                 Padding="0,6"

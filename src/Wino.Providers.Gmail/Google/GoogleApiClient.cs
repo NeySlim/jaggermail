@@ -48,8 +48,6 @@ namespace Wino.Providers.Gmail.Google;
 [JsonSerializable(typeof(ModifyContactGroupMembersResponse))]
 [JsonSerializable(typeof(UpdateContactPhotoRequest))]
 [JsonSerializable(typeof(Profile))]
-[JsonSerializable(typeof(WatchRequestBody))]
-[JsonSerializable(typeof(WatchResponse))]
 [JsonSerializable(typeof(DriveFile), TypeInfoPropertyName = "DriveFile")]
 internal partial class GoogleApiJsonContext : JsonSerializerContext;
 

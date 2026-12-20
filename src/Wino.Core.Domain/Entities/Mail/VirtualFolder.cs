@@ -7,7 +7,7 @@ namespace Wino.Core.Domain.Entities.Mail;
 
 /// <summary>
 /// A saved query over the local mail of several folders and accounts. It is stored on this device only and is not
-/// part of Wino Account settings sync.
+/// part of the backup.
 /// </summary>
 public class VirtualFolder
 {

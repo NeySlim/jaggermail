@@ -78,7 +78,10 @@ public sealed partial class TurnResolver
         // A creation about the selection ("write her that..." with a contact selected) acts on nothing existing: the selection
         // answers its people and its account, not its target.
         if (step.On == AssistantStep.OnSelection && ActionCatalog.Creates(action)) return (StepTarget.None.Instance, null);
-        if (step.On == AssistantStep.OnSelection || (item is null && _t.Request.Selection is not null && !ActionCatalog.Creates(action) && ActionCatalog.ItemKindOf(action) is { } k0 && SelectionKindMatches(k0)))
+        var ownFilters = step.Args.Any(a => FilterArgs.Contains(a.Name) && (a.Ref is not null || a.Refs is { Count: > 0 }));
+        // A step with its own filters ("archive the mails from Paul") acts on what they find even with mails selected; only
+        // a step that names nothing falls back to the selection.
+        if (step.On == AssistantStep.OnSelection || (item is null && !ownFilters && _t.Request.Selection is not null && !ActionCatalog.Creates(action) && ActionCatalog.ItemKindOf(action) is { } k0 && SelectionKindMatches(k0)))
         {
             // "archive the first one" with several selected: the part of the selection the scope names, in the app's order.
             var selection = _t.Request.Selection;
@@ -87,8 +90,7 @@ public sealed partial class TurnResolver
 
         // "them", "these" with no selection, an ellipsis or a correction after a turn that ran, or a bare action with nothing
         // named right after a find ("mark them read" with the pronoun dropped): the items the previous turn touched.
-        var ownFilters = step.Args.Any(a => FilterArgs.Contains(a.Name) && (a.Ref is not null || a.Refs is { Count: > 0 }));
-        var bare = item is null && step.From is null && step.N == 1 && !ownFilters;
+        var bare =item is null && step.From is null && step.N == 1 && !ownFilters;
         // An item whose words the user did not say was copied from the previous turn by the classifier: it points back too,
         // unless the step filters anew ("and the ones from Christian too").
         var copied = !ownFilters && item is { Text.Length: > 0 } && item.By != AssistantRefBy.Pronoun && !TextMatch.Quoted(_t.Request.Text, item.Text) && !TextMatch.Quoted(_t.Request.Text, item.Norm);
@@ -433,7 +435,6 @@ public sealed partial class TurnResolver
             if (bodyRef.Content?.Mode == AssistantRefBy.Composed && bodyRef.Content.Points is { Count: > 0 } points)
             {
                 body = new DraftBody(string.Join("\n", points), BodyKind.Points, bodyRef.Content.Language);
-                _t.Composes.Add(new PendingCompose(step.N, "body", points, AssistantComposeKinds.Body, bodyRef.Content.Language, bodyRef.Content.Tone, bodyRef.Content.Length, to.People, accountId));
             }
             else if (ContentText(bodyRef) is { } text) body = new DraftBody(text, BodyKind.Dictated, bodyRef.Content?.Language);
         }
@@ -502,7 +503,7 @@ public sealed partial class TurnResolver
         var messageRef = Refs(step, "message").FirstOrDefault();
         string? message = ContentText(messageRef);
         if (messageRef?.Content?.Mode == AssistantRefBy.Composed && messageRef.Content.Points is { Count: > 0 } points)
-            _t.Composes.Add(new PendingCompose(step.N, "message", points, AssistantComposeKinds.ResponseMessage, messageRef.Content.Language, messageRef.Content.Tone, messageRef.Content.Length, [], scope.One));
+            message = string.Join("\n", points);
         SlotRequest? slot = null;
         if (Refs(step, "slot").FirstOrDefault() is { } slotRef)
         {

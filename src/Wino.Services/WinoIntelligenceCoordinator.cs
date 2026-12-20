@@ -2,156 +2,78 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Messaging;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Ai;
 using Wino.Core.Domain.Models.Intelligence;
-using Wino.Core.Domain.Models.MailItem;
+using Wino.Core.Domain.Models.LocalAi;
 using Wino.Core.Domain.Models.SemanticIndexing;
-using Wino.Mail.Api.Contracts.Ai;
-using Wino.Mail.Api.Contracts.Common;
-using Wino.Mail.Contracts.Intelligence;
-using Wino.Services.Extensions;
-using Wino.Core.Domain.Messaging.UI;
-using Wino.Services.Interfaces;
 using Wino.Mail.Contracts.Content;
 using Wino.Services.ContentProcessing;
+using Wino.Services.Extensions;
+using Wino.Services.Intelligence;
+using Wino.Services.LocalAi.Translation;
+using Wino.Services.Interfaces;
 
 namespace Wino.Services;
 
-public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoordinator, IDisposable
+public sealed partial class WinoIntelligenceCoordinator(
+    IIntelligenceAccessService access,
+    IAiProviderService aiProviders,
+    IMailTextGenerator textGenerator,
+    ILocalTranslationService localTranslation,
+    IMailIntelligenceCoordinator mailIntelligenceCoordinator,
+    IIntelligenceMessageContextResolver messageResolver,
+    IMimeFileService mimeFileService,
+    IPreferencesService preferencesService,
+    IWinoLogger logger,
+    IMailContentProjector contentProjector) : IWinoIntelligenceCoordinator, IDisposable
 {
-    private readonly IWinoAccountProfileService _profileService;
-    private readonly IMessenger _messenger;
-    private readonly IWinoAccountApiClient _apiClient;
-    private readonly IMailIntelligenceCoordinator _mailIntelligenceCoordinator;
-    private readonly IIntelligenceMessageContextResolver _messageResolver;
-    private readonly IMailIntelligenceStore _localStore;
-    private readonly IMimeFileService _mimeFileService;
-    private readonly IMailService _mailService;
-    private readonly IAccountService _accountService;
-    private readonly IWinoRequestDelegator _requestDelegator;
-    private readonly ITranslationService _translationService;
-    private readonly IPreferencesService _preferencesService;
-    private readonly IWinoLogger _logger;
-    private readonly IMailContentProjector _contentProjector;
-    private readonly IWinoAccountIntelligenceSnapshotService? _accountSnapshotService;
     private readonly ConcurrentDictionary<Guid, PendingRequest> _requests = new();
-
-    public WinoIntelligenceCoordinator(
-        IWinoAccountProfileService profileService,
-        IWinoAccountApiClient apiClient,
-        IMailIntelligenceCoordinator mailIntelligenceCoordinator,
-        IIntelligenceMessageContextResolver messageResolver,
-        IMailIntelligenceStore localStore,
-        IMimeFileService mimeFileService,
-        IMailService mailService,
-        IAccountService accountService,
-        IWinoRequestDelegator requestDelegator,
-        ITranslationService translationService,
-        IPreferencesService preferencesService,
-        IWinoLogger logger,
-        IMailContentProjector contentProjector,
-        IMessenger messenger,
-        IWinoAccountIntelligenceSnapshotService? accountSnapshotService = null)
-    {
-        _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
-        _profileService = profileService;
-        _apiClient = apiClient;
-        _mailIntelligenceCoordinator = mailIntelligenceCoordinator;
-        _messageResolver = messageResolver;
-        _localStore = localStore;
-        _mimeFileService = mimeFileService;
-        _mailService = mailService;
-        _accountService = accountService;
-        _requestDelegator = requestDelegator;
-        _translationService = translationService;
-        _preferencesService = preferencesService;
-        _logger = logger;
-        _contentProjector = contentProjector;
-        _accountSnapshotService = accountSnapshotService;
-
-        _messenger.Register<WinoIntelligenceAccessChanged>(this, static (recipient, _) =>
-            ((WinoIntelligenceCoordinator)recipient).InvalidateAccess());
-        _messenger.Register<WinoAccountSignedInMessage>(this, static (recipient, _) =>
-            ((WinoIntelligenceCoordinator)recipient).InvalidateAccessAndNotify());
-        _messenger.Register<WinoAccountSignedOutMessage>(this, static (recipient, _) =>
-            ((WinoIntelligenceCoordinator)recipient).InvalidateAccessAndNotify());
-        _messenger.Register<WinoAccountProfileUpdatedMessage>(this, static (recipient, _) =>
-            ((WinoIntelligenceCoordinator)recipient).InvalidateAccessAndNotify());
-    }
 
     public async Task<WinoIntelligenceSnapshot> GetSnapshotAsync(
         WinoIntelligenceContext context,
         CancellationToken cancellationToken = default)
     {
+        var summary = access.IsAvailable(IntelligenceFeatures.Summary);
+        var translation = access.IsAvailable(IntelligenceFeatures.Translation);
+        var classification = access.IsAvailable(IntelligenceFeatures.Classification);
+        if (!summary && !translation && !classification)
+            return WinoIntelligenceSnapshot.Hidden;
+
         try
         {
-            var metadata = context.IntelligenceMetadata;
-
-            AccessSnapshot access;
-            try
-            {
-                access = await GetAccessAsync(context, cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                _logger.CaptureException(exception, "LoadWinoIntelligenceAccess");
-                access = AccessSnapshot.None;
-            }
-
-            if (!access.HasAiPack)
-            {
-                return WinoIntelligenceSnapshot.Hidden;
-            }
-
-            var isSupportedProvider = context.ProviderType is MailProviderType.Outlook or MailProviderType.Gmail or MailProviderType.IMAP4 or MailProviderType.POP3;
-            var candidate = access.HasIntelligenceConsent && isSupportedProvider
-                ? await _messageResolver.FindCandidateAsync(context.LocalAccountId, context.MessageId, cancellationToken).ConfigureAwait(false)
-                : null;
-            var processingAvailable = access.CanConsumeQuota &&
-                                      access.HasIntelligenceConsent &&
-                                      context.IsSemanticIndexingEnabled &&
-                                      candidate is not null &&
-                                      isSupportedProvider;
+            var processingAvailable = classification && context.IsSemanticIndexingEnabled && RemoteMessageIdentity.IsSupported(context.ProviderType) &&
+                                      await messageResolver.FindCandidateAsync(context.LocalAccountId, context.MessageId, cancellationToken).ConfigureAwait(false) is not null;
             var state = processingAvailable
-                ? await _mailIntelligenceCoordinator.GetMessageStateAsync(context.LocalAccountId, context.MessageId, cancellationToken).ConfigureAwait(false)
+                ? await mailIntelligenceCoordinator.GetMessageStateAsync(context.LocalAccountId, context.MessageId, cancellationToken).ConfigureAwait(false)
                 : MailMessageIntelligenceState.Unsupported;
 
-            var language = ResolveSummaryLanguage();
-            var inference = context.InferenceProjection ??
-                            _contentProjector.Project(context.Html, MailContentProjectionProfile.Inference).Projection;
-            var cachedSummary = access.HasIntelligenceConsent
-                ? await _mimeFileService.GetSummaryTextAsync(
+            var cachedSummary = summary
+                ? await mimeFileService.GetSummaryTextAsync(
                     context.LocalAccountId,
                     context.FileId,
-                    CreateSummaryCacheKey(inference, language),
+                    CreateSummaryCacheKey(GetInferenceProjection(context), ResolveSummaryLanguage()),
                     cancellationToken).ConfigureAwait(false)
-                : string.Empty;
-            // The header is the entry point for consent, processing, and on-demand actions. An
-            // account that owns the add-on must retain that entry point even before consent or
-            // semantic indexing is enabled.
-            var visible = access.HasAiPack;
+                : null;
+
             return new WinoIntelligenceSnapshot(
-                visible,
-                access.CanConsumeQuota && access.HasIntelligenceConsent,
-                access.CanConsumeQuota && access.HasIntelligenceConsent,
+                true,
+                summary,
+                translation,
                 processingAvailable,
                 state,
-                access.MailboxId,
-                candidate?.RemoteMessageId,
-                metadata,
+                context.IntelligenceMetadata,
                 string.IsNullOrWhiteSpace(cachedSummary) ? null : cachedSummary);
         }
         catch (OperationCanceledException)
@@ -160,7 +82,7 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
         }
         catch (Exception exception)
         {
-            _logger.CaptureException(exception, "LoadWinoIntelligenceSnapshot");
+            logger.CaptureException(exception, "LoadWinoIntelligenceSnapshot");
             return WinoIntelligenceSnapshot.Hidden;
         }
     }
@@ -169,96 +91,211 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
     {
         var snapshot = await GetSnapshotAsync(context, cancellationToken).ConfigureAwait(false);
         if (!snapshot.IsProcessingAvailable)
-            throw new InvalidOperationException(WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode);
-        await _mailIntelligenceCoordinator.ProcessMessageAsync(context.LocalAccountId, context.MessageId, cancellationToken).ConfigureAwait(false);
+            throw new IntelligenceNotConfiguredException();
+
+        await mailIntelligenceCoordinator.ProcessMessageAsync(context.LocalAccountId, context.MessageId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Summaries follow the language chosen in Wino Intelligence settings. When the user has not
-    /// chosen one, they follow the app display language.
+    /// Summaries follow the language chosen in Intelligence settings; the preference falls back to the display language.
     /// </summary>
-    private string ResolveSummaryLanguage()
-    {
-        var preferredLanguage = _preferencesService.AiSummarizeLanguageCode;
-
-        return !string.IsNullOrWhiteSpace(preferredLanguage)
-            ? preferredLanguage
-            : _translationService.CurrentLanguageModel?.Code ?? "en-US";
-    }
+    private string ResolveSummaryLanguage() => preferencesService.AiSummarizeLanguageCode;
 
     public Task<WinoIntelligenceOperationResult<string>> SummarizeAsync(
         WinoIntelligenceContext context,
         Guid requestId,
         CancellationToken cancellationToken = default)
-        => RunAsync(context, requestId, async token =>
+        => RunAsync(context.ContentKey, requestId, async token =>
         {
-            var snapshot = await GetSnapshotAsync(context, token).ConfigureAwait(false);
-            if (!snapshot.IsSummaryAvailable)
-                throw new InvalidOperationException(WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode);
+            RequireFeature(IntelligenceFeatures.Summary);
             var language = ResolveSummaryLanguage();
-            var projection = context.InferenceProjection ??
-                             _contentProjector.Project(context.Html, MailContentProjectionProfile.Inference).Projection;
+            var projection = GetInferenceProjection(context);
             var cacheKey = CreateSummaryCacheKey(projection, language);
-            var cached = await _mimeFileService.GetSummaryTextAsync(context.LocalAccountId, context.FileId, cacheKey, token).ConfigureAwait(false);
+            var cached = await mimeFileService.GetSummaryTextAsync(context.LocalAccountId, context.FileId, cacheKey, token).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(cached))
                 return cached;
-            var summarySegments = CreateSummarySegments(projection.Segments);
-            if (summarySegments.Count == 0)
-                throw new InvalidOperationException(ApiErrorCodes.AiHtmlEmpty);
-            var response = await _profileService.SummarizeAsync(summarySegments, language, token).ConfigureAwait(false);
-            var summary = RequireSummary(response, "Summary request failed.");
-            await _mimeFileService.SaveSummaryTextAsync(context.LocalAccountId, context.FileId, cacheKey, summary, token).ConfigureAwait(false);
+
+            var segments = CreateSummarySegments(projection.Segments);
+            if (segments.Count == 0)
+                throw new IntelligenceRequestException(Translator.Intelligence_ContentEmpty);
+
+            var summary = await textGenerator.SummarizeAsync(segments, language, token).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(summary))
+                throw new IntelligenceRequestException(Translator.Intelligence_RequestFailed);
+
+            await mimeFileService.SaveSummaryTextAsync(context.LocalAccountId, context.FileId, cacheKey, summary, token).ConfigureAwait(false);
             return summary;
         }, cancellationToken);
 
-    public Task<WinoIntelligenceOperationResult<MailTranslationResult>> TranslateAsync(
+    public async Task<WinoIntelligenceOperationResult<MailTranslationResult>> TranslateAsync(
         WinoIntelligenceContext context,
         Guid requestId,
         string? sourceLanguage,
         string targetLanguage,
         CancellationToken cancellationToken = default)
-        => RunAsync(context, requestId, async token =>
+    {
+        string? notice = null;
+        LocalTranslationRequirement? required = null;
+        var onDevice = false;
+        var result = await RunAsync(context.ContentKey, requestId, async token =>
         {
-            var snapshot = await GetSnapshotAsync(context, token).ConfigureAwait(false);
-            if (!snapshot.IsTranslateAvailable)
-                throw new InvalidOperationException(WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode);
+            // The router: the engine comes from the translation preference only, never from what happens to work.
+            var choice = TranslationEngineChoice.Resolve(preferencesService, aiProviders);
+            if (choice.Kind == TranslationEngineKind.ProviderMissing)
+                throw new IntelligenceRequestException(Translator.LocalTranslation_ProviderMissing);
+            RequireFeature(IntelligenceFeatures.Translation);
+
             var projection = context.TranslationProjection ??
-                             _contentProjector.Project(context.Html, MailContentProjectionProfile.Translation).Projection;
-            var cacheKey = CreateTranslationCacheKey(projection, sourceLanguage, targetLanguage);
-            var cached = await _mimeFileService.GetTranslationMapJsonAsync(context.LocalAccountId, context.FileId, cacheKey, token).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(cached))
+                             contentProjector.Project(context.Html, MailContentProjectionProfile.Translation).Projection;
+            if (projection.Segments.Count == 0)
+                throw new IntelligenceRequestException(Translator.Intelligence_ContentEmpty);
+
+            string cacheKey;
+            if (choice.Kind == TranslationEngineKind.OnDevice)
             {
-                var cachedResult = JsonSerializer.Deserialize(cached, WinoIntelligenceJsonContext.Default.MailTranslationResult);
-                if (cachedResult is not null)
-                    return cachedResult;
+                onDevice = true;
+                var named = LocalTranslationLanguages.Normalize(sourceLanguage);
+                var source = named
+                             ?? localTranslation.DetectLanguage(string.Join('\n', projection.Segments.Select(static s => s.Text)))
+                             ?? throw new IntelligenceRequestException(Translator.LocalTranslation_LanguageNotDetected);
+                var target = LocalTranslationLanguages.Normalize(targetLanguage) ?? throw new IntelligenceRequestException(Translator.Intelligence_RequestFailed);
+                if (source == target)
+                    throw new IntelligenceRequestException(string.Format(CultureInfo.CurrentCulture, Translator.LocalTranslation_AlreadyInLanguageFormat, LocalTranslationLanguages.DisplayName(target)));
+
+                var requirement = await localTranslation.GetRequirementAsync(source, target, token).ConfigureAwait(false);
+                if (!requirement.IsOffered)
+                    throw PairNotOffered(source, target);
+
+                // Nothing is translated or downloaded until the user agreed: the screen gets what is needed and asks.
+                if (!requirement.IsReady)
+                {
+                    required = requirement;
+                    return null!;
+                }
+
+                var installed = await localTranslation.GetInstalledModelsAsync(token).ConfigureAwait(false);
+                var modelKey = LocalTranslationService.CreateModelKey(requirement.Route, installed, target, otherLanguages: named is null);
+                cacheKey = CreateTranslationCacheKey(projection, source, target, modelKey);
+                if (await ReadCachedTranslationAsync(context, cacheKey, token).ConfigureAwait(false) is { } cachedLocal)
+                    return cachedLocal;
+
+                LocalTranslationResult local;
+                try
+                {
+                    // The language as the user named it, or null: the service then detects it the same way as above and
+                    // may translate a paragraph clearly in another language with another installed model.
+                    local = await localTranslation.TranslateAsync([.. projection.Segments.Select(static s => s.Text)], named, target, token).ConfigureAwait(false);
+                }
+                catch (LocalTranslationException exception) when (exception.Error == LocalTranslationError.NotInstalled)
+                {
+                    // Removed between the check and the translation: ask again.
+                    required = await localTranslation.GetRequirementAsync(source, target, token).ConfigureAwait(false);
+                    if (required.IsReady)
+                        throw new IntelligenceRequestException(Translator.LocalTranslation_Failed);
+                    return null!;
+                }
+
+                var translatedLocal = new MailTranslationResult(
+                    local.SourceLanguage,
+                    [.. projection.Segments.Select((segment, index) => new MailTranslation(segment.Id, local.Texts[index]))]);
+                if (local.UntranslatedTexts > 0)
+                {
+                    notice = PartialNotice(local.UntranslatedTexts, projection.Segments.Count);
+                    return translatedLocal;
+                }
+
+                // Same key as the lookup above unless a model was found damaged and left out while translating.
+                await SaveCachedTranslationAsync(context, CreateTranslationCacheKey(projection, source, target, local.ModelKey), translatedLocal, token).ConfigureAwait(false);
+                return translatedLocal;
             }
-            var response = await _profileService.TranslateAsync(projection.Segments, sourceLanguage, targetLanguage, token).ConfigureAwait(false);
-            var translated = RequireTranslation(response, "Translation request failed.");
-            await _mimeFileService.SaveTranslationMapJsonAsync(
-                context.LocalAccountId,
-                context.FileId,
-                cacheKey,
-                JsonSerializer.Serialize(translated, WinoIntelligenceJsonContext.Default.MailTranslationResult),
-                token).ConfigureAwait(false);
+
+            var provider = choice.Provider!;
+
+            // A mail already in the target language sends nothing. Only the on-device word lists decide here; when they
+            // do not, the provider is asked as before.
+            var providerSource = string.IsNullOrWhiteSpace(sourceLanguage)
+                ? MailTextLanguage.Detect(ProtectedProjectionMarker().Replace(string.Join('\n', projection.Segments.Select(static s => s.Text)), " "))
+                : sourceLanguage;
+            if (LocalTranslationLanguages.Normalize(providerSource) is { } knownSource && knownSource == LocalTranslationLanguages.Normalize(targetLanguage))
+                throw new IntelligenceRequestException(string.Format(CultureInfo.CurrentCulture, Translator.LocalTranslation_AlreadyInLanguageFormat, LocalTranslationLanguages.DisplayName(knownSource)));
+
+            cacheKey =CreateTranslationCacheKey(projection, sourceLanguage ?? "detect", targetLanguage, ProviderCacheKey(provider));
+            if (await ReadCachedTranslationAsync(context, cacheKey, token).ConfigureAwait(false) is { } cached)
+                return cached;
+
+            var (translated, untranslated) = await textGenerator.TranslateAsync(provider.Id, projection.Segments, sourceLanguage, targetLanguage, token).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(translated.DetectedSourceLanguage) || translated.Translations.Count == 0)
+                throw new IntelligenceRequestException(Translator.Intelligence_RequestFailed);
+
+            // A partial result is shown with a notice but not kept, so asking again retries the segments that stayed untranslated.
+            if (untranslated > 0)
+            {
+                notice = PartialNotice(untranslated, projection.Segments.Count);
+                return translated;
+            }
+
+            await SaveCachedTranslationAsync(context, cacheKey, translated, token).ConfigureAwait(false);
             return translated;
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (result.IsCanceled)
+            return result;
+        if (required is not null && result.Error is null)
+            return result with { Value = null, RequiredTranslationModels = required, IsTranslatedOnDevice = false };
+        return result.Error is null ? result with { Notice = notice, IsTranslatedOnDevice = onDevice } : result;
+    }
+
+    public Task<WinoIntelligenceOperationResult<bool>> InstallTranslationModelsAsync(
+        WinoIntelligenceContext context,
+        Guid requestId,
+        LocalTranslationRequirement requirement,
+        IProgress<LocalTranslationInstallProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+        => RunAsync(context.ContentKey, requestId, async token =>
+        {
+            ArgumentNullException.ThrowIfNull(requirement);
+            if (TranslationEngineChoice.Resolve(preferencesService, aiProviders).Kind != TranslationEngineKind.OnDevice)
+                throw new IntelligenceRequestException(Translator.Intelligence_RequestFailed);
+            RequireFeature(IntelligenceFeatures.Translation);
+            if (!requirement.IsOffered)
+                throw PairNotOffered(requirement.SourceLanguage, requirement.TargetLanguage);
+
+            await localTranslation.InstallAsync(requirement, progress, token).ConfigureAwait(false);
+            return true;
         }, cancellationToken);
 
-    public async Task<bool> IsDraftRewriteAvailableAsync(Guid localAccountId, CancellationToken cancellationToken = default)
+    private static string PartialNotice(int untranslated, int total)
+        => untranslated == 1
+            ? string.Format(CultureInfo.CurrentCulture, Translator.WinoIntelligence_TranslationPartialOneFormat, total)
+            : string.Format(CultureInfo.CurrentCulture, Translator.WinoIntelligence_TranslationPartialFormat, untranslated, total);
+
+    private static IntelligenceRequestException PairNotOffered(string source, string target)
+        => new(string.Format(CultureInfo.CurrentCulture, Translator.LocalTranslation_PairNotOfferedFormat,
+            LocalTranslationLanguages.DisplayName(source), LocalTranslationLanguages.DisplayName(target)));
+
+    private static string DescribeLocalTranslationError(LocalTranslationException exception) => exception.Error switch
     {
-        try
-        {
-            return IsRewriteEligible(await GetAccessAsync(localAccountId, cancellationToken).ConfigureAwait(false));
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.CaptureException(exception, "LoadDraftRewriteAccess");
-            return false;
-        }
+        LocalTranslationError.NotOffered when exception.Pair is { } pair => PairNotOffered(pair.From, pair.To).Message,
+        LocalTranslationError.LanguageNotDetected => Translator.LocalTranslation_LanguageNotDetected,
+        LocalTranslationError.DownloadFailed => Translator.LocalTranslation_DownloadFailed,
+        LocalTranslationError.NotEnoughSpace => Translator.LocalTranslation_NotEnoughSpace,
+        LocalTranslationError.ModelDamaged => Translator.LocalTranslation_ModelDamaged,
+        _ => Translator.LocalTranslation_Failed,
+    };
+
+    private async Task<MailTranslationResult?> ReadCachedTranslationAsync(WinoIntelligenceContext context, string cacheKey, CancellationToken cancellationToken)
+    {
+        var cached = await mimeFileService.GetTranslationMapJsonAsync(context.LocalAccountId, context.FileId, cacheKey, cancellationToken).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(cached) ? null : JsonSerializer.Deserialize(cached, WinoIntelligenceJsonContext.Default.MailTranslationResult);
     }
+
+    private Task SaveCachedTranslationAsync(WinoIntelligenceContext context, string cacheKey, MailTranslationResult result, CancellationToken cancellationToken)
+        => mimeFileService.SaveTranslationMapJsonAsync(
+            context.LocalAccountId,
+            context.FileId,
+            cacheKey,
+            JsonSerializer.Serialize(result, WinoIntelligenceJsonContext.Default.MailTranslationResult),
+            cancellationToken);
 
     public Task<WinoIntelligenceOperationResult<string>> RewriteDraftAsync(
         Guid localAccountId,
@@ -266,113 +303,68 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
         string html,
         string mode,
         CancellationToken cancellationToken = default)
-        => RunAsync(CreateDraftContentKey(localAccountId), requestId, async token =>
+        => RunAsync($"draft:{localAccountId:N}", requestId, async token =>
         {
-            if (!IsRewriteEligible(await GetAccessAsync(localAccountId, token).ConfigureAwait(false)))
-                throw new InvalidOperationException(WinoAccountApiErrorTranslator.IntelligenceConsentRequiredCode);
-            if (string.IsNullOrWhiteSpace(mode))
-                throw new InvalidOperationException(ApiErrorCodes.ValidationFailed);
-            if (string.IsNullOrWhiteSpace(html))
-                throw new InvalidOperationException(ApiErrorCodes.AiHtmlEmpty);
+            RequireFeature(IntelligenceFeatures.Rewrite);
+            ArgumentException.ThrowIfNullOrWhiteSpace(mode);
 
-            // The API rewrites text and drops images, so inline image data would only count
-            // against the size limit.
-            html = MailContentProjectorExtensions.RemoveEmbeddedImageData(html);
+            // Inline image data carries no text, so it does not count against the size limit. The generator keeps it
+            // out of the request and puts it back in the answer.
+            var textHtml = MailContentProjectorExtensions.RemoveEmbeddedImageData(html);
+            if (string.IsNullOrWhiteSpace(textHtml))
+                throw new IntelligenceRequestException(Translator.Intelligence_ContentEmpty);
 
-            // A draft is sent whole, quoted history included, so the model can leave that history
-            // alone. Cutting it to fit would silently drop part of the user's message.
-            if (html.Length > DraftRewriteLimits.MaximumHtmlLength)
-                throw new InvalidOperationException(ApiErrorCodes.AiHtmlTooLarge);
+            // Cutting a draft to fit would silently drop part of the user's message.
+            if (textHtml.Length > DraftRewriteLimits.MaximumHtmlLength)
+                throw new IntelligenceRequestException(Translator.Intelligence_DraftTooLarge);
 
-            var response = await _profileService.RewriteAsync(html, mode, RewriteContexts.Composing, token).ConfigureAwait(false);
-            return RequireRewrite(response, "Rewrite request failed.");
+            var rewritten = await textGenerator.RewriteAsync(html, mode, token).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(rewritten)
+                ? throw new IntelligenceRequestException(Translator.Intelligence_RequestFailed)
+                : rewritten;
         }, cancellationToken);
-
-    /// <summary>Content key used to correlate and cancel draft rewrites for one account.</summary>
-    public static string CreateDraftContentKey(Guid localAccountId) => $"draft:{localAccountId:N}";
-
-    /// <summary>The same gate summarize and translate use.</summary>
-    private static bool IsRewriteEligible(AccessSnapshot access)
-        => access.HasAiPack && access.CanConsumeQuota && access.HasIntelligenceConsent;
 
     public void CancelRequest(Guid requestId)
     {
         if (_requests.TryGetValue(requestId, out var pending))
-            pending.Cancellation.Cancel();
+            TryCancel(pending);
     }
 
     public void CancelContext(string contentKey)
     {
         foreach (var request in _requests.Where(x => string.Equals(x.Value.ContentKey, contentKey, StringComparison.Ordinal)).ToArray())
-            request.Value.Cancellation.Cancel();
-    }
-
-    public void InvalidateAccess()
-    {
-        _ = Task.CompletedTask;
-    }
-
-    private void InvalidateAccessAndNotify()
-    {
-        InvalidateAccess();
-        _messenger.Send(new WinoIntelligenceAccessChanged());
+            TryCancel(request.Value);
     }
 
     public void Dispose()
     {
-        _messenger.UnregisterAll(this);
         foreach (var request in _requests.Values)
-            request.Cancellation.Cancel();
+            TryCancel(request);
     }
 
-    private Task<AccessSnapshot> GetAccessAsync(WinoIntelligenceContext context, CancellationToken cancellationToken)
-        => GetAccessAsync(context.LocalAccountId, cancellationToken);
-
-    private async Task<AccessSnapshot> GetAccessAsync(Guid localAccountId, CancellationToken cancellationToken)
+    /// <summary>
+    /// A request can finish on the thread pool between the lookup in <see cref="_requests"/> and the cancel, and its
+    /// source is then already disposed: there is nothing left to cancel.
+    /// </summary>
+    private static void TryCancel(PendingRequest pending)
     {
-        // Reader initialization must stay local. Authentication refreshes and entitlement API calls
-        // are explicit account/intelligence-management operations, never a side effect of opening mail.
-        var winoAccount = await _profileService.GetActiveAccountAsync().ConfigureAwait(false);
-        if (winoAccount is null)
-            return AccessSnapshot.None;
-
-        var entitlement = _accountSnapshotService is null
-            ? null
-            : await _accountSnapshotService.GetEntitlementAsync(cancellationToken).ConfigureAwait(false);
-        if (entitlement is not null && !entitlement.CanAccessSurfaces)
-            return AccessSnapshot.None;
-
-        if (_accountSnapshotService is not null)
+        try
         {
-            var accountSnapshot = await _accountSnapshotService.GetCachedAsync(winoAccount.Id, cancellationToken).ConfigureAwait(false);
-            if (accountSnapshot is not null)
-            {
-                if (accountSnapshot.Billing?.AiPack.HasAccess != true)
-                    return AccessSnapshot.None;
-
-                // The mailbox id comes from the local access record now, because the
-                // account snapshot no longer caches a server-side mailbox list.
-                var localAccess = await LoadAccessSnapshotAsync(localAccountId, cancellationToken).ConfigureAwait(false);
-                var hasConsent = accountSnapshot.Consent is { } consent && IsCurrent(consent);
-                return new(true, hasConsent, localAccess?.MailboxId, entitlement?.CanConsumeQuota ?? true);
-            }
+            pending.Cancellation.Cancel();
         }
-
-        // A cache miss intentionally means no access.
-        var persisted = await LoadAccessSnapshotAsync(localAccountId, cancellationToken).ConfigureAwait(false);
-        if (persisted is not null && persisted.WinoAccountId == winoAccount.Id)
-            return new(persisted.HasAiPack, persisted.HasIntelligenceConsent, persisted.MailboxId,
-                entitlement?.CanConsumeQuota ?? persisted.HasAiPack);
-
-        return AccessSnapshot.None;
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
-    private Task<WinoIntelligenceOperationResult<T>> RunAsync<T>(
-        WinoIntelligenceContext context,
-        Guid requestId,
-        Func<CancellationToken, Task<T>> action,
-        CancellationToken cancellationToken)
-        => RunAsync(context.ContentKey, requestId, action, cancellationToken);
+    private void RequireFeature(IntelligenceFeatures feature)
+    {
+        if (!access.IsAvailable(feature))
+            throw new IntelligenceNotConfiguredException();
+    }
+
+    private MailContentProjection GetInferenceProjection(WinoIntelligenceContext context)
+        => context.InferenceProjection ?? contentProjector.Project(context.Html, MailContentProjectionProfile.Inference).Projection;
 
     private async Task<WinoIntelligenceOperationResult<T>> RunAsync<T>(
         string contentKey,
@@ -393,10 +385,26 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
         {
             return new(requestId, contentKey, default, true, null);
         }
+        catch (IntelligenceNotConfiguredException)
+        {
+            return new(requestId, contentKey, default, false, Translator.Intelligence_NotConfigured);
+        }
+        catch (IntelligenceRequestException exception)
+        {
+            return new(requestId, contentKey, default, false, exception.Message);
+        }
+        catch (AiProviderException exception)
+        {
+            return new(requestId, contentKey, default, false, AiProviderErrorText.Describe(exception));
+        }
+        catch (LocalTranslationException exception)
+        {
+            return new(requestId, contentKey, default, false, DescribeLocalTranslationError(exception));
+        }
         catch (Exception exception)
         {
-            _logger.CaptureException(exception, "ExecuteWinoIntelligenceAction");
-            return new(requestId, contentKey, default, false, WinoAccountApiErrorTranslator.Translate(exception.Message));
+            logger.CaptureException(exception, "ExecuteWinoIntelligenceAction");
+            return new(requestId, contentKey, default, false, Translator.Intelligence_RequestFailed);
         }
         finally
         {
@@ -406,27 +414,27 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
         }
     }
 
-    private static string RequireSummary(ApiEnvelope<AiSummaryResultDto> response, string fallback)
-        => response.IsSuccess && response.Result is not null && !string.IsNullOrWhiteSpace(response.Result.Text)
-            ? response.Result.Text
-            : throw new InvalidOperationException(response.ErrorCode ?? fallback);
+    private string CreateSummaryCacheKey(MailContentProjection projection, string language)
+        => $"{projection.Version}-{projection.ContentHash}-{language}-{(aiProviders.WritingToolsProvider is { } provider ? ProviderCacheKey(provider) : "none")}";
 
-    private static MailTranslationResult RequireTranslation(ApiEnvelope<AiTranslationResultDto> response, string fallback)
-        => response.IsSuccess && response.Result is not null &&
-           !string.IsNullOrWhiteSpace(response.Result.DetectedSourceLanguage) &&
-           response.Result.Translations.Count > 0
-            ? new MailTranslationResult(response.Result.DetectedSourceLanguage, response.Result.Translations)
-            : throw new InvalidOperationException(response.ErrorCode ?? fallback);
+    /// <summary>
+    /// <paramref name="engineKey"/> names who translated: a provider's hash, or the on-device engine with every model
+    /// version ("firefox:fr-en@2.0"), so another engine or a new model writes its own entry. The MIME store makes the
+    /// key a safe file name.
+    /// </summary>
+    private static string CreateTranslationCacheKey(MailContentProjection projection, string sourceLanguage, string targetLanguage, string engineKey)
+        => $"{projection.Version}-{projection.ContentHash}-{sourceLanguage}-{targetLanguage}-{engineKey}";
 
-    private static string RequireRewrite(ApiEnvelope<AiTextResultDto> response, string fallback)
-        => response.IsSuccess && response.Result is not null && !string.IsNullOrWhiteSpace(response.Result.Html)
-            ? response.Result.Html
-            : throw new InvalidOperationException(response.ErrorCode ?? fallback);
+    /// <summary>Another kind or model writes another text. Hashed because a model name may be long or hold path characters.</summary>
+    private static string ProviderCacheKey(AiProvider provider)
+        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{(int)provider.Kind}\n{provider.Model}")))[..16];
 
-    private static string CreateSummaryCacheKey(MailContentProjection projection, string language)
-        => $"{projection.Version}-{projection.ContentHash}-{language}";
-
-    private static IReadOnlyList<MailContentSegment> CreateSummarySegments(IReadOnlyList<MailContentSegment> segments)
+    /// <summary>
+    /// The mail text in pieces the generator can split further. The total is bounded because a longer mail costs many
+    /// requests (paid ones with a cloud provider); such a mail fails with a message that names the bound instead of
+    /// being summarized from its beginning only.
+    /// </summary>
+    private static List<MailContentSegment> CreateSummarySegments(IReadOnlyList<MailContentSegment> segments)
     {
         const int maximumSegmentLength = 10_000;
         const int maximumTotalLength = 120_000;
@@ -435,8 +443,11 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
         foreach (var segment in segments)
         {
             var text = ProtectedProjectionMarker().Replace(segment.Text, string.Empty).Trim();
-            while (text.Length > 0 && remaining > 0 && output.Count < 500)
+            while (text.Length > 0)
             {
+                if (remaining == 0)
+                    throw new IntelligenceRequestException(string.Format(Translator.Intelligence_SummaryTooLong, maximumTotalLength.ToString("N0", CultureInfo.CurrentCulture)));
+
                 var length = Math.Min(Math.Min(text.Length, maximumSegmentLength), remaining);
                 if (length < text.Length)
                 {
@@ -455,8 +466,6 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
                     chunk));
                 remaining -= chunk.Length;
             }
-            if (remaining == 0 || output.Count == 500)
-                break;
         }
         return output;
     }
@@ -464,40 +473,8 @@ public sealed partial class WinoIntelligenceCoordinator : IWinoIntelligenceCoord
     [GeneratedRegex(@"⟦/?[ip]\d+⟧", RegexOptions.CultureInvariant)]
     private static partial Regex ProtectedProjectionMarker();
 
-    private static string CreateTranslationCacheKey(MailContentProjection projection, string? sourceLanguage, string targetLanguage)
-        => $"{projection.Version}-{projection.ContentHash}-{sourceLanguage ?? "detect"}-{targetLanguage}-gpt5mini-v1";
-
-    private static bool IsCurrent(IntelligenceConsentDto consent)
-        => consent.Status == ConsentStatuses.Active && consent.AcceptedPolicyVersion == consent.CurrentPolicyVersion;
-
-    private static DateTimeOffset ToUtc(DateTime value) => value.Kind switch
-    {
-        DateTimeKind.Utc => new DateTimeOffset(value),
-        DateTimeKind.Local => new DateTimeOffset(value.ToUniversalTime()),
-        _ => new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)),
-    };
-
-    private async Task<LocalIntelligenceAccessSnapshot?> LoadAccessSnapshotAsync(
-        Guid localAccountId, CancellationToken cancellationToken)
-    {
-        var access = await _localStore.GetAccessAsync(localAccountId, cancellationToken).ConfigureAwait(false);
-        if (access is not { } value)
-        {
-            return null;
-        }
-
-        return new LocalIntelligenceAccessSnapshot(
-            localAccountId,
-            Guid.Empty,
-            value.HasAiPack,
-            value.HasConsent,
-            value.MailboxId == Guid.Empty ? null : value.MailboxId,
-            DateTimeOffset.UtcNow);
-    }
-
     private sealed record PendingRequest(string ContentKey, CancellationTokenSource Cancellation);
-    private sealed record AccessSnapshot(bool HasAiPack, bool HasIntelligenceConsent, Guid? MailboxId, bool CanConsumeQuota)
-    {
-        public static AccessSnapshot None { get; } = new(false, false, null, false);
-    }
+
+    /// <summary>A request that cannot be done; the message is shown to the user as is.</summary>
+    private sealed class IntelligenceRequestException(string message) : Exception(message);
 }

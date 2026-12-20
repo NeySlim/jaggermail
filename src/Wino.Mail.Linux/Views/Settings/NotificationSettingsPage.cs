@@ -13,7 +13,7 @@ using Wino.Presentation.Linux;
 namespace Wino.Mail.Linux.Views.Settings;
 
 /// <summary>
-/// Notifications (Windows NotificationSettingsPage): page status banners, instant push, snooze, quiet hours, the mail,
+/// Notifications (Windows NotificationSettingsPage): page status banners, snooze, quiet hours, the mail,
 /// calendar and task sections, per-account overrides and reset.
 /// </summary>
 internal sealed class NotificationSettingsPage(NotificationSettingsPageViewModel viewModel, WinoViewServices services,
@@ -37,8 +37,6 @@ internal sealed class NotificationSettingsPage(NotificationSettingsPageViewModel
         Settings.Bind(vm, nameof(vm.IsSnoozed), static s => s.IsSnoozed, snoozed.SetRevealed);
         var quietTime = Page.AddBanner(Translator.NotificationSettings_DoNotDisturbOn);
         Settings.Bind(vm, nameof(vm.IsSystemQuietTimeActive), static s => s.IsSystemQuietTimeActive, quietTime.SetRevealed);
-
-        if (vm.IsPushRelaySectionVisible) AddInstantPush(vm);
 
         AddGroup(null, Snooze(vm));
 
@@ -107,39 +105,6 @@ internal sealed class NotificationSettingsPage(NotificationSettingsPageViewModel
             if (!IsReleased) ViewModel.RefreshSnoozeState();
         }));
         return Task.CompletedTask;
-    }
-
-    private void AddInstantPush(NotificationSettingsPageViewModel vm)
-    {
-        Adw.ActionRow push;
-        if (vm.IsPushRelayToggleVisible)
-        {
-            push = Settings.Switch(vm, Translator.NotificationSettings_RealtimePush_Title, Translator.NotificationSettings_RealtimePush_Description, WinoIconGlyph.Flash,
-                nameof(vm.IsPushRelayEnabled), static s => s.IsPushRelayEnabled, static (s, v) => s.IsPushRelayEnabled = v);
-            Settings.Enabled(push, vm, nameof(vm.IsPushRelayToggleEnabled), static s => s.IsPushRelayToggleEnabled);
-        }
-        else
-        {
-            push = WinoSettingsRows.Action(Translator.NotificationSettings_RealtimePush_Title, Translator.NotificationSettings_RealtimePush_Description, WinoIconGlyph.Flash);
-        }
-
-        // The push relay is not connected on Linux yet, so the shared view model reports the relay as disconnected while
-        // timer sync runs; its sign-in, reconnect and mailbox rows would ask for something that cannot work here.
-        AddGroup(null,
-            push,
-            TextRow(nameof(vm.PushRelayProblemText), static s => s.PushRelayProblemText));
-    }
-
-    private Adw.PreferencesRow TextRow(string property, Func<NotificationSettingsPageViewModel, string?> read)
-    {
-        var caption = WinoSettingsRows.Caption(null);
-        var row = WinoSettingsRows.Custom(caption);
-        Settings.Bind(ViewModel, property, read, text =>
-        {
-            caption.SetText(text ?? string.Empty);
-            row.SetVisible(!string.IsNullOrEmpty(text));
-        });
-        return row;
     }
 
     private Adw.ActionRow Snooze(NotificationSettingsPageViewModel vm)

@@ -21,16 +21,11 @@ internal sealed class AboutPage(AboutPageViewModel viewModel, WinoViewServices s
         AddGroup(null, Settings.Command(Translator.SettingsWhatsNew_Title, Translator.SettingsWhatsNew_Description, WinoIconGlyph.Announcement, vm.OpenWhatsNewCommand));
 
         AddGroup(null,
-            Link(Translator.SettingsWebsite_Title, Translator.SettingsWebsite_Description, WinoIconGlyph.Globe, vm.WebsiteUrl),
             Link(Translator.SettingsAboutGithub_Title, Translator.SettingsAboutGithub_Description, WinoIconGlyph.GitHub, vm.GitHubUrl),
-            Link(Translator.SettingsDiscord_Title, Translator.SettingsDiscord_Description, WinoIconGlyph.Discord, vm.DiscordChannelUrl),
-            vm.IsMicrosoftStoreAvailable ? Link(Translator.SettingsStore_Title, Translator.SettingsStore_Description, WinoIconGlyph.MicrosoftStore, "Store") : null,
-            Link(Translator.SettingsPaypal_Title, Translator.SettingsPaypal_Description, WinoIconGlyph.PayPal, vm.PaypalUrl),
-            Link(Translator.SettingsPrivacyPolicy_Title, Translator.SettingsPrivacyPolicy_Description, WinoIconGlyph.Eye, vm.PrivacyPolicyUrl));
+            Link(Translator.SettingsDiscord_Title, Translator.SettingsDiscord_Description, WinoIconGlyph.Discord, vm.DiscordChannelUrl));
 
         var logs = WinoSettingsRows.Action(Translator.SettingsEnableLogs_Title, Translator.SettingsEnableLogs_Description);
         WinoSettingsRows.Suffix(logs, Settings.Button(Translator.Buttons_Share, vm.ShareWinoLogCommand));
-        WinoSettingsRows.Suffix(logs, Settings.Button(Translator.Buttons_UploadLogs, vm.UploadWinoLogsCommand));
         WinoSettingsRows.Suffix(logs, Settings.SwitchSuffix(p, Translator.SettingsEnableLogs_Title, nameof(p.IsLoggingEnabled),
             static s => s.IsLoggingEnabled, static (s, v) => s.IsLoggingEnabled = v));
 

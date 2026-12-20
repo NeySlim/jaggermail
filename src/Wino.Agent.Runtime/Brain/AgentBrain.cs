@@ -7,7 +7,7 @@ namespace Wino.Agent.Runtime.Brain;
 /// <summary>The local brain as the app and the memory screen see it. Writes are saved through <see cref="IAgentBrainStorage"/>.</summary>
 public interface IAgentBrain
 {
-    /// <summary>Live entries (no tombstones), newest change first.</summary>
+    /// <summary>The entries, newest change first.</summary>
     IReadOnlyList<BrainEntry> Entries { get; }
 
     event EventHandler? Changed;
@@ -23,19 +23,15 @@ public interface IAgentBrain
 
     Task ForgetAllAsync(CancellationToken ct);
 
-    /// <summary>The plain document (for the developer export and for sync encryption).</summary>
+    /// <summary>A copy of the plain document.</summary>
     BrainDocument Export();
-
-    /// <summary>Merges a document into this brain per entry (newer <c>changedAt</c> wins, tombstones win over older live entries).</summary>
-    Task ImportAsync(BrainDocument document, CancellationToken ct);
 }
 
 /// <summary>The in-memory brain with its queries by kind, subject and value, and the store behind it.</summary>
 public sealed class AgentBrain : IAgentBrain
 {
-    public const int MaxLiveEntries = 500;
+    public const int MaxEntries = 500;
     public const int MaxPicks = 200;
-    public static readonly TimeSpan TombstoneRetention = TimeSpan.FromDays(90);
     public static readonly TimeSpan DeclineRetention = TimeSpan.FromDays(30);
 
     private readonly BrainStore _store;
@@ -55,12 +51,7 @@ public sealed class AgentBrain : IAgentBrain
 
     public IReadOnlyList<BrainEntry> Entries
     {
-        get { lock (_gate) return _document.Entries.Where(e => e.IsLive).OrderByDescending(e => e.ChangedAt).ToList(); }
-    }
-
-    public string DeviceId
-    {
-        get { lock (_gate) return _document.DeviceId; }
+        get { lock (_gate) return _document.Entries.OrderByDescending(e => e.ChangedAt).ToList(); }
     }
 
     public async Task LoadAsync(CancellationToken ct)
@@ -68,8 +59,7 @@ public sealed class AgentBrain : IAgentBrain
         var loaded = await _store.LoadAsync(ct).ConfigureAwait(false);
         lock (_gate)
         {
-            _document = loaded ?? new BrainDocument { DeviceId = Guid.NewGuid().ToString("N") };
-            if (string.IsNullOrEmpty(_document.DeviceId)) _document.DeviceId = Guid.NewGuid().ToString("N");
+            _document = loaded ?? new BrainDocument();
             _loaded = true;
             Prune();
         }
@@ -82,12 +72,12 @@ public sealed class AgentBrain : IAgentBrain
     public IReadOnlyList<BrainEntry> Find(BrainEntryKind kind, string? value = null)
     {
         lock (_gate)
-            return _document.Entries.Where(e => e.IsLive && e.Kind == kind && (value is null || string.Equals(e.Value, value, StringComparison.OrdinalIgnoreCase))).ToList();
+            return _document.Entries.Where(e => e.Kind == kind && (value is null || string.Equals(e.Value, value, StringComparison.OrdinalIgnoreCase))).ToList();
     }
 
     public IReadOnlyList<BrainEntry> FindBySubject(string subjectKey)
     {
-        lock (_gate) return _document.Entries.Where(e => e.IsLive && e.Subject.Key == subjectKey).ToList();
+        lock (_gate) return _document.Entries.Where(e => e.Subject.Key == subjectKey).ToList();
     }
 
     /// <summary>The pick the user made for these words and this kind, if any (and not declined).</summary>
@@ -95,14 +85,14 @@ public sealed class AgentBrain : IAgentBrain
     {
         if (foldedWords.Length == 0) return null;
         lock (_gate)
-            return _document.Entries.FirstOrDefault(e => e.IsLive && e.Kind == BrainEntryKind.Pick && e.Subject.Text == foldedWords
+            return _document.Entries.FirstOrDefault(e => e.Kind == BrainEntryKind.Pick && e.Subject.Text == foldedWords
                 && (kind is null || e.Subject.ItemKind == kind.ToString()));
     }
 
     public bool IsDeclined(string signature)
     {
         lock (_gate)
-            return _document.Entries.Any(e => e.IsLive && e.Kind == BrainEntryKind.Declined && e.Value == signature && e.CreatedAt > Time.GetUtcNow() - DeclineRetention);
+            return _document.Entries.Any(e => e.Kind == BrainEntryKind.Declined && e.Value == signature && e.CreatedAt > Time.GetUtcNow() - DeclineRetention);
     }
 
     public IReadOnlyList<BrainEntry> PreferencesFor(string subjectKey) => FindBySubject(subjectKey).Where(e => e.Kind == BrainEntryKind.Preference).ToList();
@@ -124,8 +114,6 @@ public sealed class AgentBrain : IAgentBrain
             entry.Value = value;
             entry.Source = source;
             entry.ChangedAt = now;
-            entry.DeletedAt = null;
-            entry.DeviceId = _document.DeviceId;
             if (!string.IsNullOrWhiteSpace(saidAs) && !entry.SaidAs.Contains(saidAs, StringComparer.OrdinalIgnoreCase)) entry.SaidAs.Add(saidAs);
             if (entry.SaidAs.Count > 8) entry.SaidAs.RemoveAt(0);
             Prune();
@@ -135,14 +123,13 @@ public sealed class AgentBrain : IAgentBrain
         return entry;
     }
 
-    /// <summary>Tombstones every live entry of the kind + value whose subject differs (a correction: "no, my father is Mehmet").</summary>
+    /// <summary>Removes every entry of the kind + value whose subject differs (a correction: "no, my father is Mehmet").</summary>
     public async Task ReplaceAsync(BrainEntryKind kind, string value, BrainSubject keep, CancellationToken ct)
     {
         lock (_gate)
         {
             var keepKey = keep.Key;
-            foreach (var e in _document.Entries.Where(e => e.IsLive && e.Kind == kind && string.Equals(e.Value, value, StringComparison.OrdinalIgnoreCase) && e.Subject.Key != keepKey))
-                Tombstone(e);
+            _document.Entries.RemoveAll(e => e.Kind == kind && string.Equals(e.Value, value, StringComparison.OrdinalIgnoreCase) && e.Subject.Key != keepKey);
         }
 
         await SaveAsync(ct).ConfigureAwait(false);
@@ -152,7 +139,7 @@ public sealed class AgentBrain : IAgentBrain
     {
         lock (_gate)
         {
-            if (_document.Entries.FirstOrDefault(e => e.Id == entryId) is { } e) Tombstone(e);
+            _document.Entries.RemoveAll(e => e.Id == entryId);
         }
 
         await SaveAsync(ct).ConfigureAwait(false);
@@ -162,7 +149,7 @@ public sealed class AgentBrain : IAgentBrain
     {
         lock (_gate)
         {
-            foreach (var e in _document.Entries.Where(e => e.IsLive && predicate(e)).ToList()) Tombstone(e);
+            _document.Entries.RemoveAll(e => predicate(e));
         }
 
         await SaveAsync(ct).ConfigureAwait(false);
@@ -172,13 +159,13 @@ public sealed class AgentBrain : IAgentBrain
     {
         lock (_gate)
         {
-            foreach (var e in _document.Entries.Where(e => e.IsLive)) Tombstone(e);
+            _document.Entries.Clear();
         }
 
         await SaveAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Changes a group's members (adds or removes one); an empty group is tombstoned.</summary>
+    /// <summary>Changes a group's members (adds or removes one); an empty group is removed.</summary>
     public async Task UpdateGroupAsync(string concept, IReadOnlyList<string> add, IReadOnlyList<string> remove, string? saidAs, CancellationToken ct)
     {
         var existing = Find(BrainEntryKind.Group).FirstOrDefault(g => string.Equals(g.Subject.Text, concept, StringComparison.OrdinalIgnoreCase));
@@ -192,39 +179,18 @@ public sealed class AgentBrain : IAgentBrain
     public BrainDocument Export()
     {
         lock (_gate)
-            return new BrainDocument { V = _document.V, DeviceId = _document.DeviceId, Entries = _document.Entries.Select(e => e.Clone()).ToList() };
+            return new BrainDocument { V = _document.V, Entries = _document.Entries.Select(e => e.Clone()).ToList() };
     }
 
-    public async Task ImportAsync(BrainDocument document, CancellationToken ct)
-    {
-        lock (_gate)
-        {
-            _document = BrainMerge.Merge(_document, document, Time.GetUtcNow());
-            Prune();
-        }
-
-        await SaveAsync(ct).ConfigureAwait(false);
-    }
-
-    public string ExportJson() => JsonSerializer.Serialize(Export(), BrainJsonContext.Default.BrainDocument);
-
-    private void Tombstone(BrainEntry e)
-    {
-        e.DeletedAt = Time.GetUtcNow();
-        e.ChangedAt = e.DeletedAt.Value;
-        e.DeviceId = _document.DeviceId;
-    }
-
-    /// <summary>Drops old tombstones and expired declines, evicts the oldest picks over the cap and the oldest entries over the live cap.</summary>
+    /// <summary>Removes expired declines, the oldest picks over the cap and the oldest entries over the cap.</summary>
     private void Prune()
     {
         var now = Time.GetUtcNow();
-        _document.Entries.RemoveAll(e => e.DeletedAt is { } d && now - d > TombstoneRetention);
-        foreach (var e in _document.Entries.Where(e => e.IsLive && e.Kind == BrainEntryKind.Declined && now - e.CreatedAt > DeclineRetention)) Tombstone(e);
-        var picks = _document.Entries.Where(e => e.IsLive && e.Kind == BrainEntryKind.Pick).OrderBy(e => e.ChangedAt).ToList();
-        foreach (var e in picks.Take(Math.Max(0, picks.Count - MaxPicks))) Tombstone(e);
-        var live = _document.Entries.Where(e => e.IsLive).OrderBy(e => e.ChangedAt).ToList();
-        foreach (var e in live.Take(Math.Max(0, live.Count - MaxLiveEntries))) Tombstone(e);
+        _document.Entries.RemoveAll(e => e.Kind == BrainEntryKind.Declined && now - e.CreatedAt > DeclineRetention);
+        var picks = _document.Entries.Where(e => e.Kind == BrainEntryKind.Pick).OrderBy(e => e.ChangedAt).ToList();
+        foreach (var e in picks.Take(Math.Max(0, picks.Count - MaxPicks))) _document.Entries.Remove(e);
+        var entries = _document.Entries.OrderBy(e => e.ChangedAt).ToList();
+        foreach (var e in entries.Take(Math.Max(0, entries.Count - MaxEntries))) _document.Entries.Remove(e);
     }
 
     private async Task SaveAsync(CancellationToken ct)
@@ -297,36 +263,5 @@ public sealed class BrainStore(IAgentBrainStorage storage)
             await storage.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(doc, BrainJsonContext.Default.BrainDocument), ct).ConfigureAwait(false);
         }
         finally { _lock.Release(); }
-    }
-}
-
-/// <summary>Per-entry merge for sync (plan 4.10): same id, newer <c>changedAt</c> wins; a tombstone newer than the live entry wins; unknown ids are added.</summary>
-public static class BrainMerge
-{
-    public static BrainDocument Merge(BrainDocument local, BrainDocument remote, DateTimeOffset now)
-    {
-        var result = new BrainDocument { V = Math.Max(local.V, remote.V), DeviceId = local.DeviceId, Entries = local.Entries.Select(e => e.Clone()).ToList() };
-        var byId = result.Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);
-        foreach (var r in remote.Entries)
-        {
-            if (!byId.TryGetValue(r.Id, out var mine))
-            {
-                // A missing entry older than the tombstone retention counts as deleted here (the tombstone was dropped).
-                if (r.IsLive && now - r.ChangedAt > AgentBrain.TombstoneRetention) continue;
-                var clone = r.Clone();
-                result.Entries.Add(clone);
-                byId[r.Id] = clone;
-                continue;
-            }
-
-            if (r.ChangedAt > mine.ChangedAt)
-            {
-                var index = result.Entries.IndexOf(mine);
-                result.Entries[index] = r.Clone();
-                byId[r.Id] = result.Entries[index];
-            }
-        }
-
-        return result;
     }
 }

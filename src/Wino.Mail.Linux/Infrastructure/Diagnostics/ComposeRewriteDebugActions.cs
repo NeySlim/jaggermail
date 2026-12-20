@@ -6,7 +6,7 @@ namespace Wino.Mail.Linux.Infrastructure.Diagnostics;
 
 /// <summary>
 /// <c>debug-compose-rewrite</c> (<c>as</c>) on the current composer: <c>['state', path]</c> writes the rewrite session and
-/// strip; <c>['run', mode]</c> starts a real rewrite with that tone, as the menu does (without an entitlement the session
+/// strip; <c>['run', mode]</c> starts a real rewrite with that tone, as the menu does (without the writing tools the session
 /// refuses and the strip shows its error). No fake session and no forced availability.
 /// </summary>
 internal static class ComposeRewriteDebugActions

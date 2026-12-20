@@ -35,58 +35,6 @@
             Severity="Informational"
             Visibility="{x:Bind ViewModel.IsSystemQuietTimeActive, Mode=OneWay}" />
 
-        <!--
-            The app-wide sync method: instant push (on) or timer-based synchronization (off). Normal operation needs no
-            status line, so the card shows messages only when something needs attention.
-        -->
-        <StackPanel Spacing="{StaticResource SettingsCardSpacing}" Visibility="{x:Bind ViewModel.IsPushRelaySectionVisible, Mode=OneTime}">
-            <controls:SettingsCard
-                AutomationProperties.AutomationId="NotificationSettingsInstantPushCard"
-                Description="{x:Bind domain:Translator.NotificationSettings_RealtimePush_Description, Mode=OneTime}"
-                Header="{x:Bind domain:Translator.NotificationSettings_RealtimePush_Title, Mode=OneTime}">
-                <controls:SettingsCard.HeaderIcon>
-                    <coreControls:WinoFontIcon Icon="Flash" />
-                </controls:SettingsCard.HeaderIcon>
-                <ToggleSwitch
-                    AutomationProperties.AutomationId="NotificationSettingsInstantPushToggle"
-                    AutomationProperties.Name="{x:Bind domain:Translator.NotificationSettings_RealtimePush_Title, Mode=OneTime}"
-                    IsEnabled="{x:Bind ViewModel.IsPushRelayToggleEnabled, Mode=OneWay}"
-                    IsOn="{x:Bind ViewModel.IsPushRelayEnabled, Mode=TwoWay}"
-                    Visibility="{x:Bind ViewModel.IsPushRelayToggleVisible, Mode=OneTime}" />
-            </controls:SettingsCard>
-            <InfoBar
-                AutomationProperties.AutomationId="NotificationSettingsInstantPushSignInInfoBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.IsPushRelaySignInRequired, Mode=OneWay}"
-                Message="{x:Bind domain:Translator.NotificationSettings_PushRelay_SignInRequired, Mode=OneTime}"
-                Severity="Informational"
-                Visibility="{x:Bind ViewModel.IsPushRelaySignInRequired, Mode=OneWay}" />
-            <InfoBar
-                AutomationProperties.AutomationId="NotificationSettingsInstantPushProblemInfoBar"
-                IsClosable="False"
-                IsOpen="{x:Bind winuiHelpers:XamlHelpers.HasText(ViewModel.PushRelayProblemText), Mode=OneWay}"
-                Message="{x:Bind ViewModel.PushRelayProblemText, Mode=OneWay}"
-                Severity="Warning"
-                Visibility="{x:Bind winuiHelpers:XamlHelpers.TextToVisibility(ViewModel.PushRelayProblemText), Mode=OneWay}" />
-            <controls:SettingsCard
-                AutomationProperties.AutomationId="NotificationSettingsRelayReconnectCard"
-                Description="{x:Bind domain:Translator.NotificationSettings_PushRelay_ReconnectDescription, Mode=OneTime}"
-                Header="{x:Bind domain:Translator.NotificationSettings_PushRelay_ReconnectTitle, Mode=OneTime}"
-                Visibility="{x:Bind ViewModel.IsRelayReconnectVisible, Mode=OneWay}">
-                <Button
-                    AutomationProperties.AutomationId="NotificationSettingsRelayReconnectButton"
-                    Command="{x:Bind ViewModel.ReconnectRelayCommand}"
-                    Content="{x:Bind domain:Translator.NotificationSettings_PushRelay_Reconnect, Mode=OneTime}" />
-            </controls:SettingsCard>
-            <InfoBar
-                AutomationProperties.AutomationId="NotificationSettingsInstantPushMailboxWarningInfoBar"
-                IsClosable="False"
-                IsOpen="{x:Bind winuiHelpers:XamlHelpers.HasText(ViewModel.PushRelayMailboxWarningText), Mode=OneWay}"
-                Message="{x:Bind ViewModel.PushRelayMailboxWarningText, Mode=OneWay}"
-                Severity="Warning"
-                Visibility="{x:Bind winuiHelpers:XamlHelpers.TextToVisibility(ViewModel.PushRelayMailboxWarningText), Mode=OneWay}" />
-        </StackPanel>
-
         <!--  Snooze: a regular card. While notifications are held, the status shows at the top of the page instead.  -->
         <controls:SettingsCard
             AutomationProperties.AutomationId="NotificationSettingsSnoozeCard"

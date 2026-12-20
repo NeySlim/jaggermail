@@ -34,37 +34,9 @@ public sealed partial class WinoAppShellViewModel : CoreBaseViewModel, IShellVie
     private readonly Dictionary<WinoApplicationMode, IShellMenuProvider> _providers = [];
     private bool _isApplyingSelection;
     private readonly IShellMenuProviderResolver _providerResolver;
-    private readonly IMicrosoftStoreService _storeService;
     private readonly IMailDialogService _dialogService;
     private readonly IWinoLogger _logger;
-    private readonly IPlatformCapabilities _platformCapabilities;
     private readonly IAppModeReadinessService _appModeReadinessService;
-    private bool _isCheckingStoreUpdate;
-    private bool _hasShownStoreUpdatePrompt;
-
-    [ObservableProperty]
-    public partial bool IsStoreUpdateCardVisible { get; set; }
-
-    [ObservableProperty]
-    public partial string StoreUpdateCardMessage { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool IsStoreUpdateDontAskAgainChecked { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStoreUpdateIdle))]
-    public partial bool IsStoreUpdateInstalling { get; set; }
-
-    public bool IsStoreUpdateIdle => !IsStoreUpdateInstalling;
-
-    /// <summary>
-    /// Download and install progress from 0 to 100. Indeterminate until the first report arrives.
-    /// </summary>
-    [ObservableProperty]
-    public partial double StoreUpdateProgress { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsStoreUpdateProgressIndeterminate { get; set; }
     private int _modeVisibilityRequestId;
 
     private WinoApplicationMode _currentMode;
@@ -78,47 +50,20 @@ public sealed partial class WinoAppShellViewModel : CoreBaseViewModel, IShellVie
                                  IPreferencesService preferencesService,
                                  IStatePersistanceService statePersistenceService,
                                  INavigationService navigationService,
-                                 IMicrosoftStoreService storeService,
                                  IMailDialogService dialogService,
                                  IWinoLogger logger,
-                                 IPlatformCapabilities platformCapabilities,
-                                 IAppModeReadinessService appModeReadinessService,
-                                 IRelayHealth? relayHealth = null) : base(messenger)
+                                 IAppModeReadinessService appModeReadinessService) : base(messenger)
     {
-        _relayHealth = relayHealth;
-        if (_relayHealth is not null)
-        {
-            _relayHealth.Changed += RelayHealthChanged;
-            IsRelayFallbackActive = _relayHealth.IsFallbackActive;
-        }
-
         _providerResolver = providerResolver;
         PreferencesService = preferencesService;
         StatePersistenceService = statePersistenceService;
         NavigationService = navigationService;
-        _storeService = storeService;
         _dialogService = dialogService;
         _logger = logger;
-        _platformCapabilities = platformCapabilities;
         _appModeReadinessService = appModeReadinessService;
 
         StatePersistenceService.StatePropertyChanged += StatePersistenceServiceChanged;
         _appModeReadinessService.ReadinessInvalidated += ReadinessInvalidated;
-    }
-
-    private readonly IRelayHealth? _relayHealth;
-
-    /// <summary>
-    /// Relay-based sync is selected but the relay socket is down, so mail and calendar run on the 5 minute fallback
-    /// timer. The shell shows its red dot only then; a healthy relay shows nothing.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool IsRelayFallbackActive { get; set; }
-
-    private void RelayHealthChanged(object? sender, EventArgs e)
-    {
-        var active = _relayHealth?.IsFallbackActive == true;
-        _ = ExecuteUIThread(() => IsRelayFallbackActive = active);
     }
 
     public IPreferencesService PreferencesService { get; }
@@ -250,7 +195,6 @@ public sealed partial class WinoAppShellViewModel : CoreBaseViewModel, IShellVie
         base.OnNavigatedTo(mode, parameters);
         CurrentMode = StatePersistenceService.ApplicationMode;
         _ = RefreshModeVisibilityAsync();
-        _ = ShowStoreUpdateCardIfNeededAsync();
     }
 
     protected override void RegisterRecipients()
@@ -414,94 +358,6 @@ public sealed partial class WinoAppShellViewModel : CoreBaseViewModel, IShellVie
         if (propertyName == nameof(IStatePersistanceService.ApplicationMode))
         {
             SetCurrentMode(StatePersistenceService.ApplicationMode);
-        }
-    }
-
-    private async Task ShowStoreUpdateCardIfNeededAsync()
-    {
-        if (!_platformCapabilities.MicrosoftStore || _isShutdown || _isCheckingStoreUpdate || _hasShownStoreUpdatePrompt ||
-            !PreferencesService.IsStoreUpdateNotificationsEnabled)
-            return;
-
-        _isCheckingStoreUpdate = true;
-
-        try
-        {
-            var hasAvailableUpdate = await _storeService.RefreshAvailabilityAsync();
-
-            if (_isShutdown || !hasAvailableUpdate || !PreferencesService.IsStoreUpdateNotificationsEnabled)
-                return;
-
-            await ExecuteUIThreadAsync(() =>
-            {
-                if (_isShutdown || !PreferencesService.IsStoreUpdateNotificationsEnabled)
-                    return Task.CompletedTask;
-
-                _hasShownStoreUpdatePrompt = true;
-                // The Store reports only the installed package of an update, never the offered version.
-                StoreUpdateCardMessage = Translator.Notifications_AppUpdateAvailableMessage;
-                IsStoreUpdateDontAskAgainChecked = false;
-                IsStoreUpdateCardVisible = true;
-
-                return Task.CompletedTask;
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger.CaptureException(ex, nameof(ShowStoreUpdateCardIfNeededAsync));
-        }
-        finally
-        {
-            _isCheckingStoreUpdate = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task InstallStoreUpdateAsync()
-    {
-        if (_isShutdown || IsStoreUpdateInstalling)
-            return;
-
-        IsStoreUpdateInstalling = true;
-        IsStoreUpdateProgressIndeterminate = true;
-        StoreUpdateProgress = 0;
-        StoreUpdateCardMessage = Translator.Notifications_AppUpdateInstallingMessage;
-
-        var progress = new Progress<double>(value =>
-        {
-            IsStoreUpdateProgressIndeterminate = false;
-            StoreUpdateProgress = value;
-        });
-
-        var isInstalled = false;
-
-        try
-        {
-            isInstalled = await _storeService.StartUpdateAsync(progress);
-        }
-        catch (Exception ex)
-        {
-            _logger.CaptureException(ex, nameof(InstallStoreUpdateAsync));
-        }
-
-        // A successful install closes the app, so reaching here usually means nothing was installed.
-        if (_isShutdown || isInstalled)
-            return;
-
-        IsStoreUpdateInstalling = false;
-        StoreUpdateCardMessage = Translator.Notifications_AppUpdateFailedMessage;
-    }
-
-    [RelayCommand]
-    private void DismissStoreUpdateCard() => CloseStoreUpdateCard();
-
-    private void CloseStoreUpdateCard()
-    {
-        IsStoreUpdateCardVisible = false;
-
-        if (IsStoreUpdateDontAskAgainChecked)
-        {
-            PreferencesService.IsStoreUpdateNotificationsEnabled = false;
         }
     }
 }

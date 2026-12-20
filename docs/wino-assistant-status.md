@@ -75,6 +75,15 @@ Plan section 5. The interactions in the app are still deferred; only a debug ent
 - Not done: macOS and iOS builds (handoff); print, PDF and EML export (UI-only, need host members); FindTasks and FindContacts show results only as text; translation shows as step text; "create a task from this mail" doesn't link the mail.
 - Found in production, unrelated to the assistant: the summarize provider's OpenAI key returns HTTP 401, so every Summarize fails with `AI_PROVIDER_UNAVAILABLE`.
 
+## Jaggermail: the assistant through the user's provider (18 Dec 2026)
+
+- The fork has no Wino server: a typed request goes to the AI provider the user chose for the assistant on the Wino Intelligence page, after an agreement that says what is sent. Only the typed words, account and own folder names, dates, the app language and the selected count are sent; the answer is checked on the device and refused whole when it names a person, address or folder the user did not type. Details: [mail-intelligence.md](mail-intelligence.md#wino-assistant).
+- Added limits: 10 drafts per send, 2,000 mails per step or emptied folder, the folder is counted again before it is emptied, a delete of mail already in the trash is shown as permanent. Yes is ignored for 600 ms after a confirmation appears.
+- Windows: the bubble no longer depends on the tray icon. Linux: the bubble shows Cancel while working; the voice shortcut is bound only when dictation exists.
+- Search finds words with or without their accents and capitals ("reunion" finds "Réunion"), and "Remember …?" after a plan is shown under the result instead of replacing it.
+- macOS has no screen to choose the assistant's provider and agree, so the assistant stays off there.
+- Dictation, auto-confirm and remembered accounts are off on Windows and Linux. Builds pass (Wino.Hosting, Windows, Linux); tried only against a local imitation of an OpenAI-compatible server; screens not seen running.
+
 ## Log
 
 - 8 Nov: branch created from `7b3add0d` (macOS voice port merged with the Windows work); plan and this file added. A headless agent briefly started on the Mac was stopped before making changes; all work now runs from the Windows session.

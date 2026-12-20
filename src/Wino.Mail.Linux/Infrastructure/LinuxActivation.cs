@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Wino.Core.Activation;
 using Wino.Core.Domain.Enums;
-using Wino.Core.Domain.Models.Accounts;
+using Wino.Core.Domain.Models.Authorization;
 using Wino.Mail.ViewModels.Activation;
 
 namespace Wino.Mail.Linux.Infrastructure;
@@ -76,7 +76,7 @@ internal static class LinuxActivation
         callback = null;
         var uri = file.GetUri();
         if (string.IsNullOrEmpty(uri) || !Uri.TryCreate(uri, UriKind.Absolute, out var parsed)) return false;
-        if (!WinoAccountExternalAuth.IsCallback(parsed)) return false;
+        if (!OAuthRedirect.IsCallback(parsed)) return false;
         callback = parsed;
         return true;
     }
