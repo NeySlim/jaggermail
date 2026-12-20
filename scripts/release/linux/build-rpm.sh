@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the RPM of Wino Mail for Fedora with rpmbuild, from a Native AOT publish, a staged tree or an existing beta
+# Builds the RPM of Jaggermail for Fedora with rpmbuild, from a Native AOT publish, a staged tree or an existing beta
 # .deb. Run on Ubuntu (apt install rpm rpmlint) or on Fedora:
 # bash scripts/release/linux/build-rpm.sh [--publish-dir <dir> | --root <dir> | --from-deb <deb>]
 # See docs/releases-linux.md.
@@ -84,7 +84,7 @@ step "Staging the package tree"
 ROOT="$STAGING/root"
 stage_package_input "$ROOT" rpm
 stage_license "$ROOT"
-EXECUTABLE_SHA256="$(sha256_of "$ROOT/$INSTALL_DIR/wino-mail")"
+EXECUTABLE_SHA256="$(sha256_of "$ROOT/$INSTALL_DIR/jaggermail")"
 
 # ---------------------------------------------------------------- spec
 step "Writing the spec"
@@ -95,10 +95,10 @@ DESCRIPTION="$DESCRIPTION"$'\n'
 while IFS= read -r item; do DESCRIPTION="$DESCRIPTION"$'\n'"- $item"; done < <(metainfo_text "$METAINFO" li)
 EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 CHANGELOG="* $(LC_ALL=C date -u -d "@$EPOCH" '+%a %b %d %Y') $MAINTAINER - $PKG_VERSION-1"$'\n'
-CHANGELOG="$CHANGELOG- Wino Mail $VERSION, $CHANNEL build $BUILD_NUMBER${COMMIT:+ from commit ${COMMIT:0:12}}."
-SPEC="$STAGING/wino-mail.spec"
+CHANGELOG="$CHANGELOG- Jaggermail $VERSION, $CHANNEL build $BUILD_NUMBER${COMMIT:+ from commit ${COMMIT:0:12}}."
+SPEC="$STAGING/jaggermail.spec"
 sed -e "s#@VERSION@#$PKG_VERSION#" -e "s#@MAINTAINER@#$MAINTAINER#" \
-    -e "s#@SUMMARY@#Mail, calendar, contacts and To Do in one app ($CHANNEL)#" "$SCRIPT_DIR/rpm/wino-mail.spec.in" |
+    -e "s#@SUMMARY@#Mail, calendar, contacts and To Do in one app ($CHANNEL)#" "$SCRIPT_DIR/rpm/jaggermail.spec.in" |
   DESCRIPTION="${DESCRIPTION//%/%%}" CHANGELOG="${CHANGELOG//%/%%}" awk '
     $0 == "@DESCRIPTION@" { print ENVIRON["DESCRIPTION"]; next }
     $0 == "@CHANGELOG@" { print ENVIRON["CHANGELOG"]; next }
@@ -122,9 +122,9 @@ PKG="$OUTPUT_DIR/$PKG_NAME"
 mv "$BUILT" "$PKG"
 
 # ---------------------------------------------------------------- check
-[ "$(rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "$PKG" 2>/dev/null)" = "wino-mail $PKG_VERSION-1 $PKG_ARCH" ] ||
-  fail "$PKG_NAME does not carry wino-mail $PKG_VERSION-1 for $PKG_ARCH."
-[ "$(bsdtar -xOf "$PKG" "./$INSTALL_DIR/wino-mail" | sha256sum | cut -d' ' -f1)" = "$EXECUTABLE_SHA256" ] ||
+[ "$(rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "$PKG" 2>/dev/null)" = "jaggermail $PKG_VERSION-1 $PKG_ARCH" ] ||
+  fail "$PKG_NAME does not carry jaggermail $PKG_VERSION-1 for $PKG_ARCH."
+[ "$(bsdtar -xOf "$PKG" "./$INSTALL_DIR/jaggermail" | sha256sum | cut -d' ' -f1)" = "$EXECUTABLE_SHA256" ] ||
   fail "rpmbuild changed the executable in $PKG_NAME."
 [ "$(bsdtar -xOf "$PKG" "./$INSTALL_DIR/distribution" | sed -n 's/^package=//p')" = "rpm" ] ||
   fail "The distribution file in $PKG_NAME does not name package rpm."
@@ -135,9 +135,9 @@ if [ "$SKIP_RPMLINT" -eq 1 ]; then
 elif command -v rpmlint >/dev/null 2>&1; then
   step "rpmlint"
   rpmlint "$PKG" >"$STAGING/rpmlint.log" 2>&1 || true
-  grep -E '^wino-mail[^ ]*: [EW]: ' "$STAGING/rpmlint.log" | sed 's/^/    /' || true
+  grep -E '^jaggermail[^ ]*: [EW]: ' "$STAGING/rpmlint.log" | sed 's/^/    /' || true
   grep -q 'packages and [0-9]* specfiles checked' "$STAGING/rpmlint.log" || { cat "$STAGING/rpmlint.log" >&2; fail "rpmlint did not run."; }
-  UNEXPECTED="$(sed -n 's/^wino-mail[^ ]*: [EW]: \([^ ]*\).*/\1/p' "$STAGING/rpmlint.log" | sort -u |
+  UNEXPECTED="$(sed -n 's/^jaggermail[^ ]*: [EW]: \([^ ]*\).*/\1/p' "$STAGING/rpmlint.log" | sort -u |
     grep -vxF -f <(sed '/^#/d; /^$/d' "$SCRIPT_DIR/rpm/rpmlint-accepted") | paste -sd, - || true)"
   [ -z "$UNEXPECTED" ] || fail "rpmlint reported findings that rpm/rpmlint-accepted does not list: $UNEXPECTED"
   info "rpmlint passed (only the findings in rpm/rpmlint-accepted)"

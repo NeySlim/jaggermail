@@ -43,6 +43,9 @@ sudo apt install clang zlib1g-dev dpkg-dev fakeroot lintian jq appstream desktop
   makepkg pacman-package-manager rpm rpmlint libarchive-tools zstd
 ```
 
+On an Arch host only the Arch package can be built (`--only arch`): Arch has no dpkg, and the script needs it for
+the `.deb` alone. The tools are `sudo pacman -S clang zlib fakeroot jq appstream desktop-file-utils libarchive zstd namcap`.
+
 `makepkg` (Ubuntu's package of pacman's build tool) refuses to run as root, so build as a normal user. `namcap` exists
 only on Arch: on Ubuntu the Arch package is not linted (`build.json` records `"not run"`); lint it on Arch with
 `namcap <package>` when its contents change.
@@ -83,14 +86,14 @@ final version and a newer build after an older one: `vercmp 2.2.15beta2 2.2.15` 
 `${WINO_RELEASES_ROOT:-~/Wino Releases}/<a.b.c.0>/Linux/<build>/`:
 
 ```text
-wino-mail_<a.b.c>~beta<build>_amd64.deb              the Debian package
-wino-mail-<a.b.c>beta<build>-1-x86_64.pkg.tar.zst     the Arch package
-wino-mail-<a.b.c>~beta<build>-1.x86_64.rpm            the RPM
+jaggermail_<a.b.c>~beta<build>_amd64.deb              the Debian package
+jaggermail-<a.b.c>beta<build>-1-x86_64.pkg.tar.zst     the Arch package
+jaggermail-<a.b.c>~beta<build>-1.x86_64.rpm            the RPM
 <each package>.sha256
 build.json        version, build, channel, commit and dirty flag, deb/debVersion, and per package its file, version
                   and lint result (packages.deb, packages.arch, packages.rpm)
 SHA256SUMS        the packages and build.json
-Symbols/amd64/    wino-mail.dbg and the *.pdb files (not packaged)
+Symbols/amd64/    jaggermail.dbg and the *.pdb files (not packaged)
 publish.log, package.log, package-arch.log, package-rpm.log
 ```
 
@@ -99,13 +102,14 @@ publish.log, package.log, package-arch.log, package-rpm.log
 All three install the same files; only `distribution` names its format. The Debian package:
 
 ```text
-/usr/lib/wino-mail/      wino-mail, the four native libraries, Fonts/, Models/, Themes/, Assets/, icons/, distribution
-/usr/bin/wino-mail       -> ../lib/wino-mail/wino-mail
-/usr/share/applications/app.winomail.Mail.desktop
-/usr/share/icons/hicolor/<size>/apps/app.winomail.Mail.png
-/usr/share/metainfo/app.winomail.Mail.metainfo.xml (with a <release type="development"> entry)
-/usr/share/man/man1/wino-mail.1.gz, /usr/share/doc/wino-mail/{copyright,changelog.gz}
-/usr/share/lintian/overrides/wino-mail
+/usr/lib/jaggermail/      jaggermail, the four native libraries, Fonts/, Models/, Themes/, Assets/, icons/, distribution
+/usr/bin/jaggermail       -> ../lib/jaggermail/jaggermail
+/usr/share/applications/app.jaggermail.Mail.desktop
+/usr/share/icons/hicolor/<size>/apps/app.jaggermail.Mail.png
+/usr/share/icons/hicolor/scalable/apps/app.jaggermail.Mail.svg, .../symbolic/apps/app.jaggermail.Mail-symbolic.svg
+/usr/share/metainfo/app.jaggermail.Mail.metainfo.xml (with a <release type="development"> entry)
+/usr/share/man/man1/jaggermail.1.gz, /usr/share/doc/jaggermail/{copyright,changelog.gz}
+/usr/share/lintian/overrides/jaggermail
 ```
 
 The data stays beside the executable because the app reads it from `AppContext.BaseDirectory`, which Native AOT
@@ -114,9 +118,9 @@ WebKitGTK, Pango, Cairo, gdk-pixbuf, fontconfig, libsecret, libcanberra, libpuls
 run time), so the rest of `Depends` is in `scripts/release/linux/deb/control.in`. Its `Recommends` adds
 `libenchant-2-2` (spell checking in the composer), `fonts-liberation` and `webp-pixbuf-loader`. There are no maintainer scripts: the triggers of `desktop-file-utils`,
 `hicolor-icon-theme` and AppStream refresh the caches. Removing the package keeps the user's data in
-`~/.local/share/wino-mail` and the keyring item.
+`~/.local/share/jaggermail` and the keyring item.
 
-The text file `/usr/lib/wino-mail/distribution` (`channel=beta`, `package=deb|arch|rpm`, `build=<n>`) marks a packaged
+The text file `/usr/lib/jaggermail/distribution` (`channel=beta`, `package=deb|arch|rpm`, `build=<n>`) marks a packaged
 copy. Without it a build is a development build: About shows no "(Beta)".
 
 The **Arch package** (`build-arch.sh`, `arch/PKGBUILD.in`, `arch/makepkg.conf`) is made by `makepkg` from a generated
@@ -124,14 +128,14 @@ PKGBUILD that copies the staged tree; `arch/makepkg.conf` is a complete configur
 `/etc/makepkg.conf` nor a user's `makepkg.conf` changes the result. `options=('!strip' '!debug' ...)` keeps the
 executable byte for byte (the script checks its SHA-256), the package is zstd level 19, and it has no install script:
 pacman's hooks refresh the icon and desktop caches. Instead of `/usr/share/doc` and the lintian overrides it carries
-`/usr/share/licenses/wino-mail/` (`LICENSE`, the copyright file, plus `MIT` and `BSD-3-Clause`, which namcap requires).
+`/usr/share/licenses/jaggermail/` (`LICENSE`, the copyright file, plus `MIT` and `BSD-3-Clause`, which namcap requires).
 `depends` lists the libraries loaded by name (gtk4, libadwaita, webkitgtk-6.0, pango, cairo, gdk-pixbuf2, fontconfig,
-libsecret, libcanberra, libpulse, icu, openssl, glibc, gcc-libs, ca-certificates, hicolor-icon-theme); gnome-keyring,
-sounds, the portal, fonts (with ttf-liberation), webp-pixbuf-loader, Enchant, the English dictionary and krb5 are
+libsecret, libcanberra, libpulse, icu, openssl, glibc, gcc-libs, ca-certificates, hicolor-icon-theme); the Secret
+Service provider (kwallet on KDE Plasma, gnome-keyring elsewhere), sounds, the portal and its KDE and GNOME backends, fonts (with ttf-liberation), webp-pixbuf-loader, Enchant, the English dictionary and krb5 are
 `optdepends`. A Secret Service with an unlocked default collection is still required at run
-time; Omarchy has gnome-keyring.
+time; Omarchy has gnome-keyring and KDE Plasma has KWallet.
 
-The **RPM** (`build-rpm.sh`, `rpm/wino-mail.spec.in`) is made by `rpmbuild` with stripping, debug packages, build-id
+The **RPM** (`build-rpm.sh`, `rpm/jaggermail.spec.in`) is made by `rpmbuild` with stripping, debug packages, build-id
 links and `brp` post-processing turned off, `AutoReqProv: no` (the bundled libraries must not become Provides of the
 system), RPM v4 format (`_rpmformat 4`; rpm 6 writes v6 by default) and a zstd level 19 payload. `Requires` names
 the same libraries by Fedora package (`gtk4 >= 4.20`, `libadwaita >= 1.8`, `webkitgtk6.0`, `pango`, `cairo`, `gdk-pixbuf2`, `fontconfig`, `libsecret`, `libcanberra`, `pulseaudio-libs`,
@@ -155,19 +159,19 @@ The packages are not signed: share them only over a channel you trust, with thei
 
 ## Installing
 
-- **Ubuntu and Debian:** open the `.deb` (App Center installs it) or run `sudo apt install ./wino-mail_<...>_amd64.deb`.
-- **Fedora:** `sudo dnf install ./wino-mail-<...>.x86_64.rpm`, or open it in Software. dnf installs an unsigned package
+- **Ubuntu and Debian:** open the `.deb` (App Center installs it) or run `sudo apt install ./jaggermail_<...>_amd64.deb`.
+- **Fedora:** `sudo dnf install ./jaggermail-<...>.x86_64.rpm`, or open it in Software. dnf installs an unsigned package
   named on its command line.
-- **Arch Linux and Omarchy:** `sudo pacman -U ./wino-mail-<...>-x86_64.pkg.tar.zst`. A local file is accepted without a
+- **Arch Linux and Omarchy:** `sudo pacman -U ./jaggermail-<...>-x86_64.pkg.tar.zst`. A local file is accepted without a
   signature (`LocalFileSigLevel = Optional`).
 
 ## Owner test checklist
 
 Arch, Omarchy and Fedora: install with the commands above, start from the launcher, About shows `2.2.15 (Beta)`, and
-`sudo pacman -R wino-mail` or `sudo dnf remove wino-mail` leaves no package files and keeps the data.
+`sudo pacman -R jaggermail` or `sudo dnf remove jaggermail` leaves no package files and keeps the data.
 
 Ubuntu:
 
 On a clean Ubuntu 26.04: install by double click; the launcher shows the icon and "Wino Mail"; About shows
 `2.2.15 (Beta)`; notifications carry the app name; `wino://` and `mailto:` open the app (after choosing it as the mail
-app); `.eml` files offer Open With Wino Mail; `sudo apt remove wino-mail` leaves no package files and keeps the data.
+app); `.eml` files offer Open With Wino Mail; `sudo apt remove jaggermail` leaves no package files and keeps the data.

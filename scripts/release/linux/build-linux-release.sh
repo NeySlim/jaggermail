@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Linux beta of Wino Mail: one Native AOT publish, the Debian, Arch and RPM packages of it and the build
+# Builds the Linux beta of Jaggermail: one Native AOT publish, the Debian, Arch and RPM packages of it and the build
 # record.
 # Run on Ubuntu 26.04 or in WSL2: bash scripts/release/linux/build-linux-release.sh [--non-interactive]
+# On Arch, which has no dpkg, pass --only arch.
 # Needs no credentials. See docs/releases-linux.md.
 set -euo pipefail
 
@@ -99,8 +100,9 @@ wants() { [[ " ${KINDS[*]} " == *" $1 "* ]]; }
 # ---------------------------------------------------------------- preflight
 step "Preflight"
 [ "$(uname -s)" = "Linux" ] || fail "This script runs on Linux (or WSL2) only."
-[ "$(dpkg --print-architecture 2>/dev/null || true)" = "$DEB_ARCH" ] || fail "This script builds $DEB_ARCH packages on an $DEB_ARCH host only."
-require_tools jq sha256sum dpkg-deb
+[ "$(uname -m)" = "$PKG_ARCH" ] || fail "This script builds $PKG_ARCH packages on an $PKG_ARCH host only."
+require_tools jq sha256sum
+if wants deb; then require_tools dpkg-deb; fi
 SELF_PUBLISH=0
 if [ -n "$FROM_DEB" ]; then
   [ -z "$PUBLISH_DIR" ] || fail "Pass --publish-dir or --from-deb, not both."

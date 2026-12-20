@@ -3,9 +3,10 @@
 
 PROJECT="$REPO_ROOT/src/Wino.Mail.Linux/Wino.Mail.Linux.csproj"
 MANIFEST="$REPO_ROOT/src/Wino.Mail.WinUI/Package.appxmanifest"
-MAINTAINER="Burak Kaan Köse <bkaankose@outlook.com>"
-APP_ID="app.winomail.Mail"
-INSTALL_DIR="usr/lib/wino-mail"
+# The packager of this fork, never the original author: WINO_PACKAGE_MAINTAINER, else the Git identity of the checkout.
+MAINTAINER="${WINO_PACKAGE_MAINTAINER:-$(git -C "$REPO_ROOT" config user.name) <$(git -C "$REPO_ROOT" config user.email)>}"
+APP_ID="app.jaggermail.Mail"
+INSTALL_DIR="usr/lib/jaggermail"
 DEB_ARCH="amd64"
 PKG_ARCH="x86_64"
 DOTNET_RID="linux-x64"
@@ -13,7 +14,7 @@ PACKAGE_KINDS=(deb arch rpm)
 # The native libraries an AOT publish must contain beside the executable.
 NATIVE_LIBRARIES=(libSkiaSharp.so libe_sqlite3.so libonnxruntime.so libonnxruntime_providers_shared.so)
 # The data folders the app reads from AppContext.BaseDirectory.
-DATA_FOLDERS=(Fonts Models Themes Assets/WhatsNew icons Resources)
+DATA_FOLDERS=(Fonts Models Themes Assets/WhatsNew icons)
 
 step() { printf '\n==> %s\n' "$*"; }
 info() { printf '    %s\n' "$*"; }
@@ -79,18 +80,18 @@ resolve_build_number() {
 # "~" sorts before the final version, so a later stable a.b.c-<n> upgrades every beta of a.b.c.
 debian_version() { printf '%s~%s%s' "$VERSION" "$1" "$BUILD_NUMBER"; }
 
-deb_file_name() { printf 'wino-mail_%s_%s.deb' "$(debian_version "$1")" "$DEB_ARCH"; }
+deb_file_name() { printf 'jaggermail_%s_%s.deb' "$(debian_version "$1")" "$DEB_ARCH"; }
 
 # pacman allows no "~" or "-" in pkgver. A trailing letter segment sorts before the release, so vercmp orders
 # 2.2.15beta<n> before 2.2.15, and a later beta build after an earlier one.
 arch_version() { printf '%s%s%s' "$VERSION" "$1" "$BUILD_NUMBER"; }
 
-arch_file_name() { printf 'wino-mail-%s-1-%s.pkg.tar.zst' "$(arch_version "$1")" "$PKG_ARCH"; }
+arch_file_name() { printf 'jaggermail-%s-1-%s.pkg.tar.zst' "$(arch_version "$1")" "$PKG_ARCH"; }
 
 # RPM sorts "~" before the release as Debian does. Release 1 has no %{?dist}: one package serves every Fedora.
 rpm_version() { debian_version "$1"; }
 
-rpm_file_name() { printf 'wino-mail-%s-1.%s.rpm' "$(rpm_version "$1")" "$PKG_ARCH"; }
+rpm_file_name() { printf 'jaggermail-%s-1.%s.rpm' "$(rpm_version "$1")" "$PKG_ARCH"; }
 
 package_file_name() {
   case "$1" in
@@ -114,7 +115,7 @@ read_deb_identity() {
   CHANNEL="${BASH_REMATCH[2]}"
   BUILD_NUMBER="${BASH_REMATCH[3]}"
   FULL_VERSION="$VERSION.0"
-  [ "$(dpkg-deb -f "$deb" Package)" = "wino-mail" ] || fail "$deb is not the wino-mail package."
+  [ "$(dpkg-deb -f "$deb" Package)" = "jaggermail" ] || fail "$deb is not the jaggermail package."
   [ "$(dpkg-deb -f "$deb" Architecture)" = "$DEB_ARCH" ] || fail "$deb is not an $DEB_ARCH package."
 }
 
@@ -138,7 +139,7 @@ read_record_commit() {
 
 check_publish_dir() {
   local dir="$1" name
-  [ -x "$dir/wino-mail" ] || fail "$dir has no wino-mail executable."
+  [ -x "$dir/jaggermail" ] || fail "$dir has no jaggermail executable."
   for name in "${NATIVE_LIBRARIES[@]}"; do
     [ -f "$dir/$name" ] || fail "$dir is missing $name."
   done
@@ -146,7 +147,8 @@ check_publish_dir() {
     [ -d "$dir/$name" ] || fail "$dir is missing the folder $name."
   done
   [ -n "$(find "$dir/Assets/WhatsNew" -name '*.json' -print -quit)" ] || fail "$dir/Assets/WhatsNew has no release notes."
-  [ -f "$dir/icons/hicolor/256x256/apps/app.winomail.Mail.png" ] || fail "$dir/icons has no application icon."
+  [ -f "$dir/icons/hicolor/256x256/apps/$APP_ID.png" ] || fail "$dir/icons has no application icon."
+  [ -f "$dir/$APP_ID.desktop" ] && [ -f "$dir/$APP_ID.metainfo.xml" ] || fail "$dir has no desktop file or metainfo."
 }
 
 # One Native AOT publish of the Linux app. Never -p:PublishAot: it would reach the netstandard2.0 source generators.

@@ -1,35 +1,35 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Wino Mail
-Upstream-Contact: @MAINTAINER@
+Upstream-Contact: Burak Kaan Köse <bkaankose@outlook.com>
 Source: https://github.com/bkaankose/Wino-Mail
 
 Files: *
 Copyright: Burak Kaan Köse and the Wino Mail contributors
 License: GPL-3.0-only
 
-Files: usr/lib/wino-mail/libSkiaSharp.so
+Files: usr/lib/jaggermail/libSkiaSharp.so
 Copyright: Microsoft Corporation, Xamarin Inc. and the Skia authors (Google LLC)
 License: BSD-3-Clause and Expat
 Comment: SkiaSharp.NativeAssets.Linux.NoDependencies (https://github.com/mono/SkiaSharp). The full license texts are
  in the NuGet package and at https://github.com/mono/SkiaSharp/blob/main/LICENSE.md.
 
-Files: usr/lib/wino-mail/libe_sqlite3.so
+Files: usr/lib/jaggermail/libe_sqlite3.so
 Copyright: none (SQLite is in the public domain); SQLitePCLRaw by Eric Sink
 License: public-domain and Apache-2.0
 Comment: SQLite from SQLitePCLRaw.lib.e_sqlite3 (https://github.com/ericsink/SQLitePCL.raw).
 
-Files: usr/lib/wino-mail/libonnxruntime.so usr/lib/wino-mail/libonnxruntime_providers_shared.so
+Files: usr/lib/jaggermail/libonnxruntime.so usr/lib/jaggermail/libonnxruntime_providers_shared.so
 Copyright: Microsoft Corporation
 License: Expat
 Comment: ONNX Runtime (https://github.com/microsoft/onnxruntime).
 
-Files: usr/lib/wino-mail/Models/Magika/*
+Files: usr/lib/jaggermail/Models/Magika/*
 Copyright: Google LLC
 License: Apache-2.0
 Comment: Google Magika standard_v3_3 model (https://github.com/google/magika). See LICENSE and THIRD-PARTY-NOTICES.md
  in that folder.
 
-Files: usr/lib/wino-mail/Fonts/*
+Files: usr/lib/jaggermail/Fonts/*
 Copyright: Microsoft Corporation (Fluent UI System Icons); Burak Kaan Köse (Wino icon fonts)
 License: Expat
 Comment: Icon fonts built from Fluent UI System Icons (https://github.com/microsoft/fluentui-system-icons).

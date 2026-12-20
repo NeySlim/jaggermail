@@ -77,6 +77,8 @@
     <None Include="$(WinoAppIconSet)\icon_128x128.png" Link="icons\hicolor\128x128\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(WinoAppIconSet)\icon_256x256.png" Link="icons\hicolor\256x256\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(WinoAppIconSet)\icon_512x512.png" Link="icons\hicolor\512x512\apps\app.jaggermail.Mail.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\branding\jaggermail\logo\Mail.svg" Link="icons\hicolor\scalable\apps\app.jaggermail.Mail.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(WinoAppIconSet)\app.jaggermail.Mail-symbolic.svg" Link="icons\hicolor\symbolic\apps\app.jaggermail.Mail-symbolic.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- What's New release notes and illustrations, shared with Windows, plus Linux's own pictures in linux\. WhatsNewService reads them beside the assembly. -->
   <ItemGroup>

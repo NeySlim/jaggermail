@@ -6,12 +6,12 @@
 %global __os_install_post %{nil}
 %global _build_id_links none
 
-Name:           wino-mail
+Name:           jaggermail
 Version:        @VERSION@
 Release:        1
 Summary:        @SUMMARY@
 License:        GPL-3.0-only AND Apache-2.0 AND BSD-3-Clause AND MIT
-URL:            https://www.winomail.app
+URL:            https://github.com/bkaankose/Wino-Mail
 Packager:       @MAINTAINER@
 ExclusiveArch:  x86_64
 AutoReqProv:    no
@@ -53,14 +53,16 @@ cp -a --no-preserve=ownership "%{wino_root}/usr" %{buildroot}/
 
 %files
 %defattr(-,root,root,-)
-%dir %{_datadir}/licenses/wino-mail
-%license %{_datadir}/licenses/wino-mail/*
-%{_bindir}/wino-mail
-%{_prefix}/lib/wino-mail
-%{_datadir}/applications/app.winomail.Mail.desktop
-%{_datadir}/icons/hicolor/*/apps/app.winomail.Mail.png
-%{_datadir}/metainfo/app.winomail.Mail.metainfo.xml
-%{_mandir}/man1/wino-mail.1.gz
+%dir %{_datadir}/licenses/jaggermail
+%license %{_datadir}/licenses/jaggermail/*
+%{_bindir}/jaggermail
+%{_prefix}/lib/jaggermail
+%{_datadir}/applications/app.jaggermail.Mail.desktop
+%{_datadir}/icons/hicolor/*/apps/app.jaggermail.Mail.png
+%{_datadir}/icons/hicolor/scalable/apps/app.jaggermail.Mail.svg
+%{_datadir}/icons/hicolor/symbolic/apps/app.jaggermail.Mail-symbolic.svg
+%{_datadir}/metainfo/app.jaggermail.Mail.metainfo.xml
+%{_mandir}/man1/jaggermail.1.gz
 
 %changelog
 @CHANGELOG@

@@ -14,11 +14,12 @@ The port's status, the skipped features, the open handoffs to shared code and it
   - Ubuntu: `sudo apt install libgtk-4-1 libadwaita-1-0 libwebkitgtk-6.0-4 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 libfontconfig1 libsecret-1-0 gnome-keyring libcanberra0 libpulse0 sound-theme-freedesktop`
   - Fedora: `sudo dnf install gtk4 libadwaita webkitgtk6.0 pango cairo gdk-pixbuf2 fontconfig libsecret gnome-keyring libcanberra pulseaudio-libs sound-theme-freedesktop`
   - Arch Linux and Omarchy: `sudo pacman -S gtk4 libadwaita webkitgtk-6.0 pango cairo gdk-pixbuf2 fontconfig libsecret gnome-keyring libcanberra libpulse sound-theme-freedesktop`
+  - On KDE Plasma 6 leave `gnome-keyring` out: KWallet (`kwallet`, its `ksecretd`) already owns `org.freedesktop.secrets`, and two providers compete for that name.
 - libcanberra plays the notification and task sounds; without it (or without a sound server) the app is silent and otherwise unaffected.
 - libpulse (`libpulse.so.0` and `libpulse-simple.so.0`) records the microphone for Wino Assistant's dictation, which does not exist yet, so only `debug-mic` opens it now; it talks to PulseAudio or to PipeWire through pipewire-pulse. Without it the microphone reports unavailable; typed requests do not need it.
 - Fonts: a CJK font (`fonts-noto-cjk`) for Chinese, Japanese and Korean text. The Liberation fonts (`fonts-liberation`, `liberation-fonts`, `ttf-liberation`) stand in for Arial, Times New Roman and Courier New, which many messages name; without them fontconfig picks another family and the layout differs. The Wino icon fonts ship next to the executable.
 - Pictures: gdk-pixbuf decodes them. JPEG, PNG, GIF, BMP, TIFF and ICO always work; WebP needs `webp-pixbuf-loader` (Ubuntu and Arch; Fedora has no package for it). Animated WebP shows its first frame.
-- A Secret Service with an unlocked default collection (GNOME Keyring in a normal GNOME login). The app stores its protection key there and does not start without it.
+- A Secret Service with an unlocked default collection: GNOME Keyring in a GNOME login, or KWallet in a KDE Plasma 6 login (its default alias is the wallet `kdewallet`; `busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service ReadAlias s default` shows it). The app stores its protection key there and does not start without it.
 - For spell checking in the composer (optional): Enchant 2 and a dictionary for each language to check. The renderer loads `libenchant-2.so.2` by name; without it the composer has no spell checking, and a language without a dictionary is silently not checked.
   - Ubuntu: `sudo apt install libenchant-2-2 hunspell-en-us` (or `aspell-en`; other languages: `hunspell-de-de` and so on)
   - Fedora: `sudo dnf install enchant2 hunspell-en-US`
@@ -51,23 +52,23 @@ The renderer itself comes from the `Wino.Tuval.Linux` package (the Pango, Cairo,
 ```sh
 dotnet build src/Wino.Mail.Linux/Wino.Mail.Linux.csproj                 # Debug
 dotnet build src/Wino.Mail.Linux/Wino.Mail.Linux.csproj -c Release      # the gate; must end with 0 warnings
-src/Wino.Mail.Linux/bin/Debug/net11.0/wino-mail
+src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail
 ```
 
-In a GNOME session the login keyring is already unlocked and the command above is all that is needed. Data goes to `$XDG_DATA_HOME/wino-mail` (`~/.local/share/wino-mail`) and temporary files to `$XDG_CACHE_HOME/wino-mail`.
+In a GNOME session the login keyring is already unlocked, and in a KDE Plasma session KWallet serves the same interface, so the command above is all that is needed. Only one instance runs per session bus: quit an installed Jaggermail first, or use the private session below. Data goes to `$XDG_DATA_HOME/jaggermail` (`~/.local/share/jaggermail`) and temporary files to `$XDG_CACHE_HOME/jaggermail`.
 
 ### A development session with its own keyring
 
 WSL and headless sessions have no login keyring, and a development run should not write to your real keyring or data anyway. Run the app in a private D-Bus session with its own unlocked keyring and its own XDG folders:
 
 ```sh
-state=~/.local/state/wino-mail-dev
+state=~/.local/state/jaggermail-dev
 export XDG_DATA_HOME=$state/data XDG_CACHE_HOME=$state/cache XDG_CONFIG_HOME=$state/config
 mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
 dbus-run-session -- bash -c '
   eval "$(printf %s wino-development | gnome-keyring-daemon --unlock --components=secrets)"
   export GNOME_KEYRING_CONTROL
-  exec src/Wino.Mail.Linux/bin/Debug/net11.0/wino-mail "$@"' wino-mail --lab-lease "$lease"
+  exec src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail "$@"' jaggermail --lab-lease "$lease"
 ```
 
 The keyring password in that command protects throwaway development data only. Under WSLg the window appears on the Windows desktop.
@@ -78,8 +79,8 @@ Accounts are added through the setup wizard as on the other platforms. For devel
 
 ```sh
 lease=$(scripts/lab/linux/lab.sh lease stalwart)     # prints the lease file path, never the password
-wino-mail --lab-lease "$lease" [--lab-server stalwart]
-wino-mail --lab-lease "$lease" --lab-enable-dav       # an account added before: turn on calendars, contacts and tasks
+jaggermail --lab-lease "$lease" [--lab-server stalwart]
+jaggermail --lab-lease "$lease" --lab-enable-dav       # an account added before: turn on calendars, contacts and tasks
 scripts/lab/linux/lab.sh renew <lease id> [ttlHours]  # before it expires (default 24 hours)
 scripts/lab/linux/lab.sh release <lease id>          # when the profile is retired
 scripts/lab/linux/lab.sh list                        # the local lease files
@@ -91,7 +92,7 @@ The lab rules are in the [root guidance](../../AGENTS.md); the manifest `~/.wino
 
 ### Debug actions
 
-`--debug-actions` adds application actions for checks without screen access. They exist in Debug builds only (every file is inside `#if DEBUG`; a Release `wino-mail.dll` contains no `debug-` name). The core set is in `Infrastructure/Diagnostics/DebugActions.cs`; each feature has its own `Infrastructure/Diagnostics/<Feature>DebugActions.cs`, and that file's header lists its verbs. The families:
+`--debug-actions` adds application actions for checks without screen access. They exist in Debug builds only (every file is inside `#if DEBUG`; a Release `jaggermail.dll` contains no `debug-` name). The core set is in `Infrastructure/Diagnostics/DebugActions.cs`; each feature has its own `Infrastructure/Diagnostics/<Feature>DebugActions.cs`, and that file's header lists its verbs. The families:
 
 | Area | Actions |
 | --- | --- |
@@ -109,8 +110,8 @@ The lab rules are in the [root guidance](../../AGENTS.md); the manifest `~/.wino
 Call them on the bus the app runs on; in the private session above that is the session's own bus, so take its address from the app's environment:
 
 ```sh
-export DBUS_SESSION_BUS_ADDRESS=$(tr '\0' '\n' < /proc/$(pgrep -x wino-mail)/environ | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
-act() { gdbus call --session --dest app.winomail.Mail --object-path /app/winomail/Mail --method org.freedesktop.Application.ActivateAction "$1" "${2:-[]}" "{}"; }
+export DBUS_SESSION_BUS_ADDRESS=$(tr '\0' '\n' < /proc/$(pgrep -x jaggermail)/environ | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+act() { gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail --method org.freedesktop.Application.ActivateAction "$1" "${2:-[]}" "{}"; }
 act debug-screenshot "[<['/tmp/w.png']>]"                 # the window's client area; add a second item to capture the widget with that accessible label (a window with that name wins over a widget)
 act debug-resize "[<(1008, 700)>]"                        # the compositor still limits it to the work area
 act debug-theme "[<'dark'>]"                              # light, dark or system
@@ -168,7 +169,7 @@ act debug-mic "[<['capture','3','/tmp/c.wav']>]"              # 16 kHz mono thro
 
 Dictation does not exist yet: the `assistant-voice` action, its Ctrl+Alt+P key and its portal shortcut are not registered, and a request cannot be spoken.
 
-The shortcuts portal registers the app id `app.winomail.Mail` on a connection of its own, and xdg-desktop-portal refuses an id without an installed desktop file ("App info not found"). A package installs one. For a development build, copy `src/Wino.Mail.Linux/Resources/app.winomail.Mail.desktop` to `~/.local/share/applications/` with `Exec=` pointing at the build. `debug-mic bind` then opens GNOME's "Add Keyboard Shortcuts" dialog, which lists the typing shortcut.
+The shortcuts portal registers the app id `app.jaggermail.Mail` on a connection of its own, and xdg-desktop-portal refuses an id without an installed desktop file ("App info not found"). A package installs one. For a development build, copy `branding/jaggermail/linux/app.jaggermail.Mail.desktop` to `~/.local/share/applications/` with `Exec=` pointing at the build. `debug-mic bind` then opens GNOME's "Add Keyboard Shortcuts" dialog, which lists the typing shortcut.
 
 The GNOME prompt that allows the shortcut and real key presses are owner checks.
 
@@ -195,26 +196,26 @@ The fixture applies only while the app's light or dark matches its `mode`. Rewri
 ### Desktop entry and the `wino://` scheme
 
 ```sh
-scripts/development/linux/install-desktop-entry.sh [--default-mail] src/Wino.Mail.Linux/bin/Debug/net11.0/wino-mail
+scripts/development/linux/install-desktop-entry.sh [--default-mail] src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail
 gio open wino://anything        # reaches the running instance; the log records the activation
 scripts/development/linux/install-desktop-entry.sh --remove
 ```
 
-The script installs the entry, the app icon (`icons/hicolor` next to the executable, the macOS app icon) and the AppStream metainfo (`appstreamcli validate --no-net` checks it). The entry lists `mailto:`, `message/rfc822`, `text/calendar` and `text/vcard`, so mail links, `.eml`, `.ics` and `.vcf` files can open with Wino; the script makes Wino the `mailto:` default only with `--default-mail`, and never the default for files. Its desktop actions (New Mail, New Event, Calendar, Contacts, To Do) run the same command-line options a terminal can: `--compose`, `--new-event` and `--mode mail|calendar|contacts|todo`. GApplication forwards only addresses and files to a running instance, so `Program` turns these options into head-local addresses (`wino://linux/…`) that `LinuxActivation` recognises before the shared classifier. In a private development session, open a file in the running instance with `gdbus call --session --dest app.winomail.Mail --object-path /app/winomail/Mail --method org.freedesktop.Application.Open "['file:///path/message.eml']" "{}"` on that session's bus, or run `gio open` and the options with that session's `DBUS_SESSION_BUS_ADDRESS` and `XDG_*` folders; on your own bus they would start a second instance with your keyring.
+The script installs the entry, the app icons (`icons/hicolor` next to the executable: the PNG sizes, the scalable SVG and the symbolic icon) and the AppStream metainfo (`appstreamcli validate --no-net` checks it). The entry lists `mailto:`, `message/rfc822`, `text/calendar` and `text/vcard`, so mail links, `.eml`, `.ics` and `.vcf` files can open with Wino; the script makes Wino the `mailto:` default only with `--default-mail`, and never the default for files. Its desktop actions (New Mail, New Event, Calendar, Contacts, To Do) run the same command-line options a terminal can: `--compose`, `--new-event` and `--mode mail|calendar|contacts|todo`. GApplication forwards only addresses and files to a running instance, so `Program` turns these options into head-local addresses (`wino://linux/…`) that `LinuxActivation` recognises before the shared classifier. In a private development session, open a file in the running instance with `gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail --method org.freedesktop.Application.Open "['file:///path/message.eml']" "{}"` on that session's bus, or run `gio open` and the options with that session's `DBUS_SESSION_BUS_ADDRESS` and `XDG_*` folders; on your own bus they would start a second instance with your keyring.
 
 ### Launch at sign-in and running in the background
 
-Settings › General › Start minimized when you sign in writes `$XDG_CONFIG_HOME/autostart/app.winomail.Mail.desktop`, which starts the installed entry's program (else the running executable) with `--background`: the services and synchronization run and the window appears with the next activation. Inside a Flatpak sandbox the request goes through the Background portal instead. App close behavior offers Run in the background and Terminate (there is no tray icon on stock GNOME); in the background, closing the window hides it, closes pop-out windows and Settings and ends the app lock session, and Quit (Ctrl+Q, the primary menu) always ends the app.
+Settings › General › Start minimized when you sign in writes `$XDG_CONFIG_HOME/autostart/app.jaggermail.Mail.desktop`, which starts the installed entry's program (else the running executable) with `--background`: the services and synchronization run and the window appears with the next activation. Inside a Flatpak sandbox the request goes through the Background portal instead. App close behavior offers Run in the background and Terminate (there is no tray icon on stock GNOME); in the background, closing the window hides it, closes pop-out windows and Settings and ends the app lock session, and Quit (Ctrl+Q, the primary menu) always ends the app.
 
 The script also writes the scheme default to `$XDG_CONFIG_HOME/mimeapps.list`. Set both `XDG_DATA_HOME` and `XDG_CONFIG_HOME` to try it without touching your profile.
-The file is installed as `app.winomail.Mail.desktop`, the application id. GNOME Shell shows notifications under the app's name and icon only when that file exists.
+The file is installed as `app.jaggermail.Mail.desktop`, the application id. GNOME Shell shows notifications under the app's name and icon only when that file exists.
 
 ### Sign-in checks
 
 A `wino://auth-complete` address that reaches the running instance completes the waiting browser sign-in and is never routed as an activation; only its path is logged. In a private session the app's own bus takes it without a desktop entry:
 
 ```sh
-gdbus call --session --dest app.winomail.Mail --object-path /app/winomail/Mail --method org.freedesktop.Application.Open "['wino://auth-complete?code=test']" "{}"
+gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail --method org.freedesktop.Application.Open "['wino://auth-complete?code=test']" "{}"
 ```
 
 From a browser the address needs the desktop entry above. In a Debug build, `WINO_DEBUG_CAPTURE_URIS=<file>` stops the app from opening a browser: every address it would open is appended to the file as scheme, host, path and parameter names, with values only for `redirect_uri`, `response_type`, `code_challenge_method`, `scope`, `prompt` and `access_type`. The `debug-signin-*` actions (`Infrastructure/Diagnostics/SignInDebugActions.cs`) run the brokers and the waiting dialog against it; `WINO_DEBUG_SIGNIN_TIMEOUT_SECONDS` shortens their time limit. Agents stop at the authorization address and the callback plumbing; the real sign-ins with Outlook, Gmail and OAuth providers are owner checks.
@@ -227,13 +228,13 @@ Gmail uses the shared loopback receiver (`http://127.0.0.1:<port>/authorize/`, P
 
 | Need | How | Notes |
 | --- | --- | --- |
-| Protection key | Secret Service through libsecret (`LibsecretSecureItemStore`) | One item, schema `app.winomail.Mail.SecureItem`. No file fallback. Credentials themselves are AES-GCM files below `$XDG_DATA_HOME/wino-mail/secure`. |
+| Protection key | Secret Service through libsecret (`LibsecretSecureItemStore`) | One item, schema `app.jaggermail.Mail.SecureItem`. No file fallback. Credentials themselves are AES-GCM files below `$XDG_DATA_HOME/jaggermail/secure`. |
 | Notifications | `GNotification`, which GLib sends over org.freedesktop.Notifications, or the notification portal in a sandbox | New mail only |
 | Opening links and files | `Gtk.UriLauncher`, `Gtk.FileLauncher` | xdg-desktop-portal (OpenURI) in a sandbox |
 | Dark and light | `Adw.StyleManager` | Follows the Settings portal (`org.freedesktop.appearance color-scheme`), live. `GtkThemeService` applies the user's choice through `Adw.StyleManager.ColorScheme`, and the accent and the Wino theme backdrop through one CSS provider at priority 601; theme wallpapers are copied to `Themes/` next to the executable |
 | Activation | `GApplication` with `HANDLES_OPEN`, one instance per session | `x-scheme-handler/wino` and `mailto`, `.eml`, `.ics`, `.vcf` in the `.desktop` file; desktop actions as head-local `wino://linux/` addresses |
 | Launch at sign-in | freedesktop autostart entry; the Background portal in a sandbox | `--background` starts without a window |
-| S/MIME certificates | The per-user .NET certificate store, in stores named `wino-mail-personal` and `wino-mail-recipient` (Linux has no certificate friendly names to mark Wino's own) | **Private keys are protected by file permissions only:** .NET keeps each store as files under `~/.dotnet/corefx/cryptography/x509stores` (mode 0600), not in the keyring, so anyone who can read the user's files can read the keys. Each signing or decryption copies the certificates into an in-memory MimeKit context; the system CA bundle (the machine Root store) is the trust anchor set. Start a development run with `HOME` set to a scratch folder to keep test certificates out of your real store |
+| S/MIME certificates | The per-user .NET certificate store, in stores named `jaggermail-personal` and `jaggermail-recipient` (Linux has no certificate friendly names to mark Wino's own) | **Private keys are protected by file permissions only:** .NET keeps each store as files under `~/.dotnet/corefx/cryptography/x509stores` (mode 0600), not in the keyring, so anyone who can read the user's files can read the keys. Each signing or decryption copies the certificates into an in-memory MimeKit context; the system CA bundle (the machine Root store) is the trust anchor set. Start a development run with `HOME` set to a scratch folder to keep test certificates out of your real store |
 | Notification sounds | Freedesktop sound-theme events through libcanberra (`libcanberra.so.0`, non-variadic calls only) | Played when a notification is shown and for a completed task; without the library or a sound server they are silent. GNOME's do-not-disturb is not readable over a freedesktop interface, so it does not silence them |
 | Printing and PDF | The native renderer lays the message out for the GTK print dialog's paper and draws it with Cairo; Save as PDF writes the pages with Cairo's PDF surface, without a dialog | Part of GTK 4, no CUPS needed. The reader sets its own `LinuxMailPrintPresenter`; calendars print through `LinuxHtmlPrintPresenter` |
 | Microphone | libpulse-simple (`LinuxMicrophoneService`), on PulseAudio or PipeWire through pipewire-pulse | Wino Assistant's dictation only, which does not exist yet: the app never opens it now (`debug-mic` does) |
@@ -249,7 +250,7 @@ dotnet publish src/Wino.Mail.Linux/Wino.Mail.Linux.csproj -c Release -r linux-x6
 ```
 
 Use `WinoLinuxPublish`, not `-p:PublishTrimmed` or `-p:PublishAot`: a global property reaches the `netstandard2.0` source generator project and fails the build (`NETSDK1124`).
-Never overlap a publish with another Release build or publish on the same machine (memory). The publish warnings that remain come from backend dependencies (Ical.Net, the EWS library, RecyclableMemoryStream), not from the GTK bindings or the Linux projects. The Native AOT executable is about 95 MB (its symbols are in a separate `wino-mail.dbg`), plus the native libraries of SkiaSharp, SQLite and ONNX Runtime.
+Never overlap a publish with another Release build or publish on the same machine (memory). The publish warnings that remain come from backend dependencies (Ical.Net, the EWS library, RecyclableMemoryStream), not from the GTK bindings or the Linux projects. The Native AOT executable is about 95 MB (its symbols are in a separate `jaggermail.dbg`), plus the native libraries of SkiaSharp, SQLite and ONNX Runtime.
 
 ## Verification
 
@@ -269,7 +270,7 @@ A real GNOME Shell runs without a display, which is how screenshots are taken on
 
 ```sh
 gnome-shell --headless --no-x11 --wayland-display wino-headless --virtual-monitor 1440x900 &
-WAYLAND_DISPLAY=wino-headless GDK_BACKEND=wayland src/Wino.Mail.Linux/bin/Debug/net11.0/wino-mail &
+WAYLAND_DISPLAY=wino-headless GDK_BACKEND=wayland src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail &
 ```
 
 - The shell starts in the overview. Leave it by setting the `OverviewActive` property of `org.gnome.Shell` to false over D-Bus.
@@ -281,7 +282,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 
 ## Known limitations
 
-- Beta only: one unsigned amd64 `.deb` with an in-app update check, no APT repository, no Flatpak and no arm64 build yet ([Linux release guide](../releases-linux.md#later)); all APIs chosen are portal-aware.
+- Beta only: unsigned amd64 packages (`.deb`, Arch, RPM) with no update check, no APT repository, no Flatpak and no arm64 build yet ([Linux release guide](../releases-linux.md#later)); all APIs chosen are portal-aware.
 - GNOME on Wayland is the reference desktop; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. No tray icon, no dock badge, no do-not-disturb detection.
 - Private keys of S/MIME certificates are protected by file permissions only (see System services).
 - Linux skips the features listed under "Skipped on Linux" in the [port plan](../linux-port-plan.md#4-skipped-on-linux); bugs found on Linux that live in shared code are open handoffs there.
@@ -291,7 +292,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 
 | Symptom | Cause and fix |
 | --- | --- |
-| "The system keyring is not available" at start | No Secret Service, or no unlocked default collection. Use the private session above, or unlock the keyring. |
+| "The system keyring is not available" at start | No Secret Service, or no unlocked default collection. Use the private session above, or unlock the keyring (on KDE Plasma: open the wallet in KWalletManager and check that the KDE wallet subsystem is enabled). |
 | `DllNotFoundException: Unable to load shared library 'WebKit'` | The Gir.Core module was not initialized. The Exchange sign-in page calls `WebKit.Module.Initialize()` before the first WebKit type is used; new WebKit code must do the same. |
 | Messages show in another font than they name (Arial, Times New Roman) | The Liberation fonts are not installed. |
 | No spelling suggestions in the composer | Enchant 2 (`libenchant-2.so.2`) or a dictionary for the language is missing; `enchant-lsmod-2 -list-dicts` lists what it finds. |

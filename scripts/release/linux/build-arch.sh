@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Arch Linux package of Wino Mail (also for Omarchy) with makepkg, from a Native AOT publish, a staged tree
+# Builds the Arch Linux package of Jaggermail (also for Omarchy) with makepkg, from a Native AOT publish, a staged tree
 # or an existing beta .deb. Run as a normal user on Ubuntu (apt install makepkg) or on Arch:
 # bash scripts/release/linux/build-arch.sh [--publish-dir <dir> | --root <dir> | --from-deb <deb>]
 # See docs/releases-linux.md.
@@ -83,7 +83,7 @@ step "Staging the package tree"
 ROOT="$STAGING/root"
 stage_package_input "$ROOT" arch
 stage_license "$ROOT"
-EXECUTABLE_SHA256="$(sha256_of "$ROOT/$INSTALL_DIR/wino-mail")"
+EXECUTABLE_SHA256="$(sha256_of "$ROOT/$INSTALL_DIR/jaggermail")"
 
 # ---------------------------------------------------------------- build
 step "Building $PKG_NAME"
@@ -105,10 +105,10 @@ mv "$STAGING/out/$PKG_NAME" "$PKG"
 # ---------------------------------------------------------------- check
 PKGINFO="$(bsdtar -xOf "$PKG" .PKGINFO)" || fail "$PKG_NAME has no .PKGINFO."
 pkginfo_value() { awk -v key="$1" '$1 == key && $2 == "=" { sub(/^[^=]*= /, ""); print; exit }' <<<"$PKGINFO"; }
-[ "$(pkginfo_value pkgname)" = "wino-mail" ] || fail "$PKG_NAME is not the wino-mail package."
+[ "$(pkginfo_value pkgname)" = "jaggermail" ] || fail "$PKG_NAME is not the jaggermail package."
 [ "$(pkginfo_value pkgver)" = "$PKG_VERSION-1" ] || fail "$PKG_NAME does not carry version $PKG_VERSION-1."
 [ "$(pkginfo_value arch)" = "$PKG_ARCH" ] || fail "$PKG_NAME is not an $PKG_ARCH package."
-[ "$(bsdtar -xOf "$PKG" "$INSTALL_DIR/wino-mail" | sha256sum | cut -d' ' -f1)" = "$EXECUTABLE_SHA256" ] ||
+[ "$(bsdtar -xOf "$PKG" "$INSTALL_DIR/jaggermail" | sha256sum | cut -d' ' -f1)" = "$EXECUTABLE_SHA256" ] ||
   fail "makepkg changed the executable in $PKG_NAME."
 [ "$(bsdtar -xOf "$PKG" "$INSTALL_DIR/distribution" | sed -n 's/^package=//p')" = "arch" ] ||
   fail "The distribution file in $PKG_NAME does not name package arch."

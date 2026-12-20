@@ -1,4 +1,4 @@
-Package: wino-mail
+Package: jaggermail
 Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: @MAINTAINER@
@@ -8,6 +8,6 @@ Recommends: gnome-keyring, sound-theme-freedesktop, xdg-desktop-portal, libgssap
 Suggests: fonts-noto-cjk
 Section: mail
 Priority: optional
-Homepage: https://www.winomail.app
+Homepage: https://github.com/bkaankose/Wino-Mail
 Description: Mail, calendar, contacts and To Do in one app (beta)
 @DESCRIPTION@

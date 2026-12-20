@@ -19,28 +19,30 @@ stage_from_publish() {
   app_dir="$root/$INSTALL_DIR"
   install -d -m 0755 "$app_dir" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/metainfo" "$root/usr/share/man/man1"
 
-  # The executable is already stripped by the AOT publish (its symbols are in wino-mail.dbg).
-  install -m 0755 "$publish/wino-mail" "$app_dir/wino-mail"
+  # The executable is already stripped by the AOT publish (its symbols are in jaggermail.dbg).
+  install -m 0755 "$publish/jaggermail" "$app_dir/jaggermail"
   # Two of the NuGet libraries ship with their symbol tables.
   for library in "${NATIVE_LIBRARIES[@]}"; do
     install -m 0644 "$publish/$library" "$app_dir/$library"
     strip --strip-unneeded --remove-section=.comment --remove-section=.note "$app_dir/$library"
   done
-  # Resources/ holds the desktop file and metainfo, which go to their system folders below. The license files of the
+  # The desktop file and metainfo beside the executable go to their system folders below. The license files of the
   # model are in the package's copyright file.
   for folder in Fonts Models Themes Assets icons; do
     (cd "$publish" && find -L "$folder" -type f ! -name LICENSE ! -name '*.pdb' -print0) |
       while IFS= read -r -d '' file; do install -D -m 0644 "$publish/$file" "$app_dir/$file"; done
   done
   set_distribution "$root" "$kind"
-  ln -s "../lib/wino-mail/wino-mail" "$root/usr/bin/wino-mail"
+  ln -s "../lib/jaggermail/jaggermail" "$root/usr/bin/jaggermail"
 
   for size in "${ICON_SIZES[@]}"; do
     install -D -m 0644 "$publish/icons/hicolor/$size/apps/$APP_ID.png" "$root/usr/share/icons/hicolor/$size/apps/$APP_ID.png"
   done
+  install -D -m 0644 "$publish/icons/hicolor/scalable/apps/$APP_ID.svg" "$root/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
+  install -D -m 0644 "$publish/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
 
   desktop="$root/usr/share/applications/$APP_ID.desktop"
-  sed 's|@WINO_EXEC@|wino-mail|g' "$publish/Resources/$APP_ID.desktop" >"$desktop"
+  sed 's|@WINO_EXEC@|jaggermail|g' "$publish/$APP_ID.desktop" >"$desktop"
   chmod 0644 "$desktop"
   ! grep -q '@WINO_EXEC@' "$desktop" || fail "The desktop file still has an @WINO_EXEC@ placeholder."
   desktop-file-validate "$desktop" || fail "desktop-file-validate rejected $APP_ID.desktop."
@@ -49,13 +51,13 @@ stage_from_publish() {
   metainfo="$root/usr/share/metainfo/$APP_ID.metainfo.xml"
   awk -v version="$(debian_version "$CHANNEL")" -v date="$(date -u +%Y-%m-%d)" '
     /<\/component>/ { printf "  <releases>\n    <release version=\"%s\" date=\"%s\" type=\"development\"/>\n  </releases>\n", version, date }
-    { print }' "$publish/Resources/$APP_ID.metainfo.xml" >"$metainfo"
+    { print }' "$publish/$APP_ID.metainfo.xml" >"$metainfo"
   chmod 0644 "$metainfo"
   appstreamcli validate --no-net "$metainfo" || fail "appstreamcli rejected $APP_ID.metainfo.xml."
   info "$APP_ID.metainfo.xml is valid"
 
-  gzip -9n -c "$SCRIPT_DIR/deb/wino-mail.1" >"$root/usr/share/man/man1/wino-mail.1.gz"
-  chmod 0644 "$root/usr/share/man/man1/wino-mail.1.gz"
+  gzip -9n -c "$SCRIPT_DIR/deb/jaggermail.1" >"$root/usr/share/man/man1/jaggermail.1.gz"
+  chmod 0644 "$root/usr/share/man/man1/jaggermail.1.gz"
   find "$root" -type d -exec chmod 0755 {} +
 }
 
@@ -104,7 +106,7 @@ stage_copy() {
 # Arch and Fedora keep license texts in /usr/share/licenses/<package>; Debian keeps them in the copyright file. namcap
 # wants a file for each license without a common text on Arch, so MIT (Expat) and BSD-3-Clause are also split out.
 stage_license() {
-  local dir="$1/usr/share/licenses/wino-mail" name file
+  local dir="$1/usr/share/licenses/jaggermail" name file
   install -d -m 0755 "$dir"
   sed "s|@MAINTAINER@|$MAINTAINER|g" "$SCRIPT_DIR/deb/copyright" >"$dir/LICENSE"
   for name in Expat:MIT BSD-3-Clause:BSD-3-Clause; do
@@ -121,8 +123,8 @@ stage_license() {
 
 check_staged_root() {
   local root="$1" kind="$2"
-  [ -x "$root/$INSTALL_DIR/wino-mail" ] || fail "$root has no $INSTALL_DIR/wino-mail."
-  [ -L "$root/usr/bin/wino-mail" ] || fail "$root has no /usr/bin/wino-mail link."
+  [ -x "$root/$INSTALL_DIR/jaggermail" ] || fail "$root has no $INSTALL_DIR/jaggermail."
+  [ -L "$root/usr/bin/jaggermail" ] || fail "$root has no /usr/bin/jaggermail link."
   [ -f "$root/usr/share/applications/$APP_ID.desktop" ] || fail "$root has no desktop file."
   [ -f "$root/usr/share/metainfo/$APP_ID.metainfo.xml" ] || fail "$root has no metainfo."
   [ "$(distribution_value "$root" package)" = "$kind" ] || fail "$root's distribution file does not name package $kind."
@@ -146,7 +148,7 @@ metainfo_text() {
 copy_symbols() {
   local publish="$1" symbols="$2/Symbols/$DEB_ARCH"
   mkdir -p "$symbols"
-  [ -f "$publish/wino-mail.dbg" ] && cp "$publish/wino-mail.dbg" "$symbols/"
+  [ -f "$publish/jaggermail.dbg" ] && cp "$publish/jaggermail.dbg" "$symbols/"
   find "$publish" -maxdepth 1 -name '*.pdb' -exec cp {} "$symbols/" \;
 }
 

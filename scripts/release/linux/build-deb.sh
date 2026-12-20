@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Debian package of Wino Mail for Linux from a Native AOT publish, a staged tree or an existing beta .deb.
+# Builds the Debian package of Jaggermail for Linux from a Native AOT publish, a staged tree or an existing beta .deb.
 # Run on Ubuntu or in WSL2: bash scripts/release/linux/build-deb.sh [--publish-dir <dir> | --root <dir> | --from-deb <deb>]
 # See docs/releases-linux.md.
 set -euo pipefail
@@ -98,16 +98,16 @@ step "Staging the package tree"
 ROOT="$STAGING/root"
 APP_DIR="$ROOT/$INSTALL_DIR"
 stage_package_input "$ROOT" deb
-install -d -m 0755 "$ROOT/DEBIAN" "$ROOT/usr/share/doc/wino-mail" "$ROOT/usr/share/lintian/overrides"
-sed "s|@MAINTAINER@|$MAINTAINER|g" "$SCRIPT_DIR/deb/copyright" >"$ROOT/usr/share/doc/wino-mail/copyright"
+install -d -m 0755 "$ROOT/DEBIAN" "$ROOT/usr/share/doc/jaggermail" "$ROOT/usr/share/lintian/overrides"
+sed "s|@MAINTAINER@|$MAINTAINER|g" "$SCRIPT_DIR/deb/copyright" >"$ROOT/usr/share/doc/jaggermail/copyright"
 {
-  printf 'wino-mail (%s) unstable; urgency=medium\n\n' "$DEB_VERSION"
-  printf '  * Wino Mail %s, %s build %s' "$VERSION" "$CHANNEL" "$BUILD_NUMBER"
+  printf 'jaggermail (%s) unstable; urgency=medium\n\n' "$DEB_VERSION"
+  printf '  * Jaggermail %s, %s build %s' "$VERSION" "$CHANNEL" "$BUILD_NUMBER"
   [ -n "$COMMIT" ] && printf ' from commit %s' "${COMMIT:0:12}"
   printf '.\n\n -- %s  %s\n' "$MAINTAINER" "$(LC_ALL=C date -u -R)"
-} | gzip -9n >"$ROOT/usr/share/doc/wino-mail/changelog.gz"
-install -m 0644 "$SCRIPT_DIR/deb/lintian-overrides" "$ROOT/usr/share/lintian/overrides/wino-mail"
-chmod 0644 "$ROOT/usr/share/doc/wino-mail/copyright" "$ROOT/usr/share/doc/wino-mail/changelog.gz"
+} | gzip -9n >"$ROOT/usr/share/doc/jaggermail/changelog.gz"
+install -m 0644 "$SCRIPT_DIR/deb/lintian-overrides" "$ROOT/usr/share/lintian/overrides/jaggermail"
+chmod 0644 "$ROOT/usr/share/doc/jaggermail/copyright" "$ROOT/usr/share/doc/jaggermail/changelog.gz"
 METAINFO="$ROOT/usr/share/metainfo/$APP_ID.metainfo.xml"
 
 # ---------------------------------------------------------------- control
@@ -115,8 +115,8 @@ step "Writing the control file"
 # dpkg-shlibdeps reads debian/control of a source tree; a minimal one in the staging folder is enough.
 SHLIBS_DIR="$STAGING/shlibs"
 mkdir -p "$SHLIBS_DIR/debian"
-printf 'Source: wino-mail\n\nPackage: wino-mail\nArchitecture: %s\n' "$DEB_ARCH" >"$SHLIBS_DIR/debian/control"
-ELF_FILES=("$APP_DIR/wino-mail")
+printf 'Source: jaggermail\n\nPackage: jaggermail\nArchitecture: %s\n' "$DEB_ARCH" >"$SHLIBS_DIR/debian/control"
+ELF_FILES=("$APP_DIR/jaggermail")
 for library in "${NATIVE_LIBRARIES[@]}"; do ELF_FILES+=("$APP_DIR/$library"); done
 SHLIBS="$(cd "$SHLIBS_DIR" && dpkg-shlibdeps -O -l"$APP_DIR" "${ELF_FILES[@]}" 2>"$STAGING/shlibdeps.log")" ||
   { cat "$STAGING/shlibdeps.log" >&2; fail "dpkg-shlibdeps failed."; }

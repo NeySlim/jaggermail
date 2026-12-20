@@ -6,9 +6,6 @@
 # script does not make Wino their default application unless --default-mail is given, which makes it the mailto handler.
 #   install-desktop-entry.sh [--default-mail] <path to the jaggermail executable>
 #   install-desktop-entry.sh --remove
-# Files go to $XDG_DATA_HOME (~/.local/share: applications, icons/hicolor, metainfo) and scheme defaults to
-# $XDG_CONFIG_HOME/mimeapps.list; nothing needs root. --remove deletes the files only: gio cannot unset a default, and
-# an entry that names a missing .desktop file is ignored.
 set -euo pipefail
 
 id="app.jaggermail.Mail"
@@ -29,7 +26,7 @@ refresh_icons() {
 
 if [[ "${1:-}" == "--remove" ]]; then
     rm -f "$entry" "$metainfo/$id.metainfo.xml"
-    find "$icons" -path "*/apps/$id.png" -delete 2>/dev/null || true
+    find "$icons" -path "*/apps/*" \( -name "$id.png" -o -name "$id.svg" -o -name "$id-symbolic.svg" \) -delete 2>/dev/null || true
     update-desktop-database "$applications" 2>/dev/null || true
     refresh_icons
     echo "Removed $entry, its icons and metainfo"
@@ -53,7 +50,7 @@ cp "$resources/$id.metainfo.xml" "$metainfo/$id.metainfo.xml"
 
 built_icons="$(dirname "$executable")/icons/hicolor"
 if [[ -d "$built_icons" ]]; then
-    (cd "$built_icons" && find . -name "$id.png" -print0 | while IFS= read -r -d '' icon; do
+    (cd "$built_icons" && find . \( -name "$id.png" -o -name "$id.svg" -o -name "$id-symbolic.svg" \) -print0 | while IFS= read -r -d '' icon; do
         install -D -m 0644 "$icon" "$icons/$icon"
     done)
     refresh_icons
