@@ -27,7 +27,7 @@ icons="$data/icons/hicolor"
 metainfo="$data/metainfo"
 entry="$applications/$id.desktop"
 resources="$(cd "$(dirname "$0")/../../.." && pwd)/branding/jaggermail/linux"
-icon_names=(-name "$base_id.png" -o -name "$base_id.svg" -o -name "$base_id-symbolic.svg")
+icon_names=(-name "$base_id.png" -o -name "$base_id.svg" -o -name "$base_id-symbolic.svg" -o -name "$base_id-unread-symbolic.svg")
 
 # Only a cache that already exists is refreshed: creating one in the user's folder would hide icons that other apps
 # add later without updating it.

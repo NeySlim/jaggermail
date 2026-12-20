@@ -51,10 +51,13 @@ public sealed class LinuxNotificationBuilder : INotificationBuilder
     private readonly INotificationPolicyService _policy;
     private readonly IAppLockService _appLock;
     private readonly LinuxNotificationSounds _sounds;
+    private readonly IUnreadBadgeService _unreadBadgeService;
+    private readonly LinuxUnreadBadge _unreadBadge;
+    private int _badgeRequest;
 
     public LinuxNotificationBuilder(IDispatcher dispatcher, IPreferencesService preferences, IAccountService accountService, IMailService mailService,
         IThumbnailService thumbnailService, IPictureStorageService pictureStorageService, INotificationPolicyService policy, IAppLockService appLock,
-        LinuxNotificationSounds sounds)
+        LinuxNotificationSounds sounds, IUnreadBadgeService unreadBadgeService, LinuxUnreadBadge unreadBadge)
     {
         _dispatcher = dispatcher;
         _preferences = preferences;
@@ -65,8 +68,15 @@ public sealed class LinuxNotificationBuilder : INotificationBuilder
         _policy = policy;
         _appLock = appLock;
         _sounds = sounds;
+        _unreadBadgeService = unreadBadgeService;
+        _unreadBadge = unreadBadge;
         WeakReferenceMessenger.Default.Register<LinuxNotificationBuilder, MailReadStatusChanged>(this, (r, msg) => r.RemoveNotifications([msg.UniqueId]));
         WeakReferenceMessenger.Default.Register<LinuxNotificationBuilder, BulkMailReadStatusChanged>(this, (r, msg) => r.RemoveNotifications(msg.UniqueIds));
+        WeakReferenceMessenger.Default.Register<LinuxNotificationBuilder, BulkMailUpdatedMessage>(this, (r, msg) =>
+        {
+            if (msg.Source == EntityUpdateSource.Server && (msg.ChangedProperties & (MailCopyChangeFlags.IsRead | MailCopyChangeFlags.FolderId)) != 0)
+                _ = r.UpdateTaskbarIconBadgeAsync();
+        });
     }
 
 #if DEBUG
@@ -414,7 +424,23 @@ public sealed class LinuxNotificationBuilder : INotificationBuilder
 
     #endregion
 
-    public Task UpdateTaskbarIconBadgeAsync() => Task.CompletedTask;
+    /// <summary>The unread totals behind the task bar number and the tray icon. Only the newest request is shown.</summary>
+    public async Task UpdateTaskbarIconBadgeAsync()
+    {
+        var request = Interlocked.Increment(ref _badgeRequest);
+        try
+        {
+            var snapshot = await _unreadBadgeService.GetSnapshotAsync().ConfigureAwait(false);
+            await _dispatcher.ExecuteOnUIThread(() =>
+            {
+                if (request == Volatile.Read(ref _badgeRequest)) _unreadBadge.Show(snapshot);
+            }).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            Serilog.Log.Error(exception, "The unread badge could not be updated.");
+        }
+    }
 
     public Task UpdateJumpListOptionsAsync() => Task.CompletedTask;
 

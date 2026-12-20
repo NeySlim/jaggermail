@@ -1403,8 +1403,8 @@ Genuine platform gaps. Each is hidden by its capability flag or by the Linux vie
 | Windows Hello and biometric app lock | No freedesktop biometric prompt (fprintd is a daemon API without a system UI, and the owner decided PIN only) | PIN app lock (PL-01) |
 | Microsoft Store and Apple App Store purchases, redeem, store update notifications, store review link | No store on Linux | Purchases through the Wino Account channel (AC-14); rows omitted |
 | Mica and Acrylic window backdrops (`GetAvailableBackdropTypes`) | No compositor API on Wayland | Empty list; Wino themes with gradient and wallpaper stay (F-08, ST-07) |
-| Tray icon and the Companion tray flyout with its settings page (`Tray`) | Stock GNOME has no tray; StatusNotifierItem needs an extension | Background keep-alive and notifications (PL-03, PL-02); page hidden by capability. Revisit with StatusNotifierItem if KDE becomes a target (Q9) |
-| Dock badge (`UpdateTaskbarIconBadgeAsync`, `BadgeLaunchNavigation`, taskbar-badge rows) | No freedesktop badge standard on stock GNOME | No-op; rows hidden. Ubuntu Dock's LauncherEntry is open question Q10 |
+| The Companion tray flyout with its settings page (`Tray`) | No Companion on Linux | Background keep-alive and notifications (PL-03, PL-02); page hidden by capability. The tray icon itself exists since 20 Dec 2026 (Q9): a StatusNotifierItem with a menu, where the desktop has a tray |
+| Opening the counted folder at launch (`BadgeLaunchNavigation`) | Nothing tells the app that its badge was clicked | Row hidden. The unread number itself is sent since 20 Dec 2026 (Q10): the LauncherEntry signal, shown by Plasma's task manager, Ubuntu Dock and Dash to Dock |
 | Platform auto-correct in the composer | No Linux text-substitution service to delegate to (IBus, Fcitx and Enchant offer none) | `autoCorrect` bridge messages ignored; the setting row omitted. Spell check works through Enchant |
 | Restoring window position | Wayland clients cannot place their windows | Size and maximised state only |
 | Presentation and do-not-disturb detection (`PresentationDetection`) | No freedesktop interface; the GNOME setting is GNOME-only, which `P:AGENTS.md` forbids | Reports "not presenting"; the notification server applies the user's do-not-disturb itself |
@@ -1472,7 +1472,8 @@ Found during the surveys as missing on Windows and macOS too. Not part of parity
 | Q6 | Voice: not now. VC-01/VC-02 dropped. Changed 6 Dec 2026: the owner asked to build it; VC-01 and VC-02 landed. |
 | Q7 | .NET per-user X509Store. |
 | Q8 | Packaging later; portal-aware APIs everywhere. |
-| Q10 | No badge. |
+| Q9 | Changed 20 Dec 2026: a StatusNotifierItem tray icon with a menu; no Companion. |
+| Q10 | No badge. Changed 20 Dec 2026: the LauncherEntry signal carries the unread number. |
 | Q11 | Full collapse (macOS). |
 | Q12 | Telemetry off. |
 | Q13 | Intelligence built; owner verifies entitled states. |

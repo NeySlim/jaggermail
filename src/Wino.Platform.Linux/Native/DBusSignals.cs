@@ -13,10 +13,10 @@ internal static unsafe partial class DBusSignals
     private const string Library = "libgio-2.0.so.0";
 
     public static uint Subscribe(Gio.DBusConnection connection, string? sender, string? interfaceName, string? member, string? objectPath,
-        Action<GLib.Variant> callback)
+        Action<GLib.Variant> callback, string? firstArgument = null)
     {
         var handle = GCHandle.Alloc(callback);
-        return g_dbus_connection_signal_subscribe(connection.Handle.DangerousGetHandle(), sender, interfaceName, member, objectPath, null, 0,
+        return g_dbus_connection_signal_subscribe(connection.Handle.DangerousGetHandle(), sender, interfaceName, member, objectPath, firstArgument, 0,
             &OnSignal, GCHandle.ToIntPtr(handle), &OnFree);
     }
 

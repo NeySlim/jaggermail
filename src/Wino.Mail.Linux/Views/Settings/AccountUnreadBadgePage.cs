@@ -9,17 +9,20 @@ using Wino.Mail.Controls.Linux.Settings;
 using Wino.Mail.Linux.Infrastructure;
 using Wino.Mail.ViewModels;
 using Wino.Mail.ViewModels.Data;
+using Wino.Platform.Linux.Desktop;
 using Wino.Presentation.Bindings;
 using Wino.Presentation.Linux;
 
 namespace Wino.Mail.Linux.Views.Settings;
 
 /// <summary>
-/// One account's unread badges (Windows AccountUnreadBadgePage) without the taskbar, Dock and tray places: the totals,
-/// where badges appear, what the account badge counts, the folders with their Count and Badge switches, and restore.
+/// One account's unread badges (Windows AccountUnreadBadgePage): the totals, where badges appear (the account, the
+/// folders, the task bar number and, when the desktop has a tray, the tray icon), what the account badge counts, the
+/// folders with their Count and Badge switches, and restore.
 /// Preference writes are queued by the ViewModel and drained when the page leaves, so the sidebar follows then.
 /// </summary>
-internal sealed class AccountUnreadBadgePage(AccountUnreadBadgePageViewModel viewModel, WinoViewServices services, IPictureStorageService pictures)
+internal sealed class AccountUnreadBadgePage(AccountUnreadBadgePageViewModel viewModel, WinoViewServices services, IPictureStorageService pictures,
+    LinuxStatusNotifierItem tray)
     : SettingsPageView<AccountUnreadBadgePageViewModel>(viewModel, services), ISettingsPageTitleSource
 {
     private Adw.ExpanderRow? _folders;
@@ -48,12 +51,27 @@ internal sealed class AccountUnreadBadgePage(AccountUnreadBadgePageViewModel vie
 
         AddGroup(null, Totals(vm));
 
-        // No taskbar, Dock or tray badge on Linux (owner decision Q10); the place descriptions count those places, so none is shown.
-        AddGroup(null, WinoSettingsRows.Expander(Translator.UnreadBadges_Locations_Title, null, WinoIconGlyph.Message, true,
+        // The number of places differs by desktop, so the shared descriptions that count them are not shown.
+        List<Adw.PreferencesRow> places =
+        [
             Settings.Switch(vm, Translator.UnreadBadges_AccountBadge_Title, Translator.UnreadBadges_AccountBadge_Description, WinoIconGlyph.None,
                 nameof(vm.IsAccountBadgeEnabled), static s => s.IsAccountBadgeEnabled, static (s, v) => s.IsAccountBadgeEnabled = v),
             Settings.Switch(vm, Translator.UnreadBadges_FolderBadges_Title, Translator.UnreadBadges_FolderBadges_Description, WinoIconGlyph.None,
-                nameof(vm.AreFolderBadgesEnabled), static s => s.AreFolderBadgesEnabled, static (s, v) => s.AreFolderBadgesEnabled = v)));
+                nameof(vm.AreFolderBadgesEnabled), static s => s.AreFolderBadgesEnabled, static (s, v) => s.AreFolderBadgesEnabled = v),
+            Settings.Switch(vm, Translator.UnreadBadges_TaskbarBadge_Title, Translator.Linux_UnreadBadges_TaskbarBadge_Description, WinoIconGlyph.None,
+                nameof(vm.IsTaskbarBadgeEnabled), static s => s.IsTaskbarBadgeEnabled, static (s, v) => s.IsTaskbarBadgeEnabled = v),
+        ];
+        tray.Start();
+        if (tray.IsHostAvailable)
+        {
+            places.Add(Settings.Enabled(
+                Settings.Switch(vm, Translator.UnreadBadges_TrayIcon_Title, Translator.UnreadBadges_TrayIcon_Description, WinoIconGlyph.None,
+                    nameof(vm.IsTrayIconBadgeEnabled), static s => s.IsTrayIconBadgeEnabled, static (s, v) => s.IsTrayIconBadgeEnabled = v),
+                vm, nameof(vm.IsTrayIconUnavailable), static s => !s.IsTrayIconUnavailable));
+            places.Add(Settings.Visible(WinoSettingsRows.Custom(WinoSettingsRows.Caption(Translator.UnreadBadges_TrayIcon_UnavailableHint)),
+                vm, nameof(vm.IsTrayIconUnavailable), static s => s.IsTrayIconUnavailable));
+        }
+        AddGroup(null, WinoSettingsRows.Expander(Translator.UnreadBadges_Locations_Title, null, WinoIconGlyph.Message, true, [.. places]));
 
         var source = Settings.Choice(vm, Translator.UnreadBadges_CountSource_Title, null, WinoIconGlyph.None,
             [Translator.UnreadBadges_CountSource_InboxOnly_Title, Translator.UnreadBadges_CountSource_SelectedFolders_Title],

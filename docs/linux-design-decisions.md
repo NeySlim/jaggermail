@@ -2,6 +2,17 @@
 
 Decisions for the GTK 4 and libadwaita app in `src/Wino.Mail.Linux` and the Linux control libraries under `controls/` (issue #1216). Shared ViewModels, services, sync, storage and the reader and editor engine are unchanged by any of them; every section below is a presentation decision. The shell, workflow and naming follow the [macOS design decisions](macos-design-decisions.md) and the [Wino design guideline](wino-design-guideline.md) unless a section here says otherwise. Project rules are in [src/Wino.Mail.Linux/AGENTS.md](../src/Wino.Mail.Linux/AGENTS.md); the developer guide is [Linux development](harness/development-linux.md).
 
+## Tray icon and task bar number (20 December 2026)
+
+| Topic | Decision |
+| --- | --- |
+| Interfaces | The tray icon is an `org.kde.StatusNotifierItem` with a `com.canonical.dbusmenu` menu; the unread number is the `com.canonical.Unity.LauncherEntry` signal. Neither is a freedesktop standard, both are read by several desktops, and a desktop that reads neither (stock GNOME Shell) shows nothing. |
+| When the icon shows | While App close behavior is "Run in the background with tray icon" and a StatusNotifierWatcher is on the session bus, for the whole run of the app, not only while the window is closed. Without a tray the option is not offered and a stored tray choice reads as "without tray icon". |
+| Icon | The symbolic app icon, so it takes the panel's colour like the desktop's own icons; a second icon with a red dot while an account that feeds the tray has unread mail. The description under the name is the unread total of the task bar number. No blinking and no "needs attention" state. |
+| Click and menu | A click opens the window, with the activation token of the click when the tray sends one (Plasma does), so the compositor gives it the focus. It never hides the window: closing does that, and closing without an account quits. The menu holds Open, New Mail and Exit, in the app's language. |
+| Number | The total of the accounts whose "Taskbar badge" switch is on, as on the other platforms, sent again when Plasma's shell restarts. Zero hides it. |
+| Settings | Settings › General › App close behavior gains the tray option where a tray exists. Settings › Mail › Unread badges shows each account's share of the number, and an account's page the "Taskbar badge" switch and, where a tray exists, the "Tray icon" switch. |
+
 ## Tiling profile and Omarchy theme (22 November 2026)
 
 The app targets GNOME on Wayland, and the same binary runs on tiling compositors (Hyprland, Sway, Niri, river, i3) and on Omarchy, an Arch and Hyprland desktop that themes the whole system from one palette. On those desktops the compositor owns window placement, size and closing, and GNOME's window chrome looks out of place.

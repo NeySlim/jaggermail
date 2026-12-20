@@ -61,6 +61,7 @@ cp -a --no-preserve=ownership "%{wino_root}/usr" %{buildroot}/
 %{_datadir}/icons/hicolor/*/apps/app.jaggermail.Mail.png
 %{_datadir}/icons/hicolor/scalable/apps/app.jaggermail.Mail.svg
 %{_datadir}/icons/hicolor/symbolic/apps/app.jaggermail.Mail-symbolic.svg
+%{_datadir}/icons/hicolor/symbolic/apps/app.jaggermail.Mail-unread-symbolic.svg
 %{_datadir}/metainfo/app.jaggermail.Mail.metainfo.xml
 %{_mandir}/man1/jaggermail.1.gz
 

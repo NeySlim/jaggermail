@@ -7,6 +7,7 @@ using Wino.Mail.Controls.Linux.Settings;
 using Wino.Mail.Linux.Infrastructure;
 using Wino.Presentation.Linux;
 using Wino.Mail.ViewModels;
+using Wino.Platform.Linux.Desktop;
 
 namespace Wino.Mail.Linux.Views.Settings;
 
@@ -14,7 +15,7 @@ namespace Wino.Mail.Linux.Views.Settings;
 /// General: display language, launch at sign-in and close behaviour (Windows AppPreferencesPage), and AI Features: the
 /// switch and its unsupported and failed notes.
 /// </summary>
-internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, WinoViewServices services)
+internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, WinoViewServices services, LinuxStatusNotifierItem tray)
     : SettingsPageView<AppPreferencesPageViewModel>(viewModel, services)
 {
     protected override void BuildPage()
@@ -60,20 +61,31 @@ internal sealed class AppPreferencesPage(AppPreferencesPageViewModel viewModel, 
             Settings.Visible(WinoSettingsRows.Custom(failed), vm, nameof(vm.IsLocalAiFailed), static s => s.IsLocalAiFailed));
     }
 
-    // The shared row needs a tray, which stock GNOME has not; Linux offers background or quit and reads a stored
-    // tray choice as background. The row description mentions the tray, so the chosen option's description is shown.
-    // A drop-down suffix keeps the whole value readable; a combo row ellipsized it beside the long subtitle.
+    // The tray option is offered only when the desktop has a tray when the page opens (stock GNOME has none); without
+    // one a stored tray choice reads as background. The row description mentions the tray, so the chosen option's
+    // description is shown. A drop-down suffix keeps the whole value readable; a combo row ellipsized it beside the
+    // long subtitle.
     private Adw.ActionRow BackgroundRow(IPreferencesService preferences)
     {
+        tray.Start();
+        var hasTray = tray.IsHostAvailable;
+        string[] options = hasTray
+            ? [Translator.SettingsAppPreferences_ServerBackgroundingMode_MinimizeTray_Title, Translator.SettingsAppPreferences_ServerBackgroundingMode_Invisible_Title,
+                Translator.SettingsAppPreferences_ServerBackgroundingMode_Terminate_Title]
+            : [Translator.SettingsAppPreferences_ServerBackgroundingMode_Invisible_Title, Translator.SettingsAppPreferences_ServerBackgroundingMode_Terminate_Title];
         var row = WinoSettingsRows.Action(Translator.SettingsAppPreferences_CloseBehavior_Title, null, WinoIconGlyph.Desktop);
-        var choice = WinoSettingsRows.Suffix(row, Settings.ChoiceSuffix(preferences, Translator.SettingsAppPreferences_CloseBehavior_Title,
-            [Translator.SettingsAppPreferences_ServerBackgroundingMode_Invisible_Title, Translator.SettingsAppPreferences_ServerBackgroundingMode_Terminate_Title],
-            nameof(IPreferencesService.AppCloseBehavior), static p => p.AppCloseBehavior == AppCloseBehavior.Terminate ? 1 : 0,
-            static (p, index) => p.AppCloseBehavior = index == 1 ? AppCloseBehavior.Terminate : AppCloseBehavior.RunInBackgroundWithoutTrayIcon));
+        var choice = WinoSettingsRows.Suffix(row, Settings.ChoiceSuffix(preferences, Translator.SettingsAppPreferences_CloseBehavior_Title, options,
+            nameof(IPreferencesService.AppCloseBehavior),
+            p => hasTray ? (int)p.AppCloseBehavior : p.AppCloseBehavior == AppCloseBehavior.Terminate ? 1 : 0,
+            (p, index) => p.AppCloseBehavior = hasTray ? (AppCloseBehavior)index
+                : index == 1 ? AppCloseBehavior.Terminate : AppCloseBehavior.RunInBackgroundWithoutTrayIcon));
         row.SetActivatableWidget(choice);
-        return Settings.Subtitle(row, preferences, nameof(IPreferencesService.AppCloseBehavior), static p => p.AppCloseBehavior == AppCloseBehavior.Terminate
-            ? Translator.SettingsAppPreferences_ServerBackgroundingMode_Terminate_Description
-            : Translator.SettingsAppPreferences_ServerBackgroundingMode_Invisible_Description);
+        return Settings.Subtitle(row, preferences, nameof(IPreferencesService.AppCloseBehavior), p => p.AppCloseBehavior switch
+        {
+            AppCloseBehavior.Terminate => Translator.SettingsAppPreferences_ServerBackgroundingMode_Terminate_Description,
+            AppCloseBehavior.RunInBackgroundWithTrayIcon when hasTray => Translator.SettingsAppPreferences_ServerBackgroundingMode_MinimizeTray_Description,
+            _ => Translator.SettingsAppPreferences_ServerBackgroundingMode_Invisible_Description,
+        });
     }
 
     protected override Task NavigateAsync(NavigationMode mode, object? parameter) => ViewModel.InitializeNavigationAsync(mode, parameter);

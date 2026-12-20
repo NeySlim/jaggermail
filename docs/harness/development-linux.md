@@ -214,14 +214,29 @@ gio open wino://anything        # reaches the running instance; the log records 
 scripts/development/linux/install-desktop-entry.sh --remove
 ```
 
-The script installs the entry, the app icons (`icons/hicolor` next to the executable: the PNG sizes, the scalable SVG and the symbolic icon) and the AppStream metainfo (`appstreamcli validate --no-net` checks it). The entry lists `mailto:`, `message/rfc822`, `text/calendar` and `text/vcard`, so mail links, `.eml`, `.ics` and `.vcf` files can open with Wino; the script makes Wino the `mailto:` default only with `--default-mail`, and never the default for files. Its desktop actions (New Mail, New Event, Calendar, Contacts, To Do) run the same command-line options a terminal can: `--compose`, `--new-event` and `--mode mail|calendar|contacts|todo`. GApplication forwards only addresses and files to a running instance, so `Program` turns these options into head-local addresses (`wino://linux/…`) that `LinuxActivation` recognises before the shared classifier. In a private development session, open a file in the running instance with `gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail --method org.freedesktop.Application.Open "['file:///path/message.eml']" "{}"` on that session's bus, or run `gio open` and the options with that session's `DBUS_SESSION_BUS_ADDRESS` and `XDG_*` folders; on your own bus they would start a second instance with your keyring.
+The script installs the entry, the app icons (`icons/hicolor` next to the executable: the PNG sizes, the scalable SVG and the two symbolic icons) and the AppStream metainfo (`appstreamcli validate --no-net` checks it). The entry lists `mailto:`, `message/rfc822`, `text/calendar` and `text/vcard`, so mail links, `.eml`, `.ics` and `.vcf` files can open with Wino; the script makes Wino the `mailto:` default only with `--default-mail`, and never the default for files. Its desktop actions (New Mail, New Event, Calendar, Contacts, To Do) run the same command-line options a terminal can: `--compose`, `--new-event` and `--mode mail|calendar|contacts|todo`. GApplication forwards only addresses and files to a running instance, so `Program` turns these options into head-local addresses (`wino://linux/…`) that `LinuxActivation` recognises before the shared classifier. In a private development session, open a file in the running instance with `gdbus call --session --dest app.jaggermail.Mail --object-path /app/jaggermail/Mail --method org.freedesktop.Application.Open "['file:///path/message.eml']" "{}"` on that session's bus, or run `gio open` and the options with that session's `DBUS_SESSION_BUS_ADDRESS` and `XDG_*` folders; on your own bus they would start a second instance with your keyring.
 
 ### Launch at sign-in and running in the background
 
-Settings › General › Start minimized when you sign in writes `$XDG_CONFIG_HOME/autostart/app.jaggermail.Mail.desktop`, which starts the installed entry's program (else the running executable) with `--background`: the services and synchronization run and the window appears with the next activation. Inside a Flatpak sandbox the request goes through the Background portal instead. App close behavior offers Run in the background and Terminate (there is no tray icon on stock GNOME); in the background, closing the window hides it, closes pop-out windows and Settings and ends the app lock session, and Quit (Ctrl+Q, the primary menu) always ends the app.
+Settings › General › Start minimized when you sign in writes `$XDG_CONFIG_HOME/autostart/app.jaggermail.Mail.desktop`, which starts the installed entry's program (else the running executable) with `--background`: the services and synchronization run and the window appears with the next activation. Inside a Flatpak sandbox the request goes through the Background portal instead. App close behavior offers Run in the background and Terminate, and Run in the background with tray icon where the desktop has a tray (a StatusNotifierWatcher on the session bus: Plasma, or GNOME Shell with the AppIndicator extension); in the background, closing the window hides it, closes pop-out windows and Settings and ends the app lock session, and Quit (Ctrl+Q, the primary menu) always ends the app.
 
 The script also writes the scheme default to `$XDG_CONFIG_HOME/mimeapps.list`. Set both `XDG_DATA_HOME` and `XDG_CONFIG_HOME` to try it without touching your profile.
 The file is installed as `app.jaggermail.Mail.desktop`, the application id. GNOME Shell shows notifications under the app's name and icon only when that file exists.
+
+### Tray icon and task bar number
+
+`debug-tray` checks both without an account: `state` prints the tray host, the icon, its description, the number and the close behaviour; `badge <n>` shows n unread from a made-up account until the next real update; `refresh` shows the real totals; `mode tray|background|quit` sets the close behaviour.
+
+```sh
+act debug-tray "[<['badge', '7', '/tmp/tray.txt']>]"
+busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems
+item="org.kde.StatusNotifierItem-$(pgrep -x jaggermail)-1"
+busctl --user call "$item" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0                 # a click
+busctl --user call "$item" /StatusNotifierItem/Menu com.canonical.dbusmenu GetLayout iias -- 0 -1 0      # the menu
+dbus-monitor --session "type='signal',interface='com.canonical.Unity.LauncherEntry'"                     # the number
+```
+
+The task bar shows the number only for an installed desktop entry (`install-desktop-entry.sh`), and the tray finds the two symbolic icons there or next to the executable. What the bus shows is not what the panel draws: look at the panel for the icon, its red dot and the number.
 
 ### Sign-in checks
 
@@ -296,7 +311,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 ## Known limitations
 
 - Beta only: unsigned amd64 packages (`.deb`, Arch, RPM) with no update check, no APT repository, no Flatpak and no arm64 build yet ([Linux release guide](../releases-linux.md#later)); all APIs chosen are portal-aware.
-- GNOME on Wayland is the reference desktop; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. No tray icon, no dock badge, no do-not-disturb detection.
+- GNOME on Wayland is the reference desktop; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. The tray icon needs a desktop with a StatusNotifierItem tray and the unread number one that reads LauncherEntry; stock GNOME Shell has neither. A tray that sends no activation token with a click cannot give the window the focus on Wayland. No do-not-disturb detection.
 - Private keys of S/MIME certificates are protected by file permissions only (see System services).
 - Linux skips the features listed under "Skipped on Linux" in the [port plan](../linux-port-plan.md#4-skipped-on-linux); bugs found on Linux that live in shared code are open handoffs there.
 - Calendar glide in Week view drops frames on software rendering (no GPU); the mail list drops frames while a very large synchronization runs.

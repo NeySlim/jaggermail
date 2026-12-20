@@ -106,7 +106,7 @@ All three install the same files; only `distribution` names its format. The Debi
 /usr/bin/jaggermail       -> ../lib/jaggermail/jaggermail
 /usr/share/applications/app.jaggermail.Mail.desktop
 /usr/share/icons/hicolor/<size>/apps/app.jaggermail.Mail.png
-/usr/share/icons/hicolor/scalable/apps/app.jaggermail.Mail.svg, .../symbolic/apps/app.jaggermail.Mail-symbolic.svg
+/usr/share/icons/hicolor/scalable/apps/app.jaggermail.Mail.svg, .../symbolic/apps/app.jaggermail.Mail-symbolic.svg and app.jaggermail.Mail-unread-symbolic.svg (the tray icon)
 /usr/share/metainfo/app.jaggermail.Mail.metainfo.xml (with a <release type="development"> entry)
 /usr/share/man/man1/jaggermail.1.gz, /usr/share/doc/jaggermail/{copyright,changelog.gz}
 /usr/share/lintian/overrides/jaggermail

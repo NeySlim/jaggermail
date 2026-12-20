@@ -9,7 +9,10 @@ using Wino.Mail.ViewModels.Data;
 
 namespace Wino.Mail.Linux.Views.Settings;
 
-/// <summary>Unread badges (Windows UnreadBadgeSettingsPage): one row per account leading to its badge settings.</summary>
+/// <summary>
+/// Unread badges (Windows UnreadBadgeSettingsPage): one row per account with its share of the task bar number and the
+/// way to its badge settings.
+/// </summary>
 internal sealed class UnreadBadgeSettingsPage(UnreadBadgeSettingsPageViewModel viewModel, WinoViewServices services, IPictureStorageService pictures)
     : SettingsPageView<UnreadBadgeSettingsPageViewModel>(viewModel, services)
 {
@@ -19,8 +22,7 @@ internal sealed class UnreadBadgeSettingsPage(UnreadBadgeSettingsPageViewModel v
     protected override void BuildPage()
     {
         var vm = ViewModel;
-        // The group description explains the app icon badge, which Linux does not have.
-        _accounts = Page.AddGroup(Translator.UnreadBadges_Accounts_Title);
+        _accounts = Page.AddGroup(Translator.UnreadBadges_Accounts_Title, Translator.UnreadBadges_Accounts_Description);
         Settings.Collection(vm.Accounts, RebuildAccounts);
 
         if (!vm.IsLaunchNavigationAvailable) return;
@@ -47,7 +49,8 @@ internal sealed class UnreadBadgeSettingsPage(UnreadBadgeSettingsPageViewModel v
             var count = WinoSettingsRows.Suffix(row, Gtk.Label.New(account.UnreadCount.ToString(System.Globalization.CultureInfo.CurrentCulture)));
             count.AddCssClass("heading");
             count.AddCssClass("dim-label");
-            // No app icon badge on Linux (owner decision Q10), so the per-account share (ContributesToTaskbar) has nothing to feed.
+            WinoSettingsRows.Suffix(row, rows.SwitchSuffix(account, $"{Translator.UnreadBadges_TaskbarBadge_Title}, {name}",
+                nameof(account.ContributesToTaskbar), static a => a.ContributesToTaskbar, static (a, v) => a.ContributesToTaskbar = v));
             WinoSettingsRows.Suffix(row, rows.Button(Translator.UnreadBadges_Account_Configure, ViewModel.ConfigureAccountCommand, () => account));
             _accounts.Add(row);
         }

@@ -40,6 +40,7 @@ stage_from_publish() {
   done
   install -D -m 0644 "$publish/icons/hicolor/scalable/apps/$APP_ID.svg" "$root/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
   install -D -m 0644 "$publish/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
+  install -D -m 0644 "$publish/icons/hicolor/symbolic/apps/$APP_ID-unread-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/$APP_ID-unread-symbolic.svg"
 
   desktop="$root/usr/share/applications/$APP_ID.desktop"
   sed 's|@WINO_EXEC@|jaggermail|g' "$publish/$APP_ID.desktop" >"$desktop"

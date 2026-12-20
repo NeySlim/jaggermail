@@ -30,6 +30,7 @@ internal sealed class LinuxApplication
     private MainWindow? _window;
     private ServiceProvider? _services;
     private InfoBarMessageRelay? _infoBarRelay;
+    private LinuxTray? _tray;
     private bool _started;
     private bool _stopping;
     private bool _quitRequested;
@@ -155,6 +156,7 @@ internal sealed class LinuxApplication
             Infrastructure.Diagnostics.AppLockDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.NotifyDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.StartupDebugActions.Register(application, () => _services, () => _window, () => _held);
+            Infrastructure.Diagnostics.TrayDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.SoundDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.SmimeDebugActions.Register(application, () => _services);
             Infrastructure.Diagnostics.LinkedItemsDebugActions.Register(application);
@@ -226,6 +228,8 @@ internal sealed class LinuxApplication
             _infoBarRelay = InfoBarMessageRelay.Start(_services.GetRequiredService<IMessenger>(), _services.GetRequiredService<IMailDialogService>());
             await _services.GetRequiredService<ApplicationLifecycleCoordinator>().StartAsync(_services.GetRequiredService<GtkApplicationLifecycleHost>());
             LogIconFonts();
+            _tray = LinuxTray.Start(_services, OpenFromTray, ComposeFromTray, Quit);
+            _ = _services.GetRequiredService<INotificationBuilder>().UpdateTaskbarIconBadgeAsync();
             _started = true;
             foreach (var callback in _pendingCallbacks) DeliverAuthCallback(callback);
             _pendingCallbacks.Clear();
@@ -262,6 +266,20 @@ internal sealed class LinuxApplication
         var check = Wino.Presentation.Linux.WinoIcons.Verify();
         if (check.Ok) Serilog.Log.Information("Wino icon fonts: {Detail}", check.Detail);
         else Serilog.Log.Error("Wino icon fonts are not available: {Detail}", check.Detail);
+    }
+
+    // The tray passes the activation token of the click; without one a Wayland compositor may only mark the window.
+    private void OpenFromTray(string? activationToken)
+    {
+        if (activationToken is not null) _window?.Window.SetStartupId(activationToken);
+        ShowWindow(background: false);
+    }
+
+    private void ComposeFromTray()
+    {
+        _pendingCommands.Add(new LinuxLaunchCommand(LinuxLaunchCommandKind.Compose, WinoApplicationMode.Mail));
+        ShowWindow(background: false);
+        _ = RouteActivationsAsync();
     }
 
     // Windows jump list and companion entries: a mode, a new mail (OpenCompanionNewMailAsync), a new event.

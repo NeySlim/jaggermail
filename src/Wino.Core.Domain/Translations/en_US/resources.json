@@ -5710,6 +5710,7 @@
   "Linux_KeyringUnavailable_Title": "The system keyring is not available",
   "Linux_KeyringUnavailable_Message": "Wino Mail keeps its encryption key in the keyring (Secret Service). Unlock or install a keyring such as GNOME Keyring, then start Wino Mail again.",
   "Linux_StartupFailed_Title": "Wino Mail could not start",
+  "Linux_UnreadBadges_TaskbarBadge_Description": "Add this account's unread total to the number on Wino Mail's icon in the task bar or dock. Plasma and docks that support it show the number; GNOME Shell without such a dock does not.",
   "Linux_AppLock_Description": "Ask for a PIN each time Wino Mail opens.",
   "Linux_AppLock_Hint": "Wino Mail asks you to unlock each time its window opens, also when it kept running in the background. Notifications still arrive while it is locked.",
   "Linux_WindowStyle_Title": "Window style",

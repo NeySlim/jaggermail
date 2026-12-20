@@ -693,9 +693,9 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - All platforms: Settings > Mail > Unread badges.
   - Android: the account switches are under "Count on app icon", and each account has its own page for its counts.
   - Windows taskbar and Mac Dock: open-on-launch works there only.
-  - Linux: the badge rows are hidden.
+  - Linux: the number is on the app's icon in the task bar or dock where the desktop shows it (Plasma, Ubuntu Dock, Dash to Dock; not GNOME Shell alone). Each account has a switch for its share and a page with "Taskbar badge" and, where the desktop has a tray, "Tray icon" (a red dot on the tray icon). Open-on-launch is not available.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/UnreadBadgeSettingsPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/AccountUnreadBadgePage.xaml`
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/UnreadBadgeSettingsPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/AccountUnreadBadgePage.xaml`, `src/Wino.Platform.Linux/Notifications/LinuxUnreadBadge.cs`
 
 ### Agenda in the title bar
 - **What:** A title bar button opens the "Agenda" over the page you are on: a "New event" button and your events for the next 7 days, with join links.
@@ -1179,10 +1179,10 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **Where:**
   - Settings > General > General on every platform.
   - Launch at sign-in: Windows, macOS, Linux.
-  - Close behavior: Windows, macOS.
+  - Close behavior: Windows, macOS, Linux. On Linux the tray option appears only where the desktop has a tray (Plasma, GNOME Shell with the AppIndicator extension); the tray icon opens the window on a click and has a menu with "Open", "New Mail" and "Exit".
   - Android's General page has display language only.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/AppPreferencesPage.xaml`, `src/Wino.Core.Domain/Models/Settings/SettingAvailability.cs`
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/AppPreferencesPage.xaml`, `src/Wino.Core.Domain/Models/Settings/SettingAvailability.cs`, `src/Wino.Mail.Linux/Infrastructure/LinuxTray.cs`
 
 ### Dock, Services and quick actions
 - **What:**
