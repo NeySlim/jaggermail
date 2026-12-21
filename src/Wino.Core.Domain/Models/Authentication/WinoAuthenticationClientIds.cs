@@ -15,8 +15,8 @@ public static class WinoAuthenticationClientIds
     /// <summary>Microsoft Entra apps for Outlook mailboxes.</summary>
     public static class Outlook
     {
-        /// <summary>The verified Wino Mail app every new Outlook account records before its first sign-in.</summary>
-        public const string Current = "497b333d-c689-4b27-8f59-7dace624111a";
+        /// <summary>Jaggermail's own app, which every new Outlook account records before its first sign-in.</summary>
+        public const string Current = "e685d2f8-ba04-45dc-8b3b-d525922f61c0";
 
         /// <summary>
         /// Windows accounts without a stored client id were created with this app and stay on it forever; never migrate
