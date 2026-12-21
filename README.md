@@ -57,10 +57,14 @@ src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail
 
 The [Linux development guide](docs/harness/development-linux.md) covers the setup and the development profile, and the [Linux release guide](docs/releases-linux.md) covers the packages. The guides for the other platforms are in `docs/harness`.
 
+## Author
+
+Jaggermail is developed and maintained by Lionel Alarcon ([NeySlim](https://github.com/NeySlim)).
+
 ## Credits
 
 Jaggermail exists because of Wino Mail, written by Burak Kaan Köse and its contributors. If you want the original app, with releases for Windows, macOS and Linux, go to [Wino Mail](https://github.com/bkaankose/Wino-Mail).
 
 ## License
 
-GNU General Public License v3.0, the same as Wino Mail. See [`LICENSE.md`](LICENSE.md).
+GNU General Public License v3.0, the same as Wino Mail. See [`LICENSE.md`](LICENSE.md). The changes made in this fork are Copyright (C) 2026 Lionel Alarcon.
