@@ -1,6 +1,6 @@
-# Contributing to Wino Mail
+# Contributing to Jaggermail
 
-Wino Mail started as a personal project and grew through community interest. Contributions can include code, documentation, bug reports, and proposals.
+Jaggermail is a personal fork of [Wino Mail](https://github.com/bkaankose/Wino-Mail). Contributions can include code, documentation, bug reports, and proposals.
 
 Read this guide before you start implementation. For coding-agent rules, also read [`AGENTS.md`](AGENTS.md) and any closer `AGENTS.md` file.
 
@@ -10,7 +10,7 @@ Create an issue before you work on a new bug or feature. If an issue already exi
 
 Create a proposal before you design a large feature or a new subsystem. Wait for maintainer approval before you start that work.
 
-Wino preserves the direct experience of Windows Mail and Calendar. A proposal can be rejected when it conflicts with this product direction.
+A bug that also happens in Wino Mail, or a feature that fits Wino Mail itself, belongs upstream: report it in the [Wino Mail repository](https://github.com/bkaankose/Wino-Mail/issues). Jaggermail takes what differs from it: no account with the app's maker, your own AI provider, and the Linux desktop integration.
 
 AI-assisted contributions are welcome. Contributors remain responsible for the design, code, security, and accuracy of every submitted change.
 
@@ -18,7 +18,9 @@ AI-assisted changes must obey the same architecture, coding rules, and maintaine
 
 ## Development requirements
 
-Wino has four applications: a packaged WinUI 3 app for Windows, a native AppKit app for macOS, a UIKit app for iPhone and iPad, and an Android app. They share the .NET 11 backend and use the .NET SDK from [`global.json`](global.json).
+Jaggermail has five applications: a GTK 4 and libadwaita app for Linux, a packaged WinUI 3 app for Windows, a native AppKit app for macOS, a UIKit app for iPhone and iPad, and an Android app. The Linux and Windows apps are the ones developed in this fork. They share the .NET 11 backend and use the .NET SDK from [`global.json`](global.json).
+
+For Linux, install GTK 4 and libadwaita. See the [Linux development guide](docs/harness/development-linux.md).
 
 For Windows, install WinApp CLI 0.7 or later and enable Windows Developer Mode.
 For VS Code debugging, install Microsoft's C# extension.
@@ -28,6 +30,15 @@ Release Native AOT builds need the C++ build tools described in the [Windows rel
 For macOS, install the `macos` workload and its matching Xcode. See the [macOS development guide](docs/harness/development-macos.md). The [iOS](docs/harness/development-ios.md) and [Android](docs/harness/development-android.md) guides list their workloads and tools.
 
 ## Build and run
+
+On Linux:
+
+```bash
+dotnet build src/Wino.Mail.Linux/Wino.Mail.Linux.csproj
+src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail --devel
+```
+
+`--devel` starts the development profile, which keeps its own data folder next to an installed Jaggermail.
 
 On Windows, open the repository folder in VS Code. Select **Debug Wino Mail (packaged, x64)** and press **F5**.
 The task runs `winapp run` against the app project. WinApp builds and deploys the package, then VS Code attaches the C# debugger.
@@ -46,8 +57,8 @@ On a Mac, open the repository folder in VS Code and follow the [macOS developmen
 
 ## Testing and maintenance
 
-The remote [mail lab](tools/lab/README.md) is available only to members of the Wino organization, who run their manual application tests against it.
-Outside contributors have no lab access. Test with your own accounts or with mail servers you run locally, and never use lab credentials. In the pull request, say what you tested, on which provider (Outlook, Gmail, IMAP, POP3, Exchange, CalDAV or CardDAV) and platform, and what you could not test.
+Jaggermail has no shared test environment: Wino Mail's remote [mail lab](tools/lab/README.md) belongs to the Wino organization and is not available to this fork.
+Test with your own accounts or with mail servers you run locally. In the pull request, say what you tested, on which provider (Outlook, Gmail, IMAP, POP3, Exchange, CalDAV or CardDAV) and platform, and what you could not test.
 The repository has no automated test projects. Verify backend changes by running the real code from a single-file script through [`Wino.Hosting`](src/Wino.Hosting/AGENTS.md), and UI changes with manual checks in the running application.
 Agent-driven UI suites and automation scripts are retired.
 
@@ -66,7 +77,7 @@ The project uses [MimeKit](https://github.com/jstedfast/MimeKit) and [MailKit](h
 
 ```mermaid
 flowchart TD
-    Heads["Application heads<br/>Wino.Mail.WinUI, Wino.Mail.MacOS,<br/>Wino.Mail.iOS, Wino.Mail.Android"]
+    Heads["Application heads<br/>Wino.Mail.Linux, Wino.Mail.WinUI, Wino.Mail.MacOS,<br/>Wino.Mail.iOS, Wino.Mail.Android"]
     Platform["Wino.Platform.*<br/>operating-system services"]
     Hosting["Wino.Hosting<br/>backend without an app (scripts)"]
     VM["Wino.Mail.ViewModels<br/>ViewModels, menu items, shell contracts,<br/>request coordinator, lifecycle"]
@@ -137,12 +148,12 @@ sequenceDiagram
 Shared backend:
 
 - [`Wino.Core.Domain`](src/Wino.Core.Domain) contains service contracts, entities, enums, models, the messenger message records (`Messaging/`, namespaces `Wino.Core.Domain.Messaging.*`), and the translations.
-- [`Wino.Services`](src/Wino.Services) contains the SQLite database and schema, the MIME file store, account, mail, folder, calendar, contact, and task services, preferences, logging, the Wino account client, and the portable platform services shared by the macOS, iOS, Android, and hosting heads (`AddPortablePlatformServices`).
+- [`Wino.Services`](src/Wino.Services) contains the SQLite database and schema, the MIME file store, account, mail, folder, calendar, contact, and task services, preferences, logging, and the portable platform services shared by the macOS, iOS, Android, and hosting heads (`AddPortablePlatformServices`).
 - [`Wino.Core`](src/Wino.Core) contains the synchronizer base classes, the request pipeline, the provider registry, `SynchronizationManager`, `ApplicationRuntime`, account setup, and autodiscovery.
 - [`Wino.Providers.Outlook`](src/Wino.Providers.Outlook), [`Wino.Providers.Gmail`](src/Wino.Providers.Gmail), [`Wino.Providers.Imap`](src/Wino.Providers.Imap) (IMAP, POP3, and SMTP), [`Wino.Providers.Exchange`](src/Wino.Providers.Exchange) (EWS and the MAPI protocol layer), and [`Wino.Providers.Dav`](src/Wino.Providers.Dav) (CalDAV and CardDAV) each hold one provider's synchronizer, change processor, error handlers, and services.
 - [`Wino.Authentication`](src/Wino.Authentication) contains the sign-in contracts that hosts implement (`IOutlookAuthenticationHost`, `IGoogleAuthorizationCodeReceiver`, `IGoogleTokenStore`) and the shared Google and MSAL sign-in helpers. IMAP and POP3 credentials use [`CustomServerInformation`](src/Wino.Core.Domain/Entities/Shared/CustomServerInformation.cs).
-- [`Wino.Mail.ViewModels`](src/Wino.Mail.ViewModels) is the one ViewModel library for all four applications. It also holds the pane menu items (`MenuItemCollection`, `MailFolderMenuBuilder`), the shell contracts (`ShellMenu`, `IShellMenuProvider`), `WinoRequestCoordinator`, `ApplicationLifecycleCoordinator`, and `NotificationResponseService`.
-- Wino's on-device models (Magika and the AI Features models) come from the `Wino.AI` NuGet packages, registered in [`Wino.Services/LocalAi`](src/Wino.Services/LocalAi). [`Wino.Agent.Runtime`](src/Wino.Agent.Runtime) is the Wino Assistant runtime. [`Wino.PushRelay.Socket`](src/Wino.PushRelay.Socket) is the push relay socket client.
+- [`Wino.Mail.ViewModels`](src/Wino.Mail.ViewModels) is the one ViewModel library for every application. It also holds the pane menu items (`MenuItemCollection`, `MailFolderMenuBuilder`), the shell contracts (`ShellMenu`, `IShellMenuProvider`), `WinoRequestCoordinator`, `ApplicationLifecycleCoordinator`, and `NotificationResponseService`.
+- Wino's on-device models (Magika and the AI Features models) come from the `Wino.AI` NuGet packages, registered in [`Wino.Services/LocalAi`](src/Wino.Services/LocalAi). [`Wino.Agent.Runtime`](src/Wino.Agent.Runtime) is the Wino Assistant runtime.
 - [`Wino.SourceGenerators`](src/Wino.SourceGenerators) generates `Translator` and other compile-time code, and contains the repository analyzers.
 - [`Wino.Hosting`](src/Wino.Hosting) runs the backend, up to the ViewModels, without an application. A single-file script references it with `#:project`. No application ships it.
 
@@ -151,11 +162,12 @@ Platforms and applications:
 - [`Wino.Platform.Windows`](src/Wino.Platform.Windows) contains the Windows services (`AddWindowsPlatformServices`): notifications, sign-in hosts, token and secret storage, Store, widgets and tiles. [`Wino.Platform.Apple`](src/Wino.Platform.Apple), [`Wino.Platform.MacOS`](src/Wino.Platform.MacOS), [`Wino.Platform.iOS`](src/Wino.Platform.iOS), and [`Wino.Platform.Android`](src/Wino.Platform.Android) do the same for the other applications.
 - [`Wino.Mail.WinUI`](src/Wino.Mail.WinUI) contains the Windows shell, pages, dialogs, styles, activation routes, and package manifest. [`Wino.NotificationHost`](src/Wino.NotificationHost) and [`Wino.WidgetHost`](src/Wino.WidgetHost) are its small companion executables.
 - [`Wino.Mail.MacOS`](src/Wino.Mail.MacOS), [`Wino.Mail.iOS`](src/Wino.Mail.iOS) with [`Wino.Mail.UIKit`](src/Wino.Mail.UIKit) and [`Wino.Mail.UIKit.Phone`](src/Wino.Mail.UIKit.Phone), and [`Wino.Mail.Android`](src/Wino.Mail.Android) are the other application heads.
+- [`Wino.Mail.Linux`](src/Wino.Mail.Linux) is the GTK 4 and libadwaita application, with its freedesktop services in [`Wino.Platform.Linux`](src/Wino.Platform.Linux), its presentation layer in [`controls/Wino.Presentation.Linux`](controls/Wino.Presentation.Linux) and its controls in [`controls/Wino.Mail.Controls.Linux`](controls/Wino.Mail.Controls.Linux).
 - [`controls`](controls) contains highly customized controls shared by Wino applications. It is not a general-purpose control library. [`controls/AGENTS.md`](controls/AGENTS.md) lists its projects.
 - [`Wino.Editor.Abstractions`](controls/Wino.Editor.Abstractions) holds the reader and composer contracts. Every application reads and composes mail with the native mail renderer through [`Wino.Mail.Rendering`](src/Wino.Mail.Rendering).
 - [`Wino.Mail.Controls.Playground.WinUI`](controls/Wino.Mail.Controls.Playground.WinUI) is the quick test application for controls before full application integration.
 
-`WinoMail.slnx` holds the Windows solution. The other applications have `WinoMail.MacOS.slnx`, `WinoMail.iOS.slnx`, and `WinoMail.Android.slnx`.
+`WinoMail.slnx` holds the Windows solution. The other applications have `WinoMail.Linux.slnx`, `WinoMail.MacOS.slnx`, `WinoMail.iOS.slnx`, and `WinoMail.Android.slnx`.
 
 ## Notification architecture
 
@@ -197,7 +209,7 @@ Register messenger recipients in `RegisterRecipients()`. Unregister them in `Unr
 
 Messenger handlers can run outside the UI thread. Dispatch UI-bound state and platform UI work through `ExecuteUIThread(...)` or the correct dispatcher. Take `IMessenger` through the constructor; the `WINOMSG001` analyzer fails the build on `WeakReferenceMessenger.Default` in shared code. Shared code keeps no process-wide state either: `WINOMSG002` fails the build on a static field that is not `readonly` or `const`, a static auto-property with a setter, and a static that holds a service, the container or the messenger. The only exemptions are the named entries, each with its reason, in `AnalyzerAllowList.cs` in `Wino.SourceGenerators`; there is no pragma or `NoWarn` for these rules.
 
-Each head has one composition root: [`App.xaml.cs`](src/Wino.Mail.WinUI/App.xaml.cs) on Windows, [`Composition.cs`](src/Wino.Mail.MacOS/Composition.cs) on macOS, [`Composition.cs`](src/Wino.Mail.iOS/Composition.cs) on iOS, [`AndroidComposition.cs`](src/Wino.Mail.Android/AndroidComposition.cs) on Android, and [`WinoHost`](src/Wino.Hosting/WinoHost.cs) in `Wino.Hosting`. Each one calls the same shared registrations:
+Each head has one composition root: [`App.xaml.cs`](src/Wino.Mail.WinUI/App.xaml.cs) on Windows, [`Composition.cs`](src/Wino.Mail.MacOS/Composition.cs) on macOS, [`Composition.cs`](src/Wino.Mail.iOS/Composition.cs) on iOS, [`AndroidComposition.cs`](src/Wino.Mail.Android/AndroidComposition.cs) on Android, [`LinuxComposition.cs`](src/Wino.Mail.Linux/LinuxComposition.cs) on Linux, and [`WinoHost`](src/Wino.Hosting/WinoHost.cs) in `Wino.Hosting`. Each one calls the same shared registrations:
 
 - `RegisterSharedServices()` ([`ServicesContainerSetup`](src/Wino.Services/ServicesContainerSetup.cs)) and `RegisterCoreServices()` ([`CoreContainerSetup`](src/Wino.Core/CoreContainerSetup.cs)).
 - `AddGmailProvider()`, `AddOutlookProvider()`, `AddImapProvider()`, `AddExchangeProvider()`, and `AddDavProvider()`, one per provider project, Gmail first.
@@ -233,13 +245,8 @@ Every icon comes from the WinoIcons fonts. To add one, follow [Add an icon](icon
 
 ## Additional help
 
-The project has dedicated community channels:
-
-- [UWP Community](https://discord.gg/wNMGxYZMFy), under **Apps & Projects → wino-mail**
-- [Developer Sanctuary](https://discord.gg/windows-apps-hub-714581497222398064), under **Community Projects → wino-mail**
-
-You can also contact `bkaankose (at) outlook.com`.
+Open an issue in this repository. For Wino Mail itself, use its own [repository](https://github.com/bkaankose/Wino-Mail) and community channels.
 
 ## Donate
 
-You can [donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=LGPERGGXFMQ7U).
+You can support Jaggermail on [Ko-fi](https://ko-fi.com/neyslim). Wino Mail, which Jaggermail is built on, takes donations in its own repository.
