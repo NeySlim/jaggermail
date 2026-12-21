@@ -1,6 +1,6 @@
 # Contributing to Jaggermail
 
-Jaggermail is a personal fork of [Wino Mail](https://github.com/bkaankose/Wino-Mail). Contributions can include code, documentation, bug reports, and proposals.
+Jaggermail is a personal fork of Wino Mail. Contributions can include code, documentation, bug reports, and proposals.
 
 Read this guide before you start implementation. For coding-agent rules, also read [`AGENTS.md`](AGENTS.md) and any closer `AGENTS.md` file.
 
@@ -9,8 +9,6 @@ Read this guide before you start implementation. For coding-agent rules, also re
 Create an issue before you work on a new bug or feature. If an issue already exists, comment there before you start implementation.
 
 Create a proposal before you design a large feature or a new subsystem. Wait for maintainer approval before you start that work.
-
-A bug that also happens in Wino Mail, or a feature that fits Wino Mail itself, belongs upstream: report it in the [Wino Mail repository](https://github.com/bkaankose/Wino-Mail/issues). Jaggermail takes what differs from it: no account with the app's maker, your own AI provider, and the Linux desktop integration.
 
 AI-assisted contributions are welcome. Contributors remain responsible for the design, code, security, and accuracy of every submitted change.
 
@@ -245,7 +243,7 @@ Every icon comes from the WinoIcons fonts. To add one, follow [Add an icon](icon
 
 ## Additional help
 
-Open an issue in this repository. For Wino Mail itself, use its own [repository](https://github.com/bkaankose/Wino-Mail) and community channels.
+Open an issue in this repository.
 
 ## Donate
 

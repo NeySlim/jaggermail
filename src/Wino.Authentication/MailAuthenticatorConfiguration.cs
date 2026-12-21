@@ -4,6 +4,7 @@ using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Domain.Models.Authentication;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Authentication;
 
@@ -25,7 +26,7 @@ public class MailAuthenticatorConfiguration : IAuthenticatorConfig
     public string OutlookAuthenticatorClientId => WinoAuthenticationClientIds.Outlook.Current;
     public string GmailAuthenticatorClientId { get; }
     public string GmailTokenStoreIdentifier => AuthenticationTokenStorePaths.GmailTokenStoreFolderName;
-    public string ApplicationDisplayName => _applicationConfiguration?.ApplicationDisplayName ?? "Wino Mail";
+    public string ApplicationDisplayName => _applicationConfiguration?.ApplicationDisplayName ?? ForkBranding.Mail;
     public string GmailTokenStorePath => AuthenticationTokenStorePaths.GetGmailTokenStorePath(_applicationConfiguration);
 
     public string[] GetOutlookScopes(ProviderAuthorizationRequest request)

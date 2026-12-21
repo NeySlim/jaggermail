@@ -5,7 +5,7 @@
 <h1 align="center">Jaggermail</h1>
 
 <p align="center">
-  A native mail, calendar, contacts and tasks client. A fork of <a href="https://github.com/bkaankose/Wino-Mail">Wino Mail</a>.
+  A native mail, calendar, contacts and tasks client. A fork of Wino Mail.
 </p>
 
 ## What this is

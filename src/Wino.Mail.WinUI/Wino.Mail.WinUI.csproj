@@ -7,7 +7,7 @@
     <!-- Version-resource strings. Windows labels the tray icon in Settings > Taskbar with FileDescription. -->
     <AssemblyTitle>Jaggermail</AssemblyTitle>
     <Product>Jaggermail</Product>
-    <Company>Burak Kaan Köse</Company>
+    <Company>Jaggermail</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <Platforms>x86;x64;ARM64</Platforms>

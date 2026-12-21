@@ -11,7 +11,7 @@ Version:        @VERSION@
 Release:        1
 Summary:        @SUMMARY@
 License:        GPL-3.0-only AND Apache-2.0 AND BSD-3-Clause AND MIT
-URL:            https://github.com/bkaankose/Wino-Mail
+URL:            https://github.com/NeySlim/jaggermail
 Packager:       @MAINTAINER@
 ExclusiveArch:  x86_64
 AutoReqProv:    no

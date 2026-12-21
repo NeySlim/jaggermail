@@ -16,6 +16,7 @@ using Serilog;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Exceptions;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Providers.Exchange.Synchronizers.Exchange.ActiveSync;
 
@@ -23,6 +24,7 @@ internal sealed class EasClient : IDisposable
 {
     private const int MaximumResponseBytes = 64 * 1024 * 1024;
     private const string PolicyType = "MS-EAS-Provisioning-WBXML";
+    private const string UserAgent = ForkBranding.Mail + "/2.0";
 
     // Newest first. 16.x adds server drafts and server-sent meeting mail; callers branch on IsAtLeast.
     private static readonly string[] SupportedVersions = ["16.1", "16.0", "14.1", "14.0", "12.1", "12.0"];
@@ -66,7 +68,7 @@ internal sealed class EasClient : IDisposable
         };
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password)));
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("WinoMail/2.0");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
 
         // Ping holds a request open for minutes; its own client keeps it off the connections that synchronization uses.
         var authorization = _http.DefaultRequestHeaders.Authorization;
@@ -74,7 +76,7 @@ internal sealed class EasClient : IDisposable
         {
             var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
             client.DefaultRequestHeaders.Authorization = authorization;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("WinoMail/2.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             return client;
         }, LazyThreadSafetyMode.ExecutionAndPublication);
     }
@@ -198,10 +200,10 @@ internal sealed class EasClient : IDisposable
     {
         XNamespace settings = "Settings:";
         var set = new XElement(settings + "Set",
-            new XElement(settings + "Model", "Wino Mail"),
+            new XElement(settings + "Model", ForkBranding.Mail),
             new XElement(settings + "OS", Environment.OSVersion.VersionString));
         if (IsAtLeast("12.1"))
-            set.Add(new XElement(settings + "UserAgent", "WinoMail/2.0"));
+            set.Add(new XElement(settings + "UserAgent", UserAgent));
         return set;
     }
 
@@ -631,7 +633,7 @@ internal sealed class EasClient : IDisposable
     private HttpRequestMessage CreateRequest(string command, byte[] bytes, string contentType, string deviceId, string policyKey)
     {
         var uri = new Uri(_endpoint.AbsoluteUri + "?Cmd=" + command + "&User=" + Uri.EscapeDataString(_user) +
-            "&DeviceId=" + deviceId + "&DeviceType=WinoMail");
+            "&DeviceId=" + deviceId + "&DeviceType=" + ForkBranding.Mail);
         var request = new HttpRequestMessage(HttpMethod.Post, uri);
         request.Headers.Add("MS-ASProtocolVersion", _version);
         request.Headers.Add("X-MS-PolicyKey", policyKey);

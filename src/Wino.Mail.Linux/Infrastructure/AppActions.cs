@@ -36,7 +36,10 @@ internal static class AppActions
     public const string AssistantText = "assistant-text";
     public const string CommandPalette = "command-palette";
 
-    private const string DeveloperName = "Burak Kaan Köse";
+    private const string DeveloperName = "The Jaggermail contributors";
+
+    // The notice of the original work stays: Jaggermail is a fork of Wino Mail (GPL-3.0).
+    private const string Copyright = "© Burak Kaan Köse and the Wino Mail contributors\n© 2026 the Jaggermail contributors";
 
     public static string Detailed(string name) => "app." + name;
 
@@ -162,8 +165,11 @@ internal static class AppActions
         dialog.SetApplicationName(ApplicationName);
         if (services?.GetService<IAppMetadataService>() is { } metadata)
             dialog.SetVersion(MarketingVersion(metadata.AppVersion) + (LinuxDistribution.Current.IsBeta ? " (Beta)" : string.Empty));
+        dialog.SetWebsite(AppUrls.GitHub);
         dialog.SetIssueUrl(AppUrls.GitHub.TrimEnd('/') + "/issues");
         dialog.SetDeveloperName(DeveloperName);
+        dialog.SetCopyright(Copyright);
+        dialog.SetLicenseType(Gtk.License.Gpl30Only);
         dialog.Present(window?.Window);
     }
 

@@ -13,6 +13,7 @@ using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Extensions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Messaging.UI;
+using Wino.Core.Domain.Translations;
 using Wino.Services.Extensions;
 using Wino.Services.Interfaces;
 using Wino.Services.Models.MailItem;
@@ -22,7 +23,7 @@ namespace Wino.Services;
 public sealed class ReadReceiptResponseService(IDatabaseService databaseService, IMessenger messenger)
     : BaseDatabaseService(databaseService, messenger), IReadReceiptResponseService
 {
-    private const string ReportingUserAgent = "Wino Mail";
+    private const string ReportingUserAgent = ForkBranding.Mail;
 
     public ReadReceiptRequestInfo? Evaluate(MimeMessage message, MailCopy mailCopy, IReadOnlyCollection<string> ownAddresses)
     {

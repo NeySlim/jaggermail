@@ -21,8 +21,7 @@ internal sealed class AboutPage(AboutPageViewModel viewModel, WinoViewServices s
         AddGroup(null, Settings.Command(Translator.SettingsWhatsNew_Title, Translator.SettingsWhatsNew_Description, WinoIconGlyph.Announcement, vm.OpenWhatsNewCommand));
 
         AddGroup(null,
-            Link(Translator.SettingsAboutGithub_Title, Translator.SettingsAboutGithub_Description, WinoIconGlyph.GitHub, vm.GitHubUrl),
-            Link(Translator.SettingsDiscord_Title, Translator.SettingsDiscord_Description, WinoIconGlyph.Discord, vm.DiscordChannelUrl));
+            Link(Translator.SettingsAboutGithub_Title, Translator.SettingsAboutGithub_Description, WinoIconGlyph.GitHub, vm.GitHubUrl));
 
         var logs = WinoSettingsRows.Action(Translator.SettingsEnableLogs_Title, Translator.SettingsEnableLogs_Description);
         WinoSettingsRows.Suffix(logs, Settings.Button(Translator.Buttons_Share, vm.ShareWinoLogCommand));

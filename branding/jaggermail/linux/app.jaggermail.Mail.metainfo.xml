@@ -7,7 +7,7 @@
   <summary>Mail, calendar, contacts and To Do in one app</summary>
   <description>
     <p>
-      Jaggermail, a private fork of Wino Mail, is a native mail client with a calendar, contacts and To Do. It works with Outlook, Gmail, IMAP
+      Jaggermail, a fork of Wino Mail, is a native mail client with a calendar, contacts and To Do. It works with Outlook, Gmail, IMAP
       and Exchange accounts, and with calendars and address books over CalDAV and CardDAV.
     </p>
     <ul>
@@ -18,11 +18,12 @@
     </ul>
   </description>
   <developer id="app.jaggermail">
-    <name>Jaggermail (fork of Wino Mail by Burak Kaan Köse)</name>
+    <name>The Jaggermail contributors</name>
   </developer>
   <launchable type="desktop-id">app.jaggermail.Mail.desktop</launchable>
-  <url type="homepage">https://github.com/bkaankose/Wino-Mail</url>
-  <url type="vcs-browser">https://github.com/bkaankose/Wino-Mail</url>
+  <url type="homepage">https://github.com/NeySlim/jaggermail</url>
+  <url type="bugtracker">https://github.com/NeySlim/jaggermail/issues</url>
+  <url type="vcs-browser">https://github.com/NeySlim/jaggermail</url>
   <provides>
     <binary>jaggermail</binary>
     <mediatype>message/rfc822</mediatype>

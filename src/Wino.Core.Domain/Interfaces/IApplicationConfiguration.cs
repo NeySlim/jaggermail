@@ -1,4 +1,6 @@
-﻿namespace Wino.Core.Domain.Interfaces;
+﻿using Wino.Core.Domain.Translations;
+
+namespace Wino.Core.Domain.Interfaces;
 
 /// <summary>
 /// Identity-local storage and optional read-only legacy publisher source.
@@ -7,7 +9,7 @@
 public interface IApplicationConfiguration
 {
     bool AllowLegacyDataMigration => false;
-    string ApplicationDisplayName => "Wino Mail";
+    string ApplicationDisplayName => ForkBranding.Mail;
     /// <summary>
     /// Application data folder.
     /// </summary>

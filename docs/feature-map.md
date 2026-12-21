@@ -1,4 +1,4 @@
-# Wino Mail feature map
+# Jaggermail feature map
 
 This matrix shows which user-visible features exist on each platform. Each feature links to its section in the
 [feature guide](feature-guide.md), which says where it is, its labels, what it needs and its code.

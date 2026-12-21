@@ -13,11 +13,13 @@ using MailKit.Net.Imap;
 using MailKit.Net.Proxy;
 using MailKit.Security;
 using Serilog;
+using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Extensions;
 using Wino.Core.Domain.Models.Connectivity;
+using Wino.Core.Domain.Translations;
 using Wino.Core.Integration;
 using Wino.Providers.Imap.Models.Connectivity;
 
@@ -738,11 +740,11 @@ public class ImapClientPool : IDisposable, IAsyncDisposable
 
         return new ImapImplementation
         {
-            Name = "Wino Mail",
+            Name = ForkBranding.Mail,
             Version = version,
-            Vendor = "Wino",
+            Vendor = ForkBranding.Mail,
             OS = Environment.OSVersion.VersionString,
-            SupportUrl = "https://www.winomail.app"
+            SupportUrl = AppUrls.GitHub
         };
     }
 
