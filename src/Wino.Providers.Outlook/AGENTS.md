@@ -42,4 +42,4 @@ Scripts cannot sign in to an Outlook mailbox unattended, so a full synchronizati
 | Graph batch | 20 requests | `OutlookSynchronizer.cs` |
 | Attachment upload chunk | 320 KB | `OutlookSynchronizer.cs` |
 
-Graph throttles per mailbox. `GraphRateLimitHandler` honors the server's retry delay; do not retry around it.
+Graph throttles per mailbox. `GraphRateLimitHandler` honors the server's retry delay; do not retry around it. It does not see a 429 inside a batch response: a batch runs one at a time, never in parallel with another, and the code that reads its responses waits for the delay the inner response asks for, as the contact photo download does (five waits per pass, then the rest is left for the next synchronization).
