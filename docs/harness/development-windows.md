@@ -127,16 +127,18 @@ Deploy an existing build without compilation:
 winapp run src/Wino.Mail.WinUI/Wino.Mail.WinUI.csproj --arch x64 --no-build --detach
 ```
 
-### Debug package identity
+### Package identity
 
-Debug builds install as their own package, `WinoMail.Debug` (publisher `CN=51FBDAF3-E212-4149-89A2-A2636B3BC911`), so they
-run beside the Microsoft Store, Beta and Sideload installations without replacing them.
-Before manifest and PRI generation, `WinoGenerateDebugManifest` applies `src/Wino.Mail.WinUI/release-profile.Debug.json` to
+Every build of this fork installs as its own package, `Jaggermail` (publisher `CN=Jaggermail`), so it runs beside
+Wino Mail's Microsoft Store, Beta and Sideload installations without replacing them.
+Before manifest and PRI generation, `WinoGenerateDebugManifest` applies `branding/jaggermail/release-profile.json` to
 `Package.appxmanifest` through `scripts/release/windows/WinoPackageProfile.ps1`, the same rewrite the release packager uses.
-The profile sets the display names (Wino Mail (Debug), Wino Calendar (Debug), Wino People (Debug), Wino To Do (Debug)) and
+The profile sets the display names (Jaggermail, Jagger Calendrier, Jagger Contacts, Jagger Tâches) and
 its own notification, session-start and widget COM class IDs, and is packaged as `release-profile.json`.
-`WinoUseDebugArtwork` packages the plum (#6D214F) artwork from `scripts/development/windows/DebugAssets` in place of the stable branding files.
-After the stable artwork changes, regenerate it with `python scripts/development/windows/generate-debug-artwork.py` (requires Pillow).
+`WinoUseDebugArtwork` packages the artwork from `branding/jaggermail/Assets` in place of the upstream branding files.
+After the logos change, regenerate it with `python3 branding/jaggermail/build-artwork.py` (requires Pillow and `rsvg-convert`).
+`Package.appxmanifest` itself keeps the upstream Store identity as the template; `-p:WinoDebugIdentity=false` builds under it, and this fork never ships that build.
+A signed package needs a certificate whose subject is exactly the profile's `Publisher`. Changing the publisher changes the package family, so Windows treats the result as another app with its own data.
 
 The Debug package has its own LocalState, so it starts without accounts and never migrates publisher data.
 It does not check for Store updates. Shared protocols (`wino:`, `mailto:`, `google.pw.oauth2:`) and file types are
@@ -175,12 +177,12 @@ Changed inputs still use the normal SDK build. The helper does not replace any S
 Before deployment, inspect the installed package:
 
 ```powershell
-Get-AppxPackage -Name WinoMail.Debug | Select-Object Name, Publisher, IsDevelopmentMode, InstallLocation
+Get-AppxPackage -Name Jaggermail | Select-Object Name, Publisher, IsDevelopmentMode, InstallLocation
 ```
 
-The publisher must match `release-profile.Debug.json`. An existing installation must permit development deployment.
-Debug deployment never touches the Store, Beta or Sideload packages. Preserve those installations and their data.
-A development registration that still uses the Store identity, from a build before the Debug identity, blocks installing
+The publisher must match `branding/jaggermail/release-profile.json`. An existing installation must permit development deployment.
+Deployment never touches Wino Mail's Store, Beta or Sideload packages. Preserve those installations and their data.
+A development registration that still uses the Store identity, from a build before the fork identity, blocks installing
 the Store package. Its owner removes it with `Get-AppxPackage -Name 58272BurakKSE.WinoMailPreview | Where-Object IsDevelopmentMode | Remove-AppxPackage`.
 
 If deployment reports a locked file, exit Wino and its notification hosts before retrying.
@@ -248,10 +250,10 @@ For managed debugging on the host, select **Debug Wino Mail (packaged, x64)**.
 Before deployment, inspect the guest installation:
 
 ```powershell
-winapp target exec sandbox --json -- powershell.exe -NoProfile -Command "Get-AppxPackage -Name WinoMail.Debug | Select-Object Name,Publisher,IsDevelopmentMode,InstallLocation | ConvertTo-Json"
+winapp target exec sandbox --json -- powershell.exe -NoProfile -Command "Get-AppxPackage -Name Jaggermail | Select-Object Name,Publisher,IsDevelopmentMode,InstallLocation | ConvertTo-Json"
 ```
 
-If installed, its publisher must match `CN=51FBDAF3-E212-4149-89A2-A2636B3BC911` and `IsDevelopmentMode` must be true.
+If installed, its publisher must match `CN=Jaggermail` and `IsDevelopmentMode` must be true.
 Stop on a mismatch or a signed non-development installation. Close the guest Debug app and its tray process before redeployment.
 
 Build, deploy, and activate the checked-in package in Sandbox:
