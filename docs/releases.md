@@ -4,7 +4,7 @@ Each platform builds its release artifacts with its own scripts on its own host.
 
 | Platform | Artifacts | Host | Guide | Scripts |
 | --- | --- | --- | --- | --- |
-| Windows | Store upload, Beta and stable sideload bundles, App Installer feeds | Windows | [Windows release packages](releases-windows.md) | `scripts/release/windows` |
+| Windows | None yet: Debug builds only | Windows | [Windows packages](releases-windows.md) | `scripts/release/windows` |
 | macOS | Notarized DMG with Sparkle feed, Mac App Store package | Mac | [macOS release packages](releases-macos.md) | `scripts/release/macos` |
 | Linux (beta) | `.deb`, Arch and RPM packages (amd64) | Ubuntu 26.04 or WSL2 | [Linux release packages](releases-linux.md) | `scripts/release/linux` |
 | Android | Release APK for local testing; App Bundle (AAB) for Google Play later | Mac or Windows | [Android release packages](releases-android.md) | None yet (deferred) |
@@ -43,7 +43,6 @@ Every release script first asks whether to translate missing resources with `scr
 - `scripts/release/release.ps1` sets the version, drafts the release notes, and publishes GitHub releases (PowerShell 7, `gh`, and `claude`).
 - `scripts/release/whats-new/validate.ps1` validates What's New notes for both platforms (PowerShell 7).
 - `scripts/localization` holds the translation tools (Python 3.10 or later).
-- `scripts/release/Assets/Beta` holds the Windows beta artwork.
 - Fonts, theme wallpapers, and What's New assets live in `src/Wino.Mail.WinUI` and are linked into the Mac bundle by `src/Wino.Mail.MacOS/Wino.Mail.MacOS.csproj`.
 
 Android has no Play Console app, upload key, or release script yet, and Play Billing is out of v1; see the [Android guide](releases-android.md#deferred).

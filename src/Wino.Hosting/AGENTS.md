@@ -46,7 +46,7 @@ Point `#:project` at the checkout you are working in. The data root must be empt
 - `ConfigureServices`: an `Action<IServiceCollection>` that runs after every host registration and before the container is built. Register a contract there to replace the host's implementation, for example a real `INotificationBuilder` you want to watch. Replace only what a screen or an operating system supplies; the hard stops above still apply.
 - `Providers`: the provider projects to register, `WinoHostProviders.All` by default. Shared services resolve services from Outlook, IMAP, Exchange and DAV, so `WinoHostProviders.Required` must be included and only `Gmail` can be left out (`Required` alone). An IMAP account with CalDAV or CardDAV runs on `Imap` and `Dav`, which `Required` contains. `Imap` covers POP3 too. A selection that lacks part of `Required` fails `StartAsync` with an `ArgumentException` that names it.
 
-**A lab account, a sync and a ViewModel.** Lease the account first; the lab rules are in the [root guidance](../../AGENTS.md).
+**A test account, a sync and a ViewModel.** The account comes from a test account file: JSON with the server names, ports, address and password of a mailbox you own or run locally, in the fields `LabLease.cs` reads. Keep that file out of the repository.
 
 ```csharp
 // Add these usings to the script above.
@@ -57,7 +57,7 @@ using Wino.Mail.ViewModels;
 using Wino.Mail.ViewModels.MenuItems;
 using Wino.Mail.ViewModels.Messages;
 
-var lease = LabLease.Load(args[1]);                                   // the lease file from lab.ps1 lease
+var lease = LabLease.Load(args[1]);                                   // the test account file
 var account = await wino.AddImapAccountAsync(lease.Account("stalwart"), LabAccountModes.AllThroughDav);
 await wino.SynchronizeAsync(account);                                 // full sync of every granted mode
 

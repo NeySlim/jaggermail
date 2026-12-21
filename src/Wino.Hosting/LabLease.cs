@@ -4,8 +4,7 @@ using Wino.Core.Domain.Enums;
 namespace Wino.Hosting;
 
 /// <summary>
-/// A lab lease file that <c>scripts/lab/windows/lab.ps1 lease</c> wrote: its IMAP accounts and, when leased with
-/// <c>-Pop3</c>, its POP3 accounts.
+/// A test account file: the IMAP accounts under <c>accounts</c> and the POP3 accounts under <c>pop3Accounts</c>.
 /// The password stays in memory: <see cref="ToString"/> and the account's <see cref="LabLeaseAccount.ToString"/> leave it out.
 /// </summary>
 public sealed class LabLease

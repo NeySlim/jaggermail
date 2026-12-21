@@ -125,7 +125,7 @@ When a public control is added or its important states change, update `Wino.Mail
 
 ## Verification
 
-The playground remains a sample app. Organization members test the application against the remote mail lab (`tools/lab/README.md`). Outside contributors have no lab access: they test with their own accounts or local servers and say in the pull request what they tested and what they could not.
+The playground remains a sample app. Jaggermail has no shared mail lab: test with your own accounts or a mail server you run locally, and say what you tested, on which provider and platform, and what you could not test.
 Agent-driven UI test suites are retired; do not add UI test projects or scripts. On Windows, verify UI behavior in the running Debug app with `winapp ui`, as the repository-level `AGENTS.md` describes.
 
 Match verification to the change:

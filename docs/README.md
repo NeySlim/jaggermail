@@ -7,7 +7,7 @@ Commands use paths relative to the repository root unless stated otherwise.
 | --- | --- | --- |
 | [Repository guidance](../AGENTS.md) | All | Project map, shared rules, platform routing, and verification requirements. |
 | [Development commands](harness/development.md) | All | Platform selector, shared commands, and workspaces. |
-| [Windows development](harness/development-windows.md) | Windows | WinUI, Native AOT, MSIX, WinApp, F5, Sandbox, XAML formatting, and lab checks. |
+| [Windows development](harness/development-windows.md) | Windows | WinUI, Native AOT, MSIX, WinApp, F5, Sandbox, XAML formatting, and manual checks. |
 | [macOS development](harness/development-macos.md) | macOS | SDK and Xcode, AppKit, CoreCLR, signing, sandbox, Keychain, storage, activation, and F5. |
 | [iOS development](harness/development-ios.md) | iOS, iPadOS | iOS workload and Simulator, UIKit, signing, entitlements, Keychain, storage, activation, and the Debug bridge. |
 | [Android development](harness/development-android.md) | Android | Android workload, JDK and SDK, emulators, build and run with adb, sign-in registrations, and troubleshooting. |
@@ -23,7 +23,7 @@ Commands use paths relative to the repository root unless stated otherwise.
 | [macOS shared-logic roadmap](macos-shared-logic-roadmap.md) | All | Phased plan for moving duplicated Mac logic into shared code. |
 | [Visual design reference](design-prototypes/wino-design-guideline.html) | Windows | Browser presentation of the design conventions. The Markdown guideline is the primary reference. |
 
-The [mail lab](../tools/lab/README.md) is remote, reachable from every platform, and available only to Wino organization members. Outside contributors test with their own accounts or local servers, as [CONTRIBUTING](../CONTRIBUTING.md) describes.
+Jaggermail has no shared mail lab: test with your own accounts or a mail server you run locally, and say what you tested, on which provider and platform, and what you could not test. [CONTRIBUTING](../CONTRIBUTING.md) says how.
 Historical records, such as the [AppKit migration plan](appkit-platform-migration-plan.md) and the [AppKit foundation validation](harness/appkit-foundation-validation.md), describe earlier decisions and evidence; the guides above are current.
 
 Normal Windows development uses Debug and x64; normal Mac development uses Debug on Apple Silicon; normal iOS development uses Debug in the Simulator on Apple Silicon; normal Android development uses Debug on the phone and tablet emulators. Release packages are built and inspected without installation or launch.

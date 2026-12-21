@@ -55,7 +55,7 @@ On a Mac, open the repository folder in VS Code and follow the [macOS developmen
 
 ## Testing and maintenance
 
-Jaggermail has no shared test environment: Wino Mail's remote [mail lab](tools/lab/README.md) belongs to the Wino organization and is not available to this fork.
+Jaggermail has no shared test environment.
 Test with your own accounts or with mail servers you run locally. In the pull request, say what you tested, on which provider (Outlook, Gmail, IMAP, POP3, Exchange, CalDAV or CardDAV) and platform, and what you could not test.
 The repository has no automated test projects. Verify backend changes by running the real code from a single-file script through [`Wino.Hosting`](src/Wino.Hosting/AGENTS.md), and UI changes with manual checks in the running application.
 Agent-driven UI suites and automation scripts are retired.
