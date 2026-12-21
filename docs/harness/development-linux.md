@@ -81,27 +81,23 @@ mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
 dbus-run-session -- bash -c '
   eval "$(printf %s wino-development | gnome-keyring-daemon --unlock --components=secrets)"
   export GNOME_KEYRING_CONTROL
-  exec src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail "$@"' jaggermail --lab-lease "$lease"
+  exec src/Wino.Mail.Linux/bin/Debug/net11.0/jaggermail "$@"' jaggermail
 ```
 
 The keyring password in that command protects throwaway development data only. Under WSLg the window appears on the Windows desktop.
 
-### Lab accounts and a persistent profile
+### A test account and a persistent profile
 
-Accounts are added through the setup wizard as on the other platforms. For development, a Debug build can add one leased lab account (mail, plus calendars, contacts and tasks through the lab server's CalDAV and CardDAV service) without the wizard:
+Accounts are added through the setup wizard as on the other platforms. For development, a Debug build can add one test account (mail, plus calendars, contacts and tasks when its server offers CalDAV and CardDAV) without the wizard, from a test account file: JSON with the server names, ports, address and password of a mailbox you own or run locally, in the fields `src/Wino.Hosting/LabLease.cs` reads. Keep that file out of the repository.
 
 ```sh
-lease=$(scripts/lab/linux/lab.sh lease stalwart)     # prints the lease file path, never the password
-jaggermail --lab-lease "$lease" [--lab-server stalwart]
-jaggermail --lab-lease "$lease" --lab-enable-dav       # an account added before: turn on calendars, contacts and tasks
-scripts/lab/linux/lab.sh renew <lease id> [ttlHours]  # before it expires (default 24 hours)
-scripts/lab/linux/lab.sh release <lease id>          # when the profile is retired
-scripts/lab/linux/lab.sh list                        # the local lease files
+jaggermail --lab-lease <file> [--lab-server <key>]
+jaggermail --lab-lease <file> --lab-enable-dav       # an account added before: turn on calendars, contacts and tasks
 ```
 
-Keep one development profile (one `XDG_*` folder set, as in the private session above) and one lease per working copy, and reuse both across runs: pass `--lab-lease` only on the first start, when the profile has no account yet, then start without it so the app opens the existing database and synchronizes incrementally. `LabAccountBootstrap` skips an address that is already added. Renew the lease instead of leasing again, and release it only when the profile is deleted. A first-start check uses a throwaway profile that is deleted afterwards.
+Keep one development profile (one `XDG_*` folder set, as in the private session above) per working copy and reuse it across runs: pass `--lab-lease` only on the first start, when the profile has no account yet, then start without it so the app opens the existing database and synchronizes incrementally. `LabAccountBootstrap` skips an address that is already added. A first-start check uses a throwaway profile that is deleted afterwards.
 
-The lab rules are in the [root guidance](../../AGENTS.md); the manifest `~/.wino-lab/fixtures.json` must exist. Outside contributors have no lab access: they add their own account or a local server through the setup wizard and say in the pull request what they tested. A Release build ignores `--lab-lease`, but it opens data that a Debug build created in the same folders.
+A Release build ignores `--lab-lease`, but it opens data that a Debug build created in the same folders.
 
 ### Debug actions
 

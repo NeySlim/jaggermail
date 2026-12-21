@@ -42,7 +42,7 @@ The Release x64 gate runs only when the apps are released to the stores, and the
 dotnet build src/Wino.Mail.WinUI/Wino.Mail.WinUI.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:GenerateAppxPackageOnBuild=false
 ```
 
-Keep manual lab verification separate: successful compilation and generated accessors do not prove runtime behavior.
+Keep manual verification separate: successful compilation and generated accessors do not prove runtime behavior.
 
 ## Package and runtime boundaries
 
@@ -213,21 +213,18 @@ pwsh -NoProfile -File scripts/development/windows/start-wino.ps1 -Target sandbox
 The helper closes the host's Debug app and tray processes (they run from the build output that the Sandbox
 deployment also rewrites), checks the guest package identity and development status, closes the guest's app and
 tray processes, prepares WebView2 (below), registers the build with `winapp run -c Debug --arch x64 --on sandbox --no-launch`,
-seeds the lab accounts, and only then starts Wino, so every Sandbox launch opens with accounts and WebView2.
+seeds the test accounts when it can, and only then starts Wino.
 
-Seeding needs the lab manifest `~/.wino-lab/fixtures.json`; without it the helper warns and starts Wino without
-accounts. The first launch in a new Sandbox releases any earlier lease of the holder `<computer>/sandbox`, leases
-freshly reset pool accounts for it through the lab's control API (see the [lab guide](../../tools/lab/README.md#leases)),
-publishes `tools/lab/DatabaseGenerator` self-contained to `artifacts/sandbox/generator`, copies it and the lease file
-into the guest, generates `Wino210.db` and the DPAPI `secure\` items there (DPAPI binds them to the guest user), puts
-them in the package's LocalState, and deletes the lease file and the generator output from the guest. When the lease
-fails (control API unreachable, or a manifest older than schema 2) it warns and seeds the shared baseline accounts
-instead. A `wino-lab.seeded` marker keeps later launches from replacing the guest's data; they renew the lease. Pass
-`-Reseed` to release the lease and start again from newly leased accounts.
+Seeding reads a manifest of test accounts, `~/.wino-lab/fixtures.json`, that Wino Mail's lab produced. This fork has
+none, so the helper warns and starts Wino without accounts. With a manifest, the first launch in a new Sandbox
+publishes `tools/lab/DatabaseGenerator` self-contained to `artifacts/sandbox/generator`, copies it and the manifest
+into the guest, generates `Wino210.db` and the DPAPI `secure\` items there (DPAPI binds them to the guest user) and
+puts them in the package's LocalState. A `wino-lab.seeded` marker keeps later launches from replacing the guest's
+data; pass `-Reseed` to start again.
 
 To work on the welcome window or account setup, select **Run Wino Mail (Sandbox, no accounts)** or pass
-`-NoAccounts`. It skips seeding, releases the Sandbox lease, and removes the guest's Wino database, credentials and
-seeding marker before Wino starts, so the next launch without the switch leases and seeds lab accounts again.
+`-NoAccounts`. It skips seeding and removes the guest's Wino database, credentials and
+seeding marker before Wino starts, so the next launch without the switch seeds again.
 
 Windows Sandbox has no WebView2 Runtime. Mail is read and composed with the native renderer and does not need one;
 the Exchange sign-in dialog and the policy dialogs do, so they need a fixed-version runtime, and the guest never
@@ -278,24 +275,16 @@ pwsh -File scripts/maintenance/windows/format-xaml.ps1 -Changed -Check
 
 The editor extension is a convenience. The pinned command-line result is the formatting source of truth.
 
-## Manual lab checks
+## Manual checks
 
 The repository has no automated test projects. Verify behavior with builds and manual checks in the running application.
 
-The remote [mail lab](../../tools/lab/README.md) is the application testing environment for Wino organization members: IMAP/SMTP/DAV servers (QRESYNC, CONDSTORE-only, UID-only and Cyrus variants), a POP3 server, a fault-injection host and certificate test hosts, with generated mail, calendars and contacts, on public names with TLS, and a control API that changes and inspects mailboxes.
-Its client script is `scripts/lab/windows/lab.ps1`; everything it needs is the manifest `~/.wino-lab/fixtures.json`.
-Outside contributors have no lab access. They run the same checks with their own accounts or local servers, never with lab credentials, and say in the pull request what they tested, on which provider, and what they could not test.
-
-1. `lab.ps1 status` checks the endpoints, the manifest schema and the control API.
-2. `lab.ps1 install-app` leases pool accounts for this worktree (holder `<computer>/<worktree folder>`; a still-valid lease of the same holder is reused), generates the account data, installs it into the registered Debug package and launches Wino. Close Wino first. `-Servers dovecot,stalwart` limits the servers, `-Pop3` adds a POP3 account, `-Shared` installs the shared baseline accounts instead.
-3. Reproduce with `lab.ps1 act` (deliver, flag, move, delete, rename a folder, bump UIDVALIDITY, send an invitation), `import` and `corpus`, or break the connection with `fault` on `flaky.lab.winomail.app`.
-4. Verify against the server with `lab.ps1 inspect` and read the protocol log with `lab.ps1 trace`.
-5. `lab.ps1 release` when done.
+Jaggermail has no shared mail lab. Run the checks with your own accounts or a mail server you run locally, and say what you tested, on which provider, and what you could not test.
 Report UI checks separately from compilation results.
 
 ## Agent UI checks
 
-Agents check user-visible behavior themselves with WinApp CLI's UI Automation commands against the lab accounts (outside contributors: their own accounts), on the interactive, unlocked desktop. Typical sequence:
+Agents check user-visible behavior themselves with WinApp CLI's UI Automation commands against your own accounts, on the interactive, unlocked desktop. Typical sequence:
 
 ```powershell
 winapp ui status -a Wino.Mail.WinUI
@@ -310,12 +299,7 @@ winapp ui record -a Wino.Mail.WinUI --duration-sec 20
 
 ## Release and maintenance
 
-Use the [Windows release guide](../releases-windows.md) to create distribution artifacts.
-Its scripts, profiles, and payload export targets live under `scripts/release/windows`; beta artwork lives under `scripts/release/Assets/Beta`.
+Jaggermail has no Windows release script yet; the [Windows packages page](../releases-windows.md) says what exists.
 Shared release analyzer and Native AOT rules remain in `Directory.Build.targets`; Windows-only CsWinRT settings and MSIX payload handling live in `build/Wino.Windows.targets`.
-
-```powershell
-pwsh -File scripts/release/windows/build-releases.ps1
-```
 
 The [script index](../../scripts/README.md) describes every retained script category.

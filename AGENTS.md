@@ -154,7 +154,6 @@ Read only references that apply to the task:
 | Linux port status, skipped features, open handoffs and packages | [Linux port plan](docs/linux-port-plan.md) |
 | Release packaging | [release guide](docs/releases.md); Android in the [Android release guide](docs/releases-android.md); Linux in the [Linux release guide](docs/releases-linux.md) |
 | Release notes, GitHub releases, or marking issues for a release (maintainer only) | [release guide](docs/releases.md) and [release notes format](release-notes/README.md); the maintainer's personal `release` and `whatsnew` skills live outside the repository |
-| Lab accounts, endpoints, or the lab password (organization members only) | [mail lab](tools/lab/README.md) |
 | Scripts | [script index](scripts/README.md) |
 
 Repository commands and package rules take precedence over stale personal skill instructions.
@@ -173,7 +172,7 @@ Mac F5 prepares the debugger, then runs a plain `dotnet build`. The iOS workspac
 | Documentation or tooling | Valid links, command configuration, and affected script checks |
 | Domain or service logic | Affected project build and manual checks in the running app when the behavior is user-visible |
 | ViewModel behavior | Affected project build and manual checks for UI behavior on each affected platform |
-| Windows XAML, navigation, activation, windows, or controls | Windows Debug build and manual checks in the lab (outside contributors: their own accounts) |
+| Windows XAML, navigation, activation, windows, or controls | Windows Debug build and manual checks with your own accounts |
 | AppKit views, navigation, activation, or controls | Native Debug arm64 and x64 builds and manual checks on the Mac |
 | UIKit views, navigation, activation, or controls | iOS Debug Simulator build and manual checks on iPhone and iPad simulators |
 | Android views, navigation, activation, or controls | Android Debug build and manual checks on the phone and tablet emulators |
@@ -186,7 +185,7 @@ Mac F5 prepares the debugger, then runs a plain `dotnet build`. The iOS workspac
 | Shared production code, dependencies, or build configuration | Windows Debug x64 build, and the Android, macOS and iOS builds on a Mac, or as a handoff when no Mac is available (Android is never built on Windows) |
 
 The Windows Release gate runs only when the apps are released to the stores, and the maintainer runs it then. Its command, XAML formatting and the UI check commands are in [src/Wino.Mail.WinUI/AGENTS.md](src/Wino.Mail.WinUI/AGENTS.md).
-Backend code is checked by running it from a scratchpad script; see "Running backend code without an app" above. The remote [mail lab](tools/lab/README.md) is the application testing environment for Wino organization members only. Outside contributors have no lab access: they test with their own accounts or local servers, never with lab credentials, and the pull request says what they tested, on which provider and platform, and what they could not test. For organization members, `scripts/lab/windows/lab.ps1 install-app` leases its accounts and puts them into the Windows Debug app. Agents lease accounts (`lab.ps1 lease` or `install-app`) instead of using the shared baseline accounts, and `lab.ps1 release` the lease when done. Before any lab test, check that the lab manifest `~/.wino-lab/fixtures.json` exists (on Windows `%USERPROFILE%\.wino-lab\fixtures.json`). If it does not exist, refuse the lab test: do not run it, do not fetch or create the manifest, and do not look for the lab password anywhere else; report that the lab is not set up on this machine and that the owner sets it up with `lab.ps1 manifest`. When the manifest exists, take the lab accounts, endpoints, password and control token from it or from a lease file, and never write the password or the token into the repository, a commit, a log, or a reply. On Windows, agents verify UI behavior themselves in the running Debug app with `winapp ui` (inspect, invoke, send-keys, screenshot, record) against the lab accounts (outside contributors use their own); see the Windows guide. Do not add UI test projects or scripts to the repository; each check is run ad hoc and reported with its screenshots.
+Backend code is checked by running it from a scratchpad script; see "Running backend code without an app" above. Jaggermail has no shared mail lab: test with your own accounts or a mail server you run locally, and say what you tested, on which provider and platform, and what you could not test. Never write a password or a token into the repository, a commit, a log, or a reply. On Windows, agents verify UI behavior themselves in the running Debug app with `winapp ui` (inspect, invoke, send-keys, screenshot, record); see the Windows guide. Do not add UI test projects or scripts to the repository; each check is run ad hoc and reported with its screenshots.
 A passing build does not prove UI behavior. Report a UI check as done only when it was performed, by an agent through `winapp ui` or by a person, and say which.
 
 ## Accounts, OAuth clients and signing (hard rules)

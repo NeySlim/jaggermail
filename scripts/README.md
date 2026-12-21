@@ -7,9 +7,7 @@ See the [Windows](../docs/harness/development-windows.md), [macOS](../docs/harne
 | Category | Script | Platform | Shell | Purpose |
 | --- | --- | --- | --- | --- |
 | Development | `development/windows/start-wino.ps1` | Windows | PowerShell 7.2+ | Check build inputs and output, then build if needed and launch the packaged Debug app locally or in Windows Sandbox with the host's fixed-version WebView2 runtime and the local lab manifest's accounts seeded before Wino starts; `-RendererRoot` and `-AiRoot` build against a Wino-Tuval or Wino-AI checkout instead of the packages |
-| Development | `development/windows/generate-debug-artwork.py` | Windows | Python 3 with Pillow | Regenerate the plum (#6D214F) Debug package artwork in `development/windows/DebugAssets` from the stable branding files |
 | Development | `development/linux/install-desktop-entry.sh` | Linux | Bash | Install or remove the user-level `.desktop` file of a built Linux app with its desktop actions, icon and AppStream metainfo, register the `wino://` scheme (`--default-mail` also `mailto:`) and list `.eml`, `.ics` and `.vcf` files |
-| Release | `release/windows/build-releases.ps1` | Windows | PowerShell 7 | Optionally translate resources, then build and package Store, Beta, and sideload releases; the sideload channels need their own App Installer feed URL |
 | Release | `release/macos/build-macos-release.sh` | macOS | Bash | Optionally translate resources, then build the signed, notarized macOS DMG |
 | Release | `release/macos/publish-macos-release.sh` | macOS | Bash | Publish a built DMG and its Sparkle appcast to download.winomail.app |
 | Release | `release/linux/build-linux-release.sh` | Linux or WSL2 | Bash | Optionally translate resources, then publish the Linux app with Native AOT and build the beta `.deb`, Arch and RPM packages and their build record; `--from-deb` adds the Arch and RPM packages to an existing beta `.deb` without a publish |
@@ -20,8 +18,6 @@ See the [Windows](../docs/harness/development-windows.md), [macOS](../docs/harne
 | Release | `release/macos/submit-macos-appstore.sh` | macOS (any host with `python3` and `openssl`) | Bash | Find or create the App Store version, attach the uploaded build once it has processed, set "What's New" and submit it for Mac App Review; `--dry-run` changes nothing |
 | Release | `release/release.ps1` | Both | PowerShell 7 | Bump the version, draft release notes with Claude Code, mark issues, and publish the GitHub release |
 | Release | `release/whats-new/validate.ps1` | Both | PowerShell 7 | Validate What's New notes and illustration references |
-| Lab | `lab/windows/lab.ps1` (helpers in `lab/windows/LabClient.psm1`) | Windows; macOS for the control API commands | PowerShell 7.2+ | Check the remote mail lab, lease and release its accounts, install them into the Debug app, change, inspect and trace mailboxes and inject faults through its control API, fetch the manifest, and open a tunnel to its loopback ports |
-| Lab | `lab/linux/lab.sh` | Linux | Bash with `curl` and `jq` | Lease and release lab accounts through the control API, in the lease-file shape `lab.ps1` writes |
 | Lab | `lab/windows/exchange-lab.ps1` | Windows | PowerShell 7 | Build and manage the Hyper-V Exchange Server SE lab VM (AD forest, mailboxes, trusted certificate, mail-flow and Autodiscover checks) |
 | Maintenance | `maintenance/windows/format-xaml.ps1` | Windows | PowerShell 7 | Format WinUI XAML or check formatting with the pinned XAML Styler |
 | Maintenance | `maintenance/windows/format-xaml-hook.ps1` | Any (Claude Code hook) | PowerShell 7 | Formats the `.xaml` file a Claude Code edit just wrote; wired in `.claude/settings.json` |
@@ -34,10 +30,7 @@ See the [Windows](../docs/harness/development-windows.md), [macOS](../docs/harne
 | Localization | `localization/translate_resources.py` | Both | Python 3.10+ | Generate translations from English resources |
 | Localization | `localization/validate_resources.py` | Both | Python 3.10+ | Audit or repair translations |
 
-`release/windows/profiles` contains release channel configuration.
-`release/windows/Wino.Release.targets` exports the release payload used by the Windows release script.
-`release/windows/WinoPackageProfile.ps1` applies a release profile to the package manifest for sideload packages and Debug builds.
-`release/Assets/Beta` contains the Windows beta artwork.
+`release/windows/WinoPackageProfile.ps1` applies a release profile to the package manifest of Debug builds.
 The root `Directory.Build.targets` retains shared compiler and Native AOT rules; `build/Wino.Windows.targets` holds the Windows-only packaging rules.
 
 Native-only scripts check the host first and stop on the wrong platform.
@@ -45,8 +38,6 @@ Native-only scripts check the host first and stop on the wrong platform.
 ## Examples
 
 ```powershell
-pwsh -File scripts/release/windows/build-releases.ps1
-pwsh -File scripts/lab/windows/lab.ps1 help
 pwsh -File scripts/maintenance/windows/format-xaml.ps1 -Changed -Check
 python scripts/localization/translate_resources.py --help
 ```
@@ -59,5 +50,4 @@ bash scripts/release/linux/build-linux-release.sh --help
 bash scripts/maintenance/macos/setup-macos-debugger.sh
 ```
 
-See the [release guide](../docs/releases.md), [lab guide](../tools/lab/README.md), and [script environment](../docs/local-script-environment.md).
-The lab generator builds its helper project. Only the explicit `install-app` command replaces the Debug app's data and launches it; nothing automates its UI.
+See the [release guide](../docs/releases.md) and the [script environment](../docs/local-script-environment.md).
