@@ -1,14 +1,14 @@
 name: Bug report
-description: Something in Wino Mail is not working as it should.
+description: Something in Jaggermail is not working as it should.
 labels: ["bug"]
-assignees: ["bkaankose"]
+assignees: ["NeySlim"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Please don't paste email addresses, message content or passwords here: this issue is public. If logs are needed, send them from the app and give us the Diagnostic ID instead.
+        Thanks for reporting a bug. Please don't paste email addresses, message content or passwords here: this issue is public. If you attach log lines, remove addresses and message content from them first.
 
-        For problems with your Wino Account, purchases or refunds, write to **support@winomail.app** instead, so your order details stay private.
+        Jaggermail is a fork of Wino Mail. If the problem also happens in Wino Mail, report it in the Wino Mail repository.
 
   - type: dropdown
     id: platform
@@ -29,20 +29,17 @@ body:
     attributes:
       label: App version
       description: "You can find it in Settings > General > About."
-      placeholder: "2.2.19.0"
+      placeholder: "2.2.20.0"
     validations:
       required: true
 
   - type: dropdown
     id: source
     attributes:
-      label: Where did you install Wino Mail from?
+      label: How did you get Jaggermail?
       options:
-        - Microsoft Store
-        - Download from winomail.app
-        - Mac App Store
-        - Linux package (.deb, Arch, Fedora RPM)
-        - Beta build
+        - Built from source
+        - Linux package I built (.deb, Arch, Fedora RPM)
         - Other
     validations:
       required: false
@@ -83,7 +80,6 @@ body:
         - Synchronization
         - Notifications, badges, tray or widgets
         - Settings and themes
-        - Wino Account or purchases
         - Other
     validations:
       required: true
@@ -126,14 +122,6 @@ body:
     validations:
       required: false
 
-  - type: input
-    id: diagnostic-id
-    attributes:
-      label: Diagnostic ID
-      description: "Settings > General > About > Diagnostics: turn on \"Enable Logs\", reproduce the problem, then \"Upload Logs\" and paste the Diagnostic ID here. For sync or sign-in problems with one account, the account's Troubleshooting page can also record and upload protocol logs."
-    validations:
-      required: false
-
   - type: textarea
     id: screenshots
     attributes:
@@ -149,5 +137,5 @@ body:
       options:
         - label: I searched the existing issues and this one is not reported yet.
           required: true
-        - label: I'm using the latest version of Wino Mail.
+        - label: I'm on the latest commit of the main branch.
           required: true
