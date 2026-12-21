@@ -1,10 +1,12 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Wino Mail
-Upstream-Contact: Burak Kaan Köse <bkaankose@outlook.com>
-Source: https://github.com/bkaankose/Wino-Mail
+Upstream-Name: Jaggermail
+Upstream-Contact: https://github.com/NeySlim/jaggermail/issues
+Source: https://github.com/NeySlim/jaggermail
+Comment: Jaggermail is a fork of Wino Mail.
 
 Files: *
 Copyright: Burak Kaan Köse and the Wino Mail contributors
+ 2026 the Jaggermail contributors
 License: GPL-3.0-only
 
 Files: usr/lib/jaggermail/libSkiaSharp.so
