@@ -15,6 +15,7 @@ using Wino.Core.Domain.Exceptions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.MailItem;
 using Wino.Core.Domain.Models.Synchronization;
+using Wino.Core.Domain.Translations;
 using Wino.Core.Integration.Processors;
 using Wino.Core.Requests.Bundles;
 using Wino.Core.Requests.Folder;
@@ -51,7 +52,7 @@ public sealed partial class MapiExchangeSynchronizer : ExchangeSynchronizer
     private static new readonly ILogger Logger = Log.ForContext<MapiExchangeSynchronizer>();
 
     private const string MapiIdPrefix = "mapi:";
-    private const string UserAgent = "WinoMail/MAPI";
+    private const string UserAgent = ForkBranding.Mail + "/MAPI";
 
     private MapiEndpointInfo? _endpoint;
 

@@ -14,6 +14,7 @@ using Serilog;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Models.Authorization;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Authentication.OAuth;
 
@@ -110,7 +111,7 @@ public interface IOAuthProtocolClient
 
 public sealed class OAuthProtocolClient : IOAuthProtocolClient
 {
-    public const string ClientName = "Wino Mail";
+    public const string ClientName = ForkBranding.Mail;
 
     /// <summary>The loopback redirect registered with servers. RFC 8252 servers accept any port on it.</summary>
     public static readonly Uri LoopbackRedirectUri = new("http://127.0.0.1/");
@@ -133,7 +134,7 @@ public sealed class OAuthProtocolClient : IOAuthProtocolClient
             Timeout = TimeSpan.FromSeconds(30),
             MaxResponseContentBufferSize = 1024 * 1024
         };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("WinoMail", "1.0"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(ForkBranding.Mail, "1.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
     }

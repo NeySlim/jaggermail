@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Wino.Authentication.OAuth;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Providers.Exchange.Authentication.Exchange;
 
@@ -35,7 +36,7 @@ internal static class ExchangeAuthorizationCodeClient
             Timeout = TimeSpan.FromSeconds(30),
             MaxResponseContentBufferSize = 1024 * 1024
         };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("WinoMail", "1.0"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(ForkBranding.Mail, "1.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
     }

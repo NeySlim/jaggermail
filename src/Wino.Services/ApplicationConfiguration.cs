@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using Wino.Core.Domain.Extensions;
 using Wino.Core.Domain.Interfaces;
+using Wino.Core.Domain.Translations;
 
 namespace Wino.Services;
 
@@ -30,7 +31,7 @@ public class ApplicationConfiguration : IApplicationConfiguration
 
     public string CalendarAttachmentsFolderPath => _calendarAttachmentsFolderPath ??= EnsureSubfolder("CalendarAttachments");
     public bool AllowLegacyDataMigration { get; set; }
-    public string ApplicationDisplayName { get; set; } = "Wino Mail";
+    public string ApplicationDisplayName { get; set; } = ForkBranding.Mail;
     public string PublisherSharedFolderPath { get; set; }
     public string ApplicationTempFolderPath { get; set; }
 
