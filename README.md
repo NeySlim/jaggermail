@@ -59,7 +59,7 @@ The [Linux development guide](docs/harness/development-linux.md) covers the setu
 
 ## Credits
 
-Jaggermail exists because of Wino Mail, written by Burak Kaan Köse and its contributors. If you want the original app, with releases for Windows, macOS and Linux, go to [Wino Mail](https://github.com/bkaankose/Wino-Mail). The Sponsor button of this repository points to Wino's author.
+Jaggermail exists because of Wino Mail, written by Burak Kaan Köse and its contributors. If you want the original app, with releases for Windows, macOS and Linux, go to [Wino Mail](https://github.com/bkaankose/Wino-Mail).
 
 ## License
 
