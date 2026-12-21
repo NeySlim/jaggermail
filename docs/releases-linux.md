@@ -3,8 +3,8 @@
 The Linux app (`src/Wino.Mail.Linux`, issue #1216) is released as a **beta** for `amd64`/`x86_64` in three formats made
 from one Native AOT publish: a Debian package, an Arch Linux package (also for Omarchy)
 and a Fedora RPM. They are installed from the file, with no update check in the app. There is no
-APT, pacman or DNF repository, no Flatpak and no arm64 build. Beta builds get no GitHub
-release and no tag, like Windows betas.
+APT, pacman or DNF repository, no Flatpak and no arm64 build. The AUR package `jaggermail-bin` installs the
+Arch package from a GitHub release of this repository; see [The AUR package](#the-aur-package).
 
 | Step | Script | Host | Credentials |
 | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ release and no tag, like Windows betas.
 | The Debian package | `scripts/release/linux/build-deb.sh` | Same | None |
 | The Arch package | `scripts/release/linux/build-arch.sh` | Same (or Arch), as a normal user | None |
 | The RPM | `scripts/release/linux/build-rpm.sh` | Same (or Fedora) | None |
+| The AUR files | `scripts/release/linux/update-aur.sh` | Arch, or Ubuntu with `makepkg` | None to prepare; the owner's AUR SSH key to publish |
 
 ## Supported systems
 
@@ -166,6 +167,31 @@ The packages are not signed: share them only over a channel you trust, with thei
   named on its command line.
 - **Arch Linux and Omarchy:** `sudo pacman -U ./jaggermail-<...>-x86_64.pkg.tar.zst`. A local file is accepted without a
   signature (`LocalFileSigLevel = Optional`).
+
+## The AUR package
+
+`scripts/release/linux/aur/jaggermail-bin` holds the `PKGBUILD` and `.SRCINFO` of the AUR package `jaggermail-bin`. It
+builds nothing: it downloads the Arch package from a GitHub release, checks its SHA-256 and installs the same files. It
+provides and conflicts with `jaggermail`, so it replaces a copy installed from the file.
+
+The release it reads has the tag `v<pkgver>` (for example `v2.2.15beta<build>`) and the asset
+`jaggermail-<pkgver>-1-x86_64.pkg.tar.zst`, the file name the build writes. Publishing has three steps, in this order,
+and each one is the owner's decision:
+
+1. Point the AUR files at the built package. This rewrites `pkgver` and `sha256sums`, regenerates `.SRCINFO`, fails
+   when the dependency lists differ from the package (they repeat `arch/PKGBUILD.in`), and publishes nothing:
+
+   ```sh
+   bash scripts/release/linux/update-aur.sh --package <release folder>/jaggermail-<pkgver>-1-x86_64.pkg.tar.zst
+   ```
+
+2. Create the GitHub release with that tag and upload the package as its asset.
+3. Commit the two files here, then copy them to a clone of `ssh://aur@aur.archlinux.org/jaggermail-bin.git`, commit
+   and push. The script prints the commands. The AUR shows the maintainer line of the `PKGBUILD` and the author of that
+   commit.
+
+To try the AUR files before a release exists, copy the two files and the package into an empty folder and run `makepkg`
+there: it uses the local file instead of downloading it.
 
 ## Owner test checklist
 
