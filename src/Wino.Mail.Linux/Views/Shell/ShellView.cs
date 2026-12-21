@@ -33,7 +33,7 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
     private readonly ShellSidebarView _sidebar;
     private readonly ShellSidebarMenuPresenter _sidebarMenus;
     private readonly ShellHeaderBar _header;
-    private readonly WinoModeSwitcher _switcher = new();
+    private readonly WinoModeSwitcher _switcher = new(ModeLogoIconName);
     private readonly AccountAttentionBanner _attention;
     private readonly Dictionary<WinoApplicationMode, Gtk.Widget> _placeholders = [];
     private readonly IServiceProvider _services;
@@ -209,6 +209,16 @@ internal sealed partial class ShellView : WinoView<WinoAppShellViewModel>
 
     private Task FixAccountAsync(MailAccount account)
         => MailClient() is { } mail ? mail.HandleAccountAttentionAsync(account) : Task.CompletedTask;
+
+    // The app's own marks, next to the executable under icons/ (the project file names them).
+    private static string? ModeLogoIconName(WinoApplicationMode mode) => mode switch
+    {
+        WinoApplicationMode.Mail => Program.IconName,
+        WinoApplicationMode.Calendar => Program.IconName + "-calendar",
+        WinoApplicationMode.Contacts => Program.IconName + "-contacts",
+        WinoApplicationMode.Tasks => Program.IconName + "-todo",
+        _ => null,
+    };
 
     private static string ModeTitle(WinoApplicationMode mode) => mode switch
     {

@@ -10,7 +10,8 @@ namespace Wino.Mail.Controls.Linux.Shell;
 /// The mode switcher at the foot of the sidebar: Mail, Calendar, Contacts and To Do, then Settings behind a divider.
 /// A click only raises <see cref="ModeSelected"/>; the host decides whether the mode becomes <see cref="Selected"/>.
 /// Settings opens its own window, so it is never shown as selected. <see cref="SelectionStyle"/> picks how the selected
-/// mode is marked; the looks are classes of the stylesheet.
+/// mode is marked; the looks are classes of the stylesheet. Given icon names, a mode shows that icon (the app's own
+/// mark for the mode) in place of its glyph while the icon style is colourful.
 /// Built from <see cref="WinoModeSwitcherItem"/>s instead, it is a generic group (the header's Daily briefing and Agenda
 /// buttons): <see cref="WinoModeSwitcherSelectionMode.Toggle"/> lets a click on the selected item clear the selection, the
 /// <see cref="WinoModeSwitcherPresentation.Inline"/> layout sizes it to its fixed-width items, and the selected look is
@@ -20,6 +21,7 @@ public sealed class WinoModeSwitcher : IDisposable
 {
     private const int InlineItemWidth = 36;
     private const int InlineItemHeight = 30;
+    private const int LogoSize = 22;
     private readonly Gtk.Box _root = Gtk.Box.New(Gtk.Orientation.Horizontal, 2);
     private readonly List<Segment> _segments = [];
     private readonly List<ItemView> _items = [];
@@ -32,7 +34,7 @@ public sealed class WinoModeSwitcher : IDisposable
     private WinoModeSwitcherItem? _selectedItem;
     private Gtk.EventControllerKey? _keys;
 
-    public WinoModeSwitcher()
+    public WinoModeSwitcher(Func<WinoApplicationMode, string?>? logoIconName = null)
     {
         _root.AddCssClass(WinoCssClass.ModeSwitcher);
         _root.SetMarginStart(8);
@@ -71,7 +73,7 @@ public sealed class WinoModeSwitcher : IDisposable
             button.AddCssClass("flat");
             button.SetHexpand(true);
             button.SetSizeRequest(-1, 32);
-            button.SetChild(icon.Root);
+            button.SetChild(logoIconName?.Invoke(mode) is { Length: > 0 } logo ? WithLogo(icon, logo) : icon.Root);
             WinoA11y.LabelWithTooltip(button, label);
             _segments.Add(new Segment(segment, button, icon));
             _signals.Add(GtkSignals.OnToggled(button, () => OnToggled(mode)));
@@ -219,6 +221,25 @@ public sealed class WinoModeSwitcher : IDisposable
         WinoA11y.Label(_root, Translator.KeyboardShortcuts_Mode);
         foreach (var segment in _segments) WinoA11y.LabelWithTooltip(segment.Button, Label(segment.Info.Mode));
         if (_settings is not null) WinoA11y.LabelWithTooltip(_settings, Label(WinoApplicationMode.Settings));
+    }
+
+    // Both are always there; the icon stylesheet shows one of them, so an icon-style change needs no handler here.
+    private static Gtk.Widget WithLogo(WinoIcon icon, string iconName)
+    {
+        icon.Root.AddCssClass(WinoIcons.LogoGlyphClass);
+        var image = Gtk.Image.NewFromIconName(iconName);
+        image.SetPixelSize(LogoSize);
+        image.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        image.AddCssClass(WinoIcons.LogoClass);
+        image.SetCanTarget(false);
+        var overlay = Gtk.Overlay.New();
+        overlay.SetChild(icon.Root);
+        overlay.AddOverlay(image);
+        overlay.SetMeasureOverlay(image, true);
+        overlay.SetHalign(Gtk.Align.Center);
+        overlay.SetValign(Gtk.Align.Center);
+        overlay.SetCanTarget(false);
+        return overlay;
     }
 
     private void ApplyHighContrast(bool highContrast)

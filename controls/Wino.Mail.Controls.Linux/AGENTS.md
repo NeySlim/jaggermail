@@ -15,6 +15,7 @@ GTK controls for the [Linux head](../../src/Wino.Mail.Linux/AGENTS.md): the twin
 - References: `Wino.Presentation.Linux` and `Wino.Mail.Controls.Core` (and through them `Wino.Core.Domain` and `Wino.Presentation.Core`) only. No service, provider or ViewModel project.
 - Every member runs on the GTK main thread.
 - Every signal subscription goes through `GtkSignals` and its `IDisposable` is owned by the control or its page. Gir.Core 0.8.1 keeps a handler after `-=`, so a raw `+=` whose handler captures the control keeps it and its widgets alive; check with `debug-live-objects`.
+- `WinoModeSwitcher` takes the icon names of the app's own mode marks from the head and shows them in place of the mode glyphs while the icon style is colourful; the library names no icon itself.
 - Glyphs come from the Classic WinoIcons set of the Windows app, the same glyph the Windows app shows for the same command, menu item or tile.
 - Cached Pango layouts hold an extra native reference while cached (`Calendar/PinnedLayout`); no managed delegate is handed to native code (no `Gtk.CustomLayout.New`).
 - The Release gate (Native AOT, trimming, warnings as errors) applies. No reflection.

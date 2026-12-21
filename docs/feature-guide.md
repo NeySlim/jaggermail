@@ -1219,7 +1219,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - "Element Theme" (light, dark, system).
   - "Accent Color" ("Use my system accent color").
   - "Application themes": a gallery, plus "Create custom theme" with a wallpaper and colors.
-  - "Icon style" (colorful or monochrome).
+  - "Icon style" (colorful or monochrome). On Linux, Colorful shows the folders and the Settings entries on raised colored tiles and the app marks in the mode switcher.
   - "App switcher style".
   - "Window Backdrop" (Windows).
   - "Follow the Plasma colors" (Linux on KDE Plasma): the app takes the accent of Plasma's color scheme, and its colors while the Default theme is selected, and follows their changes.

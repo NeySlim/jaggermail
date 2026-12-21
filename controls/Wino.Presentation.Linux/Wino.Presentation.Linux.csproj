@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Style/wino.css" LogicalName="Wino.Presentation.Linux.Style.wino.css" />
+    <EmbeddedResource Include="../../icons/manifest.json" LogicalName="Wino.Presentation.Linux.Icons.manifest.json" Link="Icons/manifest.json" />
   </ItemGroup>
   <!-- The Classic WinoIcons fonts of the Windows app (icons/README.md), registered for the process by WinoIcons. The set is
        named twice: here and in WinoIcons.SetFamily. -->

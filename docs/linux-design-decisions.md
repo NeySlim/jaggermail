@@ -13,6 +13,18 @@ Decisions for the GTK 4 and libadwaita app in `src/Wino.Mail.Linux` and the Linu
 | Number | The total of the accounts whose "Taskbar badge" switch is on, as on the other platforms, sent again when Plasma's shell restarts. Zero hides it. |
 | Settings | Settings › General › App close behavior gains the tray option where a tray exists. Settings › Mail › Unread badges shows each account's share of the number, and an account's page the "Taskbar badge" switch and, where a tray exists, the "Tray icon" switch. |
 
+## Icon tiles and mode marks (21 December 2026)
+
+The owner finds flat icons dull. With the Colorful icon style, the places of the app get relief; the Monochrome style and high contrast keep the plain glyphs.
+
+| Topic | Decision |
+| --- | --- |
+| App marks | The four marks (Mail, Calendar, Contacts, To Do) keep their colours and get a soft gradient, a light rim and a soft shadow. No glass effect. The files hold no filter and no clip path, so every renderer draws them the same. |
+| Tiles | In the folder rows of the sidebar and in the Settings sidebar, a glyph sits on a small raised tile of its accent colour, drawn white. The colour is the one the glyph has in the colour font; a glyph without one gets a grey tile. A row the user coloured (a category, a virtual folder, a task list, an account group) gets a tile of that colour, with a black glyph on a light one. |
+| Not tiles | Commands stay plain: toolbars, menus, buttons, the "New mail" row. Account rows keep the account picture. |
+| Mode switcher | The four modes show the app marks instead of glyphs; Settings keeps its glyph. The selected mode is marked the way the "App switcher style" setting says. |
+| No new setting | "Icon style" decides: Colorful is tiles and marks, Monochrome is glyphs. |
+
 ## Desktop search (20 December 2026)
 
 GNOME Shell's overview search, and KRunner with Plasma's launcher search, show mail from Jaggermail under the app's name, like Files or Calendar show theirs.

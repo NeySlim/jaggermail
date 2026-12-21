@@ -45,7 +45,7 @@ internal sealed class WinoShellRow : IDisposable
     private readonly Gtk.Box _root = Gtk.Box.New(Gtk.Orientation.Horizontal, 10);
     private readonly Gtk.Box _pipe = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
     private readonly Gtk.Stack _leading = Gtk.Stack.New();
-    private readonly WinoIcon _glyph = new(WinoIconGlyph.Folder, 16, WinoIconMode.FollowStyle);
+    private readonly WinoIcon _glyph = new(WinoIconGlyph.Folder, 16, WinoIconMode.FollowStyle, tile: true);
     private readonly WinoAccountIcon _accountIcon = new(22);
     private readonly WinoAccountIconStack _accountStack = new(22);
     private readonly Gtk.Box _text = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
@@ -245,6 +245,7 @@ internal sealed class WinoShellRow : IDisposable
         _glyph.SetIcon(content.Glyph == WinoIconGlyph.None ? WinoIconGlyph.Folder : content.Glyph);
         _glyph.Size = content.Kind == ShellMenuRowKind.Account ? 20 : 16;
         _glyph.TintHex = IsHexColor(extras.GlyphTintHex) ? extras.GlyphTintHex : null;
+        _glyph.IsTile = content.Kind == ShellMenuRowKind.Folder;
         _leading.SetVisibleChildName(GlyphPage);
     }
 

@@ -6,6 +6,8 @@ namespace Wino.Presentation.Linux;
 /// One Wino glyph. In the colour modes the monochrome glyph is drawn over the colour glyph: the GPU renderers draw the
 /// colour font's foreground layer white, so the outline must come from the monochrome font. The mode is fixed at
 /// construction; style changes are a stylesheet reload in <see cref="WinoIcons"/>.
+/// A tile icon sits on a raised tile of its accent colour while the icon style is colourful (navigation lists); in the
+/// monochrome style and in high contrast it is the plain glyph.
 /// </summary>
 public sealed class WinoIcon
 {
@@ -14,8 +16,11 @@ public sealed class WinoIcon
     private string _glyph;
     private string? _tintHex;
     private int _size;
+    private readonly Gtk.Box? _tile;
+    private string? _tileColorClass;
+    private bool _isTile;
 
-    public WinoIcon(WinoIconGlyph icon = WinoIconGlyph.None, int size = 16, WinoIconMode mode = WinoIconMode.FollowStyle)
+    public WinoIcon(WinoIconGlyph icon = WinoIconGlyph.None, int size = 16, WinoIconMode mode = WinoIconMode.FollowStyle, bool tile = false)
     {
         Mode = mode;
         _size = size;
@@ -37,6 +42,16 @@ public sealed class WinoIcon
             Root = overlay;
         }
 
+        if (tile)
+        {
+            _tile = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
+            _tile.SetHalign(Gtk.Align.Center);
+            _tile.SetValign(Gtk.Align.Center);
+            _tile.Append(Root);
+            Root = _tile;
+            IsTile = true;
+        }
+
         Root.SetCanTarget(false);
         Root.SetFocusable(false);
     }
@@ -46,6 +61,20 @@ public sealed class WinoIcon
     public WinoIconMode Mode { get; }
 
     public void SetIcon(WinoIconGlyph icon) => Glyph = WinoIcons.Glyph(icon);
+
+    /// <summary>False draws a tile icon as a plain glyph in every style: rows that are commands, not places.</summary>
+    public bool IsTile
+    {
+        get => _isTile;
+        set
+        {
+            if (_tile is null || _isTile == value) return;
+            _isTile = value;
+            if (value) _tile.AddCssClass(WinoIcons.TileClass);
+            else _tile.RemoveCssClass(WinoIcons.TileClass);
+            ApplyTileColor();
+        }
+    }
 
     /// <summary>An empty glyph keeps the widget's size, so rows do not jump when a glyph appears.</summary>
     public string Glyph
@@ -91,7 +120,19 @@ public sealed class WinoIcon
 
     private void Apply()
     {
-        WinoIcons.SetGlyph(_mono, _glyph, _tintHex);
+        // A tile takes the tint through its class, so the stylesheet can turn it into the tile's colour.
+        WinoIcons.SetGlyph(_mono, _glyph, _tile is null ? _tintHex : null);
         _color?.SetText(_glyph);
+        ApplyTileColor();
+    }
+
+    private void ApplyTileColor()
+    {
+        if (_tile is null) return;
+        var next = WinoIcons.TileTintClass(_tintHex) ?? (_isTile ? WinoIcons.TileAccentClass(_glyph) : null);
+        if (string.Equals(next, _tileColorClass, StringComparison.Ordinal)) return;
+        if (_tileColorClass is not null) _tile.RemoveCssClass(_tileColorClass);
+        if (next is not null) _tile.AddCssClass(next);
+        _tileColorClass = next;
     }
 }

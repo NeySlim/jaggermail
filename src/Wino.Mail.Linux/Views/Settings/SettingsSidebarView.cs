@@ -235,7 +235,7 @@ internal sealed class SettingsSidebarView : IDisposable
     private static Gtk.ListBoxRow CreatePageRow(SettingsCatalogEntry entry)
     {
         var box = Gtk.Box.New(Gtk.Orientation.Horizontal, 10);
-        box.Append(new WinoIcon(entry.Icon, 16).Root);
+        box.Append(new WinoIcon(entry.Icon, 16, tile: true).Root);
         var label = Gtk.Label.New(entry.Title);
         label.SetXalign(0);
         label.SetHexpand(true);

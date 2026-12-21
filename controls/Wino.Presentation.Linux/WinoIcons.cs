@@ -31,6 +31,10 @@ public static class WinoIcons
     public const string MonoClass = "wino-icon";
     public const string FollowClass = "wino-icon-follow";
     public const string ColorClass = "wino-icon-color";
+    public const string TileClass = "wino-icon-tile";
+    public const string LogoClass = "wino-icon-logo";
+    public const string LogoGlyphClass = "wino-icon-logo-glyph";
+    private const int MaximumTileTints = 256;
 
     private static readonly string[] FontFiles = ["WinoIcons.ttf", "WinoIconsColor-Light.ttf", "WinoIconsColor-Dark.ttf"];
     private static readonly int[] Sizes = [.. Enumerable.Range(8, 57), 72, 80, 96, 128];
@@ -42,6 +46,7 @@ public static class WinoIcons
     private static Gtk.CssProvider? _provider;
     private static readonly List<IDisposable> StyleWatches = [];
     private static readonly object Bridge = new();
+    private static readonly Dictionary<string, string> TileTints = new(StringComparer.Ordinal);
 
     public static WinoIconStyle Style
     {
@@ -134,6 +139,24 @@ public static class WinoIcons
 
     public static string Glyph(WinoIconGlyph icon) => icon == WinoIconGlyph.None ? string.Empty : WinoIconGlyphs.GetGlyph(icon);
 
+    internal static string TileAccentClass(string glyph) => TileClass + "-" + WinoIconAccents.KeyFor(glyph);
+
+    /// <summary>
+    /// The class that gives a tile icon a <c>#RRGGBB</c> of the user's (a category, a list, an account group): the
+    /// tile's colour in the colourful style, the glyph's otherwise. Null when it is no colour.
+    /// </summary>
+    internal static string? TileTintClass(string? hex)
+    {
+        if (!IsHexColor(hex)) return null;
+        var color = hex![1..].ToLowerInvariant();
+        if (TileTints.TryGetValue(color, out var known)) return known;
+        if (TileTints.Count >= MaximumTileTints) return null;
+        var name = TileClass + "-c" + color;
+        TileTints[color] = name;
+        _provider?.LoadFromString(BuildCss());
+        return name;
+    }
+
     public static string SizeClass(int size)
     {
         var supported = Sizes[0];
@@ -208,6 +231,35 @@ public static class WinoIcons
         Changed.Raise();
     }
 
+    // The tile colours are the icon palette of the fonts (icons/manifest.json), not a palette of the stylesheet.
+    private static void AppendTiles(StringBuilder css)
+    {
+        var colorful = IsColorful;
+        css.Append('.').Append(LogoClass).Append(" { opacity: ").Append(colorful ? '1' : '0').Append("; }\n")
+            .Append('.').Append(LogoGlyphClass).Append(" { opacity: ").Append(colorful ? '0' : '1').Append("; }\n");
+        if (!colorful)
+        {
+            foreach (var (color, name) in TileTints) css.Append('.').Append(name).Append(" .wino-icon { color: #").Append(color).Append("; }\n");
+            return;
+        }
+        css.Append(".wino-icon-tile { padding: 4px; border-radius: 7px; background-color: #8a8a8a; ")
+            .Append("background-image: linear-gradient(to bottom, alpha(white, 0.24), alpha(white, 0) 46%, alpha(black, 0.22)); ")
+            .Append("box-shadow: 0 1px 2px alpha(black, 0.34), inset 0 1px alpha(white, 0.26); }\n")
+            .Append(".wino-icon-tile .wino-icon { color: white; text-shadow: 0 1px 1px alpha(black, 0.28); }\n")
+            .Append(".wino-icon-tile .wino-icon-follow { opacity: 0; }\n");
+        foreach (var (key, color) in WinoIconAccents.TileColors)
+            css.Append(".wino-icon-tile.wino-icon-tile-").Append(key).Append(" { background-color: ").Append(color).Append("; }\n");
+        foreach (var (color, name) in TileTints)
+        {
+            css.Append(".wino-icon-tile.").Append(name).Append(" { background-color: #").Append(color).Append("; }\n");
+            if (PrefersDarkGlyph(color)) css.Append(".wino-icon-tile.").Append(name).Append(" .wino-icon { color: black; text-shadow: none; }\n");
+        }
+    }
+
+    private static bool PrefersDarkGlyph(string color)
+        => Wino.Core.Domain.Presentation.ReadableTextColor.PrefersDarkText(
+            Convert.ToInt32(color[..2], 16) / 255.0, Convert.ToInt32(color[2..4], 16) / 255.0, Convert.ToInt32(color[4..], 16) / 255.0);
+
     private static string BuildCss()
     {
         var colorFamily = SetFamily + (Adw.StyleManager.GetDefault().GetDark() ? "ColorDark" : "ColorLight");
@@ -222,6 +274,7 @@ public static class WinoIcons
             var value = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
             css.Append(".wino-icon-s").Append(value).Append(" { font-size: ").Append(value).Append("px; }\n");
         }
+        AppendTiles(css);
         return css.ToString();
     }
 }
