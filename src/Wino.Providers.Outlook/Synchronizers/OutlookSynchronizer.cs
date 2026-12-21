@@ -104,6 +104,9 @@ public partial class OutlookSynchronizer : WinoSynchronizer<RequestInformation, 
     public override uint BatchModificationSize => 20;
     public override uint InitialMessageDownloadCountPerFolder => 1000;
     private const uint MaximumAllowedBatchRequestSize = 20;
+    private const int ContactPhotoThrottleWaitLimit = 5;
+    private static readonly TimeSpan DefaultContactPhotoRetryDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan MaximumContactPhotoRetryDelay = TimeSpan.FromSeconds(60);
     private const int SimpleAttachmentUploadLimitBytes = 3 * 1024 * 1024;
     private const int MaximumUploadSessionAttachmentSizeBytes = 150 * 1024 * 1024;
     private const int LargeAttachmentUploadChunkSizeBytes = 320 * 1024;
@@ -1324,26 +1327,53 @@ IAuthenticator authenticator,
             pending.Add(contact);
         }
 
-        await Parallel.ForEachAsync(
-            pending.Batch((int)MaximumAllowedBatchRequestSize),
-            new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
-            async (batch, token) =>
+        // Graph answers a throttled request inside a batch with its own 429, which GraphRateLimitHandler never
+        // sees. One batch runs at a time, and a throttled photo waits for the delay the server asked for. A photo
+        // that is still missing keeps no picture id, so the next synchronization asks for it again.
+        var waits = 0;
+        foreach (var batch in pending.Batch((int)MaximumAllowedBatchRequestSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
             {
-                try
+                var remaining = batch.ToList();
+                while (remaining.Count > 0)
                 {
-                    await DownloadOutlookContactPhotoBatchAsync(batch, token).ConfigureAwait(false);
+                    var (throttled, retryDelay) = await DownloadOutlookContactPhotoBatchAsync(remaining, cancellationToken).ConfigureAwait(false);
+                    if (throttled.Count == 0)
+                        break;
+
+                    if (waits == ContactPhotoThrottleWaitLimit)
+                    {
+                        _logger.Warning(
+                            "Outlook still throttles contact photos after {Waits} waits. The remaining photos are left for the next synchronization.",
+                            waits);
+                        return;
+                    }
+
+                    waits++;
+                    _logger.Information(
+                        "Outlook throttled {Count} contact photos. Waiting {Seconds} seconds before asking again.",
+                        throttled.Count,
+                        (int)retryDelay.TotalSeconds);
+                    await Task.Delay(retryDelay, cancellationToken).ConfigureAwait(false);
+                    remaining = throttled;
                 }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { _logger.Warning(ex, "Failed to cache a batch of Outlook contact photos."); }
-            }).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { _logger.Warning(ex, "Failed to cache a batch of Outlook contact photos."); }
+        }
     }
 
-    private async Task DownloadOutlookContactPhotoBatchAsync(
+    private async Task<(List<AccountContact> Throttled, TimeSpan RetryDelay)> DownloadOutlookContactPhotoBatchAsync(
         IEnumerable<AccountContact> contacts,
         CancellationToken cancellationToken)
     {
         var batchContent = new BatchRequestContentCollection(_graphClient);
         var contactsByRequestId = new Dictionary<string, AccountContact>();
+        var throttled = new List<AccountContact>();
+        var retryDelay = TimeSpan.Zero;
 
         foreach (var contact in contacts)
         {
@@ -1363,6 +1393,15 @@ IAuthenticator authenticator,
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 contact.RemotePhotoKey = BuildMissingPhotoKey(contact.RemotePhotoKey);
+                continue;
+            }
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                throttled.Add(contact);
+                var requested = GetBatchRetryDelay(response);
+                if (requested > retryDelay)
+                    retryDelay = requested;
                 continue;
             }
 
@@ -1387,6 +1426,18 @@ IAuthenticator authenticator,
                 .SavePictureAsync(PictureKind.Contact, bytes)
                 .ConfigureAwait(false);
         }
+
+        return (throttled, retryDelay);
+    }
+
+    private static TimeSpan GetBatchRetryDelay(HttpResponseMessage response)
+    {
+        var retryAfter = response.Headers.RetryAfter;
+        var requested = retryAfter?.Delta ?? retryAfter?.Date - DateTimeOffset.UtcNow;
+        if (requested is not { } delay || delay <= TimeSpan.Zero)
+            return DefaultContactPhotoRetryDelay;
+
+        return delay < MaximumContactPhotoRetryDelay ? delay : MaximumContactPhotoRetryDelay;
     }
 
     internal static bool TryReuseOutlookContactPhoto(AccountContact incoming, AccountContact existing)
