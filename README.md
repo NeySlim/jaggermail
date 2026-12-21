@@ -85,4 +85,4 @@ Jaggermail exists because of Wino Mail, written by Burak Kaan Köse and its cont
 
 ## License
 
-GNU General Public License v3.0, the same as Wino Mail. See [`LICENSE.md`](LICENSE.md). The changes made in this fork are Copyright (C) 2026 Lionel Alarcon.
+[GPL-3.0](LICENSE.md). Fork changes: Copyright (C) 2026 Lionel Alarcon.
