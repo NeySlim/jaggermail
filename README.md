@@ -10,11 +10,29 @@
 
 ## What this is
 
-Jaggermail is a personal fork of Wino Mail. It keeps Wino's shared .NET backend and native interfaces, and changes three things:
+Jaggermail is a personal fork of Wino Mail. It keeps Wino's shared .NET backend, its mail renderer and its native interfaces. It removes everything tied to an account with the app's maker, lets you choose the AI provider, and goes further on Linux desktop integration.
 
-- **No account with the app's maker**: there is no Wino Account, no paid plan and no sign-in other than your mailboxes.
-- **Your own AI provider**: the AI features work with a model on your computer or network (Ollama, LM Studio or another OpenAI-compatible server) or with a service and your own key (OpenAI, Mistral, Gemini, Grok, DeepSeek, OpenRouter, Claude).
-- **Linux desktop integration**: the GTK 4 and libadwaita app follows freedesktop standards and fits KDE Plasma and GNOME alike.
+## Differences from Wino Mail
+
+Compared with Wino Mail at the commit this fork started from:
+
+| | Wino Mail | Jaggermail |
+| --- | --- | --- |
+| Account with the app's maker | Wino Account, with paid plans (Plus, Pro) and add-ons | None: the only sign-ins are your mailboxes, and there is nothing to buy |
+| Number of mail accounts | Three for free, more with a purchase | No limit |
+| AI provider | Wino Intelligence, through Wino's servers | The one you choose: a model on your computer or network (Ollama, LM Studio or another OpenAI-compatible server), a service with your own key (OpenAI, Mistral, Gemini, Grok, DeepSeek, OpenRouter, Claude), or ChatGPT with your own subscription |
+| AI usage | A paid subscription with an allowance | No allowance: only your provider's own limits, and a monthly ceiling you set yourself for automatic sorting |
+| AI on the device | The small bundled model needs the Pro plan | The bundled model works for everyone. Added: translation on the device with Mozilla's Firefox Translations models, and the key sentences of a message |
+| Assistant | Typed or spoken | Typed only: dictation is not there yet |
+| Push relay | New mail can come through Wino's relay | Removed: the app checks your mail servers itself |
+| Error reports | Sentry is built in | Removed from the Linux and Windows apps and the shared code |
+| DNS lookups for account setup and sender checks | Google's DNS over HTTPS | The system's DNS servers, Google's only where the system does not tell them |
+| Outlook sign-in | Wino's Microsoft Entra application | Jaggermail's own |
+| Linux desktop | GTK 4 and libadwaita on freedesktop standards | The same, plus a tray icon, an unread number, GNOME Shell and KRunner search, and Plasma colors |
+| Names and logos | Wino's | Its own names and logos; on Linux, navigation icons sit on raised tiles in the Colorful style |
+| Releases and updates | Published packages, and an update check in the Linux app | No release and no update check: you build from source |
+
+With your own provider, nothing is sent for automatic sorting or for the assistant before you agree to it, per feature, and the agreement says what is sent and where.
 
 ## Status
 
