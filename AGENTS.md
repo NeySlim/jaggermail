@@ -197,11 +197,9 @@ Binding for every agent. Backend counterpart: `AGENTS.md` and `docs/social-sign-
   `WinoAuthenticationClientIds` (`Wino.Core.Domain/Models/Authentication`); the iOS notification extension links that
   file, so it stays dependency-free. OAuth registrations for IMAP providers are in
   `src/Wino.Services/Configuration/known-imap-providers.json`. Android's Firebase setup reads `google-services.json`.
-  Do not add client ids anywhere else. `.claude/settings.json` denies agent edits to `WinoAuthenticationClientIds.cs`,
-  `ExchangeOAuthDefaults.cs`, `google-services.json` and every non-English translation folder; a change there is made by a person.
-  `known-imap-providers.json` and the iOS `Info.plist` hold client ids next to other settings, so agents may edit them. Any
-  change to either file is reported to the user in the session and listed in the pull request description, saying
-  whether a client id or URL scheme changed.
+  Do not add client ids anywhere else. `known-imap-providers.json` and the iOS `Info.plist` hold client ids next to
+  other settings. Any change to a client id or URL scheme, in any of these files, is reported to the user in the session
+  and listed in the pull request description.
 
 - **Never touch the Google UWP OAuth client `973025879644-s7b4ur9p3rlgop6a22u7iuptdc0brnrn`.** It is the Windows
   app's Gmail mailbox client. Do not change, rotate, replace or repurpose it, and never use it for Wino Accounts
