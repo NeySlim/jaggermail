@@ -1,6 +1,6 @@
-# Wino Mail feature guide
+# Jaggermail feature guide
 
-This is the detailed guide to every user-visible feature of Wino Mail as the code has it today: where each feature is
+This is the detailed guide to every user-visible feature of Jaggermail as the code has it today: where each feature is
 on every platform, its UI labels, what it needs and where its code is. The public website docs in the Wino-Account-Web
 repository (`content/docs`) are written from it, so it is the source of truth for what the apps do. For a quick view
 of which features exist on which platform, see the matrix in [feature-map.md](feature-map.md).
@@ -1333,7 +1333,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ## Troubleshooting
 
 ### Logs and diagnostics
-- **What:** "Enable Logs", then "Share" to send them to support with your "Diagnostic ID". The About page also has links to GitHub and Discord Channel.
+- **What:** "Enable Logs", then "Share" to send them to support with your "Diagnostic ID". The About page also has a link to the GitHub repository; Windows and Linux no longer show the Discord link.
 - **Where:** All platforms: Settings > General > About > "Diagnostics".
 - **Needs:** Nothing.
 - **Code:** `src/Wino.Mail.WinUI/Views/Settings/AboutPage.xaml`
