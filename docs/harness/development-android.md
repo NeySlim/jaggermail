@@ -144,7 +144,7 @@ keytool -exportcert -keystore "$ks" -alias androiddebugkey -storepass android | 
 ```
 
 For the release key, use the upload keystore and alias instead; with Play App Signing, also register the app signing certificate SHA-1 from the Play Console.
-Outlook signs in with the Entra app `497b333d-c689-4b27-8f59-7dace624111a` (`WinoAuthenticationClientIds.Outlook.Current`); register every signature-hash redirect on it.
+Outlook signs in with the Entra app `e685d2f8-ba04-45dc-8b3b-d525922f61c0` (`WinoAuthenticationClientIds.Outlook.Current`); register every signature-hash redirect on it. None is registered yet.
 Gmail uses the Play services `AuthorizationClient` when Play services is available, and falls back to the shared `GmailAuthenticator` loopback flow (a Custom Tab with the existing desktop client) on devices without it or for accounts with a stored refresh token. The MSAL broker (Microsoft Authenticator) is off.
 Until the registrations exist, Outlook and Gmail sign-in cannot be verified; IMAP can. Organization members verify IMAP and POP3 against the remote [mail lab](../../tools/lab/README.md): on a machine with the manifest, lease accounts with `lab.ps1 lease -Holder <computer>/android` (add `-Pop3` for a POP3 account), add a leased account by hand in the app's setup with the host names, ports and DAV addresses from the lease summary and the lab password, check the mailbox with `lab.ps1 act`, `inspect` and `trace`, and `release` the lease when done. The emulators reach the lab's public names directly. Outside contributors have no lab access; they use their own IMAP or POP3 accounts or a local server and say in the pull request what they tested.
 
