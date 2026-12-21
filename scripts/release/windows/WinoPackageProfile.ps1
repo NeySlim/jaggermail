@@ -2,8 +2,7 @@
 .SYNOPSIS
 Apply a release profile (identity, display names, COM class IDs) to a Wino package manifest.
 .DESCRIPTION
-build-releases.ps1 dot-sources this file for the sideload channels. Debug builds of Wino.Mail.WinUI run it
-with -ManifestPath, -ProfilePath and -OutputPath to give the development package its own identity.
+Debug builds of Wino.Mail.WinUI run it with -ManifestPath, -ProfilePath and -OutputPath to give the development package its own identity.
 It stays compatible with Windows PowerShell 5.1 because Visual Studio builds may not have PowerShell 7.
 #>
 [CmdletBinding()]

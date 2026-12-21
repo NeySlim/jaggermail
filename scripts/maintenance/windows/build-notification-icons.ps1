@@ -18,8 +18,6 @@ the contrast and neutral variants are copied from them.
 
 With -AttributionLogos the script also writes the Square44x44Logo target sizes that
 Windows asks for and the app entries do not ship yet, downscaled from targetsize-256.
-It writes them for both the stable app entries and the beta artwork under
-scripts/release/Assets/Beta, because beta packaging requires a beta copy of every branding file.
 
 .EXAMPLE
 pwsh -File scripts/maintenance/windows/build-notification-icons.ps1
@@ -39,7 +37,6 @@ $iconRoot = Join-Path $repoRoot 'src\Wino.Mail.WinUI\Assets\NotificationIcons'
 $svgRoot = Join-Path $repoRoot 'icons\svg'
 $appEntryRoots = @(
     Join-Path $repoRoot 'src\Wino.Mail.WinUI\Assets\AppEntries'
-    Join-Path $repoRoot 'scripts\release\Assets\Beta\Assets\AppEntries'
 )
 
 # Notification icon name -> icons/svg source.

@@ -202,7 +202,7 @@ function Initialize-SandboxAccounts([string]$Root, [string]$PackageName, [switch
     $stateRoot = if ($env:WINO_LAB_STATE) { $env:WINO_LAB_STATE } else { Join-Path $HOME '.wino-lab' }
     $fixtures = Join-Path $stateRoot 'fixtures.json'
     if (-not (Test-Path -LiteralPath $fixtures -PathType Leaf)) {
-        Write-Warning "The lab manifest $fixtures does not exist, so Sandbox starts without accounts. The owner sets it up with scripts/lab/windows/lab.ps1 manifest."
+        Write-Warning "The lab manifest $fixtures does not exist, so Sandbox starts without accounts."
         return
     }
 
