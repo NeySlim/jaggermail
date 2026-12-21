@@ -65,6 +65,11 @@ public class NewThemeService : INewThemeService
     private const string MonochromeIconFontFamily = "ms-appx:///Assets/WinoIcons.ttf#WinoIcons";
     private const string LightIconFontFamily = "ms-appx:///Assets/WinoIconsColor-Light.ttf#WinoIconsColorLight";
     private const string DarkIconFontFamily = "ms-appx:///Assets/WinoIconsColor-Dark.ttf#WinoIconsColorDark";
+    private const string TileIconFontFamilyKey = "WinoTileIconFontFamily";
+    private const string TileIconFontFamily = "ms-appx:///Assets/WinoIconsTile.ttf#WinoIconsTile";
+    private const string TileTintIconFontFamilyKey = "WinoTileTintIconFontFamily";
+    private const string TileTintIconFontFamily = "ms-appx:///Assets/WinoIconsTileTint.ttf#WinoIconsTileTint";
+    private const string ModeSwitcherShowsLogosKey = "WinoModeSwitcherShowsLogos";
 
     // The catalog is shared with the other platforms so theme ids, accents and forced themes stay identical.
     private List<AppThemeBase> preDefinedThemes { get; set; } = WinoThemeCatalog.PredefinedThemes
@@ -648,7 +653,8 @@ public class NewThemeService : INewThemeService
 
     /// <summary>
     /// Points WinoIconFontFamily in the Light/Dark theme dictionaries of Styles/WinoIcons.xaml at the
-    /// monochrome or the colorful fonts. HighContrast always keeps the monochrome font.
+    /// monochrome or the colorful fonts, and with it the tile fonts and the mode switcher's logos.
+    /// HighContrast always keeps the monochrome font.
     /// </summary>
     [DynamicWindowsRuntimeCast(typeof(ResourceDictionary))]
     private void ApplyIconStyle(bool refresh)
@@ -666,18 +672,23 @@ public class NewThemeService : INewThemeService
             return;
         }
 
-        SetIconFontFamily(iconDictionary, "Light", isColorful ? LightIconFontFamily : MonochromeIconFontFamily);
-        SetIconFontFamily(iconDictionary, "Dark", isColorful ? DarkIconFontFamily : MonochromeIconFontFamily);
+        SetIconStyle(iconDictionary, "Light", isColorful, LightIconFontFamily);
+        SetIconStyle(iconDictionary, "Dark", isColorful, DarkIconFontFamily);
 
         if (refresh)
             RefreshThemeResource();
     }
 
     [DynamicWindowsRuntimeCast(typeof(ResourceDictionary))]
-    private static void SetIconFontFamily(ResourceDictionary dictionary, string themeKey, string fontFamily)
+    private static void SetIconStyle(ResourceDictionary dictionary, string themeKey, bool isColorful, string colorfulFontFamily)
     {
-        if (dictionary.ThemeDictionaries.TryGetValue(themeKey, out var theme) && theme is ResourceDictionary themeDictionary)
-            themeDictionary[IconFontFamilyKey] = new FontFamily(fontFamily);
+        if (!dictionary.ThemeDictionaries.TryGetValue(themeKey, out var theme) || theme is not ResourceDictionary themeDictionary)
+            return;
+
+        themeDictionary[IconFontFamilyKey] = new FontFamily(isColorful ? colorfulFontFamily : MonochromeIconFontFamily);
+        themeDictionary[TileIconFontFamilyKey] = new FontFamily(isColorful ? TileIconFontFamily : MonochromeIconFontFamily);
+        themeDictionary[TileTintIconFontFamilyKey] = new FontFamily(isColorful ? TileTintIconFontFamily : MonochromeIconFontFamily);
+        themeDictionary[ModeSwitcherShowsLogosKey] = isColorful;
     }
 
     private void RefreshThemeResource()

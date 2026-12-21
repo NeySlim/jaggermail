@@ -15,17 +15,26 @@ icons/sets/<Set>.json by import_icon_sets.py) replace the outlines and accent la
 and are named WinoIcons<Set>.ttf, WinoIcons<Set>Color-Light.ttf and WinoIcons<Set>Color-Dark.ttf in icons/fonts.
 Every set keeps the manifest's codepoints. Windows draws Classic; macOS, iOS and Android each bundle their own set.
 
+The Classic set also gets two tile fonts for the places of the Windows app's navigation lists:
+  WinoIconsTile.ttf           COLR v0: a raised tile of the accent color under the white pictogram
+  WinoIconsTileTint.ttf       monochrome: a tile that follows Foreground, with the pictogram cut out of it
+
 Glyphs with a fixed "color" (brand logos) are a single colored layer in all three fonts.
 Glyphs with fixed-color "layers" (multi-color brand logos) keep those layers in all three fonts.
+Brand logos have no tile.
 """
 from __future__ import annotations
 
 import argparse
 import html
 import io
+import math
 import sys
 from pathlib import Path
 
+import pathops
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.colorLib.builder import buildCOLR, buildCPAL
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.statisticsPen import StatisticsPen
@@ -47,6 +56,80 @@ def parse_color(value: str) -> tuple[float, float, float, float]:
         h += "FF"
     r, g, b, a = (int(h[i : i + 2], 16) / 255 for i in range(0, 8, 2))
     return (r, g, b, a)
+
+
+# A tile fills the em square; its pictogram is the icon at two thirds, so a 24 px tile holds a 16 px icon.
+TILE_PICTOGRAM_SCALE = 2 / 3
+TILE_CORNER_RADIUS = 7 / 24
+TILE_CORNER_SEGMENTS = 16
+TILE_PICTOGRAM_COLOR = "#FFFFFF"
+TILE_NEUTRAL = "gray"
+# Translucent caps stacked from the top and from the bottom edge: (share of the tile height, color).
+# Six steps each way read as one soft gradient at icon sizes; the first cap is the lit top edge.
+TILE_CAPS_TOP = [(1 / 24, "#FFFFFF33")] + [(0.46 * step / 6, "#FFFFFF0B") for step in range(1, 7)]
+TILE_CAPS_BOTTOM = [(0.54 * step / 6, "#0000000A") for step in range(1, 7)]
+
+
+def tile_color(manifest: dict, key: str) -> str:
+    """One tile color for both themes: the midpoint of the light and the dark accent, opaque."""
+    light, dark = (manifest["palettes"][name][key].lstrip("#") for name in ("light", "dark"))
+    return "#" + "".join(f"{(int(light[i : i + 2], 16) + int(dark[i : i + 2], 16)) // 2:02X}" for i in (0, 2, 4))
+
+
+def tile_polygon(upm: int, ascent: int, descent: int) -> list[tuple[float, float]]:
+    radius = upm * TILE_CORNER_RADIUS
+    left, right, bottom, top = 0, upm, -descent, ascent
+    corners = [(right - radius, top - radius, 0), (left + radius, top - radius, 90), (left + radius, bottom + radius, 180), (right - radius, bottom + radius, 270)]
+    points = []
+    for cx, cy, start in corners:
+        for step in range(TILE_CORNER_SEGMENTS + 1):
+            angle = math.radians(start + 90 * step / TILE_CORNER_SEGMENTS)
+            points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+    return points
+
+
+def clip_polygon(points: list[tuple[float, float]], y: float, keep_above: bool) -> list[tuple[float, float]]:
+    """The part of a convex polygon above or below a horizontal line."""
+    inside = (lambda point: point[1] >= y) if keep_above else (lambda point: point[1] <= y)
+    result = []
+    for index, current in enumerate(points):
+        previous = points[index - 1]
+        if inside(current) != inside(previous):
+            t = (y - previous[1]) / (current[1] - previous[1])
+            result.append((previous[0] + t * (current[0] - previous[0]), y))
+        if inside(current):
+            result.append(current)
+    return result
+
+
+def polygon_glyph(points: list[tuple[float, float]]):
+    pen = TTGlyphPen(None)
+    pen.moveTo(points[0])
+    for point in points[1:]:
+        pen.lineTo(point)
+    pen.closePath()
+    return pen.glyph()
+
+
+def tile_pictogram(glyph, upm: int, ascent: int, descent: int):
+    scale = TILE_PICTOGRAM_SCALE
+    cx, cy = upm / 2, (ascent - descent) / 2
+    pen = TTGlyphPen(None)
+    glyph.draw(TransformPen(pen, (scale, 0, 0, scale, cx * (1 - scale), cy * (1 - scale))), None)
+    return pen.glyph(dropImpliedOnCurves=True)
+
+
+def cut_out(tile, pictogram):
+    """The tile with the pictogram removed, so one color draws both."""
+    paths = []
+    for glyph in (tile, pictogram):
+        path = pathops.Path()
+        glyph.draw(path.getPen(), None)
+        paths.append(pathops.simplify(path, fix_winding=True))
+    result = pathops.op(paths[0], paths[1], pathops.PathOp.DIFFERENCE, fix_winding=True)
+    pen = TTGlyphPen(None)
+    result.draw(Cu2QuPen(pen, max_err=0.5))
+    return pen.glyph(dropImpliedOnCurves=True)
 
 
 def validate(manifest: dict) -> None:
@@ -107,6 +190,7 @@ def build_font(manifest: dict, spec: dict, set_glyphs: dict | None = None) -> by
     ascent = manifest["ascent"]
     descent = manifest["descent"]
     palette_name = spec.get("palette")
+    tile = spec.get("tile")
 
     glyph_order = [".notdef", "space"]
     glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph()}
@@ -120,6 +204,28 @@ def build_font(manifest: dict, spec: dict, set_glyphs: dict | None = None) -> by
             colors.append(value)
         return colors.index(value)
 
+    tile_caps: list[tuple[str, int]] = []
+    if tile:
+        polygon = tile_polygon(upm, ascent, descent)
+        tile_glyph = polygon_glyph(polygon)
+        if tile == "accent":
+            glyph_order.append("tile")
+            glyphs["tile"] = tile_glyph
+            advances["tile"] = upm
+            caps = [(ascent - share * upm, True, color) for share, color in TILE_CAPS_TOP]
+            caps += [(-descent + share * upm, False, color) for share, color in TILE_CAPS_BOTTOM]
+            for index, (y, keep_above, color) in enumerate(caps, 1):
+                cap_name = f"tile.cap{index}"
+                glyph_order.append(cap_name)
+                glyphs[cap_name] = polygon_glyph(clip_polygon(polygon, y, keep_above))
+                advances[cap_name] = upm
+                tile_caps.append((cap_name, color_index(color)))
+
+    def tile_reference():
+        pen = TTGlyphPen({"tile": tile_glyph})
+        pen.addComponent("tile", (1, 0, 0, 1, 0, 0))
+        return pen.glyph()
+
     for icon in manifest["icons"]:
         name = icon["name"]
         replacement = (set_glyphs or {}).get(name)
@@ -128,7 +234,21 @@ def build_font(manifest: dict, spec: dict, set_glyphs: dict | None = None) -> by
         advances[name] = icon.get("advance", upm)
         cmap[parse_codepoint(icon["codepoint"])] = name
 
-        if replacement:
+        if tile and "color" not in icon and "layers" not in icon:
+            pictogram = tile_pictogram(glyphs[name], upm, ascent, descent)
+            advances[name] = upm
+            if tile == "accent":
+                # The base glyph is the tile itself: a renderer may clip the layers to the base glyph's bounds.
+                pictogram_name = f"{name}.pictogram"
+                glyph_order.append(pictogram_name)
+                glyphs[pictogram_name] = pictogram
+                advances[pictogram_name] = upm
+                glyphs[name] = tile_reference()
+                key = icon["accent"]["color"] if "accent" in icon else TILE_NEUTRAL
+                layers[name] = [("tile", color_index(tile_color(manifest, key))), *tile_caps, (pictogram_name, color_index(TILE_PICTOGRAM_COLOR))]
+            else:
+                glyphs[name] = cut_out(tile_glyph, pictogram)
+        elif replacement:
             if palette_name and "accent" in icon and "accent" in replacement:
                 accent_name = f"{name}.accent"
                 glyph_order.append(accent_name)
@@ -281,6 +401,10 @@ def write_preview(manifest: dict, fonts: dict[str, bytes], out: Path) -> None:
         tag = " accent" if "accent" in icon or "layers" in icon else ""
         cells.append(f'<div class="cell{tag}"><span class="g">{ch}</span><span class="n">{html.escape(icon["name"])}</span></div>')
     grid = "".join(cells)
+    for theme in ("light", "dark"):
+        for label, key in (("Tile", "tile"), ("Tile tint", "tileTint")):
+            if key in manifest["fonts"]:
+                sections.append(f'<section class="{theme}" style="--f:\'{manifest["fonts"][key]["family"]}\'"><h2>Classic · {theme.title()} · {label}</h2><div class="grid">{grid}</div></section>')
     families = [("Classic", manifest["fonts"])] + [(name, set_font_specs(name)) for name in load_sets()["sets"]]
     for set_name, specs in families:
         for theme in ("light", "dark"):

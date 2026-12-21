@@ -7,17 +7,28 @@
         Fonts are generated from icons/manifest.json by icons/tools/build_fonts.py.
         WinoIconFontFamily is rewritten at runtime by NewThemeService when the icon style
         preference changes; HighContrast always stays monochrome.
+        The same goes for the fonts of WinoTileFontIcon (WinoTileIconFontFamily: a tile of the glyph's accent
+        color, WinoTileTintIconFontFamily: a tile of the icon's Foreground) and for WinoModeSwitcherShowsLogos.
     -->
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <FontFamily x:Key="WinoIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <FontFamily x:Key="WinoTileIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <FontFamily x:Key="WinoTileTintIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <x:Boolean x:Key="WinoModeSwitcherShowsLogos">False</x:Boolean>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <FontFamily x:Key="WinoIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <FontFamily x:Key="WinoTileIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <FontFamily x:Key="WinoTileTintIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <x:Boolean x:Key="WinoModeSwitcherShowsLogos">False</x:Boolean>
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <FontFamily x:Key="WinoIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <FontFamily x:Key="WinoTileIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <FontFamily x:Key="WinoTileTintIconFontFamily">ms-appx:///Assets/WinoIcons.ttf#WinoIcons</FontFamily>
+            <x:Boolean x:Key="WinoModeSwitcherShowsLogos">False</x:Boolean>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

@@ -472,7 +472,7 @@
                 <animations:ScaleAnimation Duration="0:0:0.5" />
             </animations:Implicit.Animations>
             <coreControls:WinoNavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="{x:Bind winuiHelpers:XamlHelpers.GetFolderGlyph(Parameter.SpecialFolderType, Parameter.Scope, Parameter.IsContainer, Parameter.IsSharedOwnerNode, Parameter.IsInSharedMailbox, Parameter.RoleInMailbox)}" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="{x:Bind winuiHelpers:XamlHelpers.GetFolderGlyph(Parameter.SpecialFolderType, Parameter.Scope, Parameter.IsContainer, Parameter.IsSharedOwnerNode, Parameter.IsInSharedMailbox, Parameter.RoleInMailbox)}" />
             </coreControls:WinoNavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -528,8 +528,8 @@
             SelectsOnInvoked="True"
             ToolTipService.ToolTip="{x:Bind FolderName, Mode=OneWay}">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon
-                    FontFamily="{ThemeResource WinoIconFontFamily}"
+                <coreControls:WinoTileFontIcon
+                    FontFamily="{ThemeResource WinoTileTintIconFontFamily}"
                     Foreground="{x:Bind winuiHelpers:XamlHelpers.GetSolidColorBrushFromHex(BackgroundColorHex), Mode=OneWay}"
                     Icon="Tag" />
             </muxc:NavigationViewItem.Icon>
@@ -563,7 +563,7 @@
             SelectsOnInvoked="True"
             ToolTipService.ToolTip="{x:Bind FolderName, Mode=OneWay}">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Clock" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="Clock" />
             </muxc:NavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -652,8 +652,8 @@
             SelectsOnInvoked="True"
             ToolTipService.ToolTip="{x:Bind FolderName, Mode=OneWay}">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon
-                    FontFamily="{ThemeResource WinoIconFontFamily}"
+                <coreControls:WinoTileFontIcon
+                    FontFamily="{ThemeResource WinoTileTintIconFontFamily}"
                     Foreground="{x:Bind winuiHelpers:XamlHelpers.GetSolidColorBrushFromHex(TextColorHex), Mode=OneWay}"
                     Icon="Tag" />
             </muxc:NavigationViewItem.Icon>
@@ -836,7 +836,7 @@
                 <animations:ScaleAnimation Duration="0:0:0.5" />
             </animations:Implicit.Animations>
             <coreControls:WinoNavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="{x:Bind winuiHelpers:XamlHelpers.GetSpecialFolderPathIconGeometry(FolderType)}" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="{x:Bind winuiHelpers:XamlHelpers.GetSpecialFolderPathIconGeometry(FolderType)}" />
             </coreControls:WinoNavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -877,7 +877,7 @@
                 <animations:ScaleAnimation Duration="0:0:0.5" />
             </animations:Implicit.Animations>
             <coreControls:WinoNavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="{x:Bind winuiHelpers:XamlHelpers.GetSpecialFolderPathIconGeometry(enums:SpecialFolderType.More)}" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="{x:Bind winuiHelpers:XamlHelpers.GetSpecialFolderPathIconGeometry(enums:SpecialFolderType.More)}" />
             </coreControls:WinoNavigationViewItem.Icon>
         </coreControls:WinoNavigationViewItem>
     </DataTemplate>
@@ -1132,8 +1132,8 @@
             SelectsOnInvoked="True"
             ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon
-                    FontFamily="{ThemeResource WinoIconFontFamily}"
+                <coreControls:WinoTileFontIcon
+                    FontFamily="{ThemeResource WinoTileTintIconFontFamily}"
                     Foreground="{x:Bind winuiHelpers:XamlHelpers.GetSolidColorBrushFromHex(CategoryColorHex), Mode=OneWay}"
                     Icon="Tag" />
             </muxc:NavigationViewItem.Icon>
@@ -1271,7 +1271,7 @@
             DataContext="{x:Bind}"
             SelectsOnInvoked="True">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="WeatherSunny" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="WeatherSunny" />
             </muxc:NavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -1293,7 +1293,7 @@
             DataContext="{x:Bind}"
             SelectsOnInvoked="True">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Calendar" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="Calendar" />
             </muxc:NavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -1315,7 +1315,7 @@
             DataContext="{x:Bind}"
             SelectsOnInvoked="True">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Star" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="Star" />
             </muxc:NavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -1337,7 +1337,7 @@
             DataContext="{x:Bind}"
             SelectsOnInvoked="True">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Flag" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="Flag" />
             </muxc:NavigationViewItem.Icon>
             <muxc:NavigationViewItem.InfoBadge>
                 <muxc:InfoBadge
@@ -1423,7 +1423,7 @@
             Content="{x:Bind Title}"
             DataContext="{x:Bind}">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="{x:Bind Icon}" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="{x:Bind Icon}" />
             </muxc:NavigationViewItem.Icon>
         </coreControls:WinoNavigationViewItem>
     </DataTemplate>
@@ -1435,8 +1435,8 @@
             Content="{x:Bind Title}"
             DataContext="{x:Bind}">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon
-                    FontFamily="{ThemeResource WinoIconFontFamily}"
+                <coreControls:WinoTileFontIcon
+                    FontFamily="{ThemeResource WinoTileIconFontFamily}"
                     Foreground="{ThemeResource WinoIntelligenceBrandIconBrush}"
                     Icon="WinoIntelligence" />
             </muxc:NavigationViewItem.Icon>
@@ -1453,7 +1453,7 @@
             MenuItemsSource="{x:Bind SubMenuItems, Mode=OneWay}"
             SelectsOnInvoked="False">
             <muxc:NavigationViewItem.Icon>
-                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="{x:Bind Icon}" />
+                <coreControls:WinoTileFontIcon FontFamily="{ThemeResource WinoTileIconFontFamily}" Icon="{x:Bind Icon}" />
             </muxc:NavigationViewItem.Icon>
         </coreControls:WinoNavigationViewItem>
     </DataTemplate>

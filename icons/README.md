@@ -145,13 +145,15 @@ icons/
   tools/          scripts that edit the manifest and sets and build the fonts
 ```
 
-The build writes the three Classic fonts into `src/Wino.Mail.WinUI/Assets` and the three fonts of every other set into `icons/fonts` (see [Icon sets](#icon-sets)). It also writes the Classic monochrome font into `controls/Wino.Mail.Controls.WinUI/Assets`, because the reusable controls library packages its own copy.
+The build writes the three Classic fonts into `src/Wino.Mail.WinUI/Assets` and the three fonts of every other set into `icons/fonts` (see [Icon sets](#icon-sets)). It also writes the Classic monochrome font into `controls/Wino.Mail.Controls.WinUI/Assets`, because the reusable controls library packages its own copy. The Classic set gets two more fonts in `src/Wino.Mail.WinUI/Assets`, for the places of the Windows app's navigation lists: in `WinoIconsTile.ttf` every glyph is a raised tile of its accent color (gray without one) under a white pictogram, and in `WinoIconsTileTint.ttf` it is a one-color tile that follows `Foreground`, with the pictogram cut out. The pictogram is the icon at two thirds, so a 24 px tile holds a 16 px icon. Brand logos have no tile. `WinoTileFontIcon` draws them; Linux draws its tiles in its stylesheet, from the same palettes.
 
 | Font (Classic / `icons/fonts`) | Used when |
 | --- | --- |
 | `WinoIcons.ttf` / `WinoIcons<Set>.ttf` | Monochrome icon style, High Contrast, and every `WinoFontIconSource` |
 | `WinoIconsColor-Light.ttf` / `WinoIcons<Set>Color-Light.ttf` | Colorful icon style, light theme |
 | `WinoIconsColor-Dark.ttf` / `WinoIcons<Set>Color-Dark.ttf` | Colorful icon style, dark theme |
+| `WinoIconsTile.ttf` (Classic only) | Colorful icon style, a place in a navigation list of the Windows app |
+| `WinoIconsTileTint.ttf` (Classic only) | The same, for a row in a color the user chose |
 
 The color fonts use COLR v0. Each glyph with an accent has two layers:
 

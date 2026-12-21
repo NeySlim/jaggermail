@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.System;
@@ -50,6 +51,8 @@ public sealed partial class WinoModeSwitcher : UserControl
     private static readonly TimeSpan ThumbFadeDuration = TimeSpan.FromMilliseconds(160);
     private static readonly TimeSpan ItemSlideDuration = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan GlyphPopDuration = TimeSpan.FromMilliseconds(380);
+    private const double LogoSizeOverGlyph = 6;
+    private const double LogoRasterSize = 88;
 
     private readonly UISettings _uiSettings = new();
     private readonly List<ItemView> _views = [];
@@ -84,6 +87,12 @@ public sealed partial class WinoModeSwitcher : UserControl
 
     [GeneratedDependencyProperty(DefaultValue = 16d)]
     public partial double GlyphSize { get; set; }
+
+    /// <summary>
+    /// Shows the <see cref="WinoModeSwitcherItem.LogoUri"/> image of every item that has one, in place of its glyphs.
+    /// </summary>
+    [GeneratedDependencyProperty(DefaultValue = false)]
+    public partial bool ShowLogos { get; set; }
 
     /// <summary>
     /// Raised when the user picks an item. In <see cref="WinoModeSwitcherSelectionMode.Toggle"/> it is also raised
@@ -133,8 +142,19 @@ public sealed partial class WinoModeSwitcher : UserControl
         foreach (var view in _views)
         {
             view.Icon.FontSize = GlyphSize;
+            view.Logo.Width = view.Logo.Height = LogoSize;
         }
     }
+
+    partial void OnShowLogosPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        foreach (var view in _views)
+        {
+            ApplyGlyph(view, animated: false);
+        }
+    }
+
+    private double LogoSize => GlyphSize + LogoSizeOverGlyph;
 
     /// <summary>Moves keyboard focus to the button of <paramref name="item"/>, when it is shown.</summary>
     public bool FocusItem(WinoModeSwitcherItem item)
@@ -208,10 +228,12 @@ public sealed partial class WinoModeSwitcher : UserControl
     private ItemView CreateView(WinoModeSwitcherItem item)
     {
         var icon = new WinoFontIcon { FontSize = GlyphSize };
+        var logo = new Image { Width = LogoSize, Height = LogoSize, Visibility = Visibility.Collapsed };
         var badge = new Ellipse { Style = (Style)Resources["WinoModeSwitcherBadgeStyle"] };
 
         var content = new Grid();
         content.Children.Add(icon);
+        content.Children.Add(logo);
         content.Children.Add(badge);
 
         var button = new ToggleButton
@@ -224,7 +246,7 @@ public sealed partial class WinoModeSwitcher : UserControl
         button.Loaded += ItemLoaded;
         button.SizeChanged += ItemSizeChanged;
 
-        var view = new ItemView(item, button, icon, badge)
+        var view = new ItemView(item, button, icon, logo, badge)
         {
             CallbackTokens =
             [
@@ -235,6 +257,7 @@ public sealed partial class WinoModeSwitcher : UserControl
                 item.RegisterPropertyChangedCallback(WinoModeSwitcherItem.LabelProperty, ItemMetadataPropertyChanged),
                 item.RegisterPropertyChangedCallback(WinoModeSwitcherItem.AutomationIdProperty, ItemMetadataPropertyChanged),
                 item.RegisterPropertyChangedCallback(WinoModeSwitcherItem.HasBadgeProperty, ItemMetadataPropertyChanged),
+                item.RegisterPropertyChangedCallback(WinoModeSwitcherItem.LogoUriProperty, ItemLogoPropertyChanged),
             ],
         };
 
@@ -259,6 +282,7 @@ public sealed partial class WinoModeSwitcher : UserControl
             WinoModeSwitcherItem.LabelProperty,
             WinoModeSwitcherItem.AutomationIdProperty,
             WinoModeSwitcherItem.HasBadgeProperty,
+            WinoModeSwitcherItem.LogoUriProperty,
         };
 
         for (var index = 0; index < properties.Length && index < view.CallbackTokens.Length; index++)
@@ -279,6 +303,15 @@ public sealed partial class WinoModeSwitcher : UserControl
     {
         if (FindView(sender) is { } view)
         {
+            ApplyGlyph(view, animated: false);
+        }
+    }
+
+    private void ItemLogoPropertyChanged(DependencyObject sender, DependencyProperty property)
+    {
+        if (FindView(sender) is { } view)
+        {
+            view.Logo.Source = null;
             ApplyGlyph(view, animated: false);
         }
     }
@@ -313,8 +346,20 @@ public sealed partial class WinoModeSwitcher : UserControl
         var selectedGlyph = string.IsNullOrEmpty(view.Item.SelectedGlyph) ? view.Item.Glyph : view.Item.SelectedGlyph;
         var glyph = isSelected ? selectedGlyph : view.Item.Glyph;
         var changed = view.Icon.Glyph != glyph;
+        var showsLogo = ShowLogos && Uri.TryCreate(view.Item.LogoUri, UriKind.Absolute, out _);
 
         view.Icon.Glyph = glyph;
+        view.Icon.Visibility = showsLogo ? Visibility.Collapsed : Visibility.Visible;
+        view.Logo.Visibility = showsLogo ? Visibility.Visible : Visibility.Collapsed;
+
+        if (showsLogo && view.Logo.Source is null)
+        {
+            view.Logo.Source = new SvgImageSource(new Uri(view.Item.LogoUri))
+            {
+                RasterizePixelWidth = LogoRasterSize,
+                RasterizePixelHeight = LogoRasterSize,
+            };
+        }
 
         if (isSelected && HasNeutralSelectedGlyph)
         {
@@ -755,8 +800,10 @@ public sealed partial class WinoModeSwitcher : UserControl
 
     #endregion
 
-    private sealed class ItemView(WinoModeSwitcherItem item, ToggleButton button, WinoFontIcon icon, Ellipse badge)
+    private sealed class ItemView(WinoModeSwitcherItem item, ToggleButton button, WinoFontIcon icon, Image logo, Ellipse badge)
     {
+        public Image Logo { get; } = logo;
+
         public Ellipse Badge { get; } = badge;
 
         public WinoModeSwitcherItem Item { get; } = item;

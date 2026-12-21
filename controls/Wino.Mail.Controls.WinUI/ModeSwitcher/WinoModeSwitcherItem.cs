@@ -23,6 +23,13 @@ public sealed partial class WinoModeSwitcherItem : DependencyObject
     public partial string SelectedGlyph { get; set; }
 
     /// <summary>
+    /// URI of an SVG image shown in place of both glyphs while <see cref="WinoModeSwitcher.ShowLogos"/> is set.
+    /// Empty keeps the glyphs.
+    /// </summary>
+    [GeneratedDependencyProperty(DefaultValue = "")]
+    public partial string LogoUri { get; set; }
+
+    /// <summary>
     /// Tooltip and screen-reader name of the mode.
     /// </summary>
     [GeneratedDependencyProperty(DefaultValue = "")]

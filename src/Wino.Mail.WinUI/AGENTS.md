@@ -83,6 +83,7 @@ public abstract class AccountUnreadBadgePageAbstract : SettingsPageBase<AccountU
 - Register services in [CoreUWPContainerSetup.cs](CoreUWPContainerSetup.cs) or `ConfigureServices` in [App.xaml.cs](App.xaml.cs). A class that implements several interfaces is registered once and each interface forwards to it, so there is one instance.
 - Wire `Loaded`, `Unloaded` and input events in XAML. Keep visual composition out of `.xaml.cs`.
 - Use `XamlHelpers` functions where a converter would go, `WinoFontIcon` for every icon, and `{ThemeResource}` for brushes.
+- The icon of a place in a navigation list (a folder, a category, a smart list, a Settings entry) is a `WinoTileFontIcon` with `FontFamily="{ThemeResource WinoTileIconFontFamily}"`, or `WinoTileTintIconFontFamily` when the row's `Foreground` is a color the user chose. With the colorful icon style it is a raised tile; otherwise it is the plain glyph. Commands, account rows and everything outside a `NavigationViewItem.Icon` keep `WinoFontIcon`: the tile icon relies on that slot scaling its content.
 - Format changed XAML before building. In Claude Code the project hook in `.claude/settings.json` formats every `.xaml` file right after it is written (not `.xaml.cs`); other editors run `pwsh -File scripts/maintenance/windows/format-xaml.ps1 -Changed`. Run it with `-Check` before handoff.
 
 ## Check your change

@@ -25,6 +25,16 @@
       "file": "WinoIconsColor-Dark.ttf",
       "family": "WinoIconsColorDark",
       "palette": "dark"
+    },
+    "tile": {
+      "file": "WinoIconsTile.ttf",
+      "family": "WinoIconsTile",
+      "tile": "accent"
+    },
+    "tileTint": {
+      "file": "WinoIconsTileTint.ttf",
+      "family": "WinoIconsTileTint",
+      "tile": "cutout"
     }
   },
   "palettes": {

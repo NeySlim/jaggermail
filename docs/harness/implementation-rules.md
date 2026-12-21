@@ -82,7 +82,7 @@ If a change to a published cross-repository dependency requires a new version, r
 
 Every icon comes from the WinoIcons fonts. Their source is `icons/manifest.json` plus `icons/svg`; see [icons/README.md](../../icons/README.md).
 
-- In app XAML, use `<coreControls:WinoFontIcon Icon="Name" />`. Use `WinoFontIconSource` where an `IconSource` is expected.
+- In app XAML, use `<coreControls:WinoFontIcon Icon="Name" />`. Use `WinoFontIconSource` where an `IconSource` is expected. A place in a navigation list uses `WinoTileFontIcon`; see [src/Wino.Mail.WinUI/AGENTS.md](../../src/Wino.Mail.WinUI/AGENTS.md).
 - Never add `SymbolIcon`, `PathIcon`, a `FontIcon` with a Segoe glyph, or `Icon="Symbol"` shorthand on `AppBarButton`, `NavigationViewItem`, `SettingsCard` and similar hosts.
 - `WinoIconGlyph` is generated into `Wino.Core.Domain.Enums`. Models and ViewModels expose `WinoIconGlyph`, or a glyph string from `WinoIconGlyphs.GetGlyph(...)` when a controls-library API takes a string. Never expose Segoe codepoints.
 - Inside `Wino.Core.Domain`, do not put `[ObservableProperty]` on a `WinoIconGlyph` property. The enum is generated in that assembly, so the MVVM generator cannot resolve it. Use a plain property.
