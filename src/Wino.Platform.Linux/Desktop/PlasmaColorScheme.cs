@@ -19,13 +19,7 @@ public sealed record PlasmaColorScheme(string Name, string? Accent, IReadOnlyDic
     public bool IsDark => Colors.TryGetValue(BackgroundKey, out var background) && Luminance(background) < 0.5;
 
     /// <summary>Plasma's <c>kdeglobals</c> of this user.</summary>
-    public static string DefaultPath()
-    {
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-        if (string.IsNullOrEmpty(config) || !Path.IsPathRooted(config))
-            config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-        return Path.Combine(config, "kdeglobals");
-    }
+    public static string DefaultPath() => Path.Combine(LinuxSandbox.UserFolder("XDG_CONFIG_HOME", ".config"), "kdeglobals");
 
     /// <summary>The scheme behind <paramref name="kdeGlobalsPath"/>, or null when it is unreadable or lacks a window background and foreground.</summary>
     public static PlasmaColorScheme? TryLoad(string kdeGlobalsPath)
@@ -110,9 +104,7 @@ public sealed record PlasmaColorScheme(string Name, string? Accent, IReadOnlyDic
     private static string? FindSchemeFile(string name)
     {
         if (name.IndexOfAny(['/', '\\']) >= 0) return null;
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-        if (string.IsNullOrEmpty(dataHome) || !Path.IsPathRooted(dataHome)) dataHome = Path.Combine(home, ".local", "share");
+        var dataHome = LinuxSandbox.UserFolder("XDG_DATA_HOME", ".local", "share");
         var dataFolders = Environment.GetEnvironmentVariable("XDG_DATA_DIRS");
         if (string.IsNullOrEmpty(dataFolders)) dataFolders = "/usr/local/share:/usr/share";
         foreach (var folder in dataFolders.Split(':', StringSplitOptions.RemoveEmptyEntries).Prepend(dataHome))

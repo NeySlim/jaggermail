@@ -1422,7 +1422,7 @@ Deferred by owner decision (not a gap):
 | Push relay and live notifications (`RemoteNotifications`, relay device contracts) | Deferred. Linux keeps reporting "unsupported"; the relay rows and indicators show the shared unsupported state. Foreground and background sync cover notifications |
 | Compact icon-only navigation rail (`SetPaneCompact`) | Follows the macOS decision (sidebar collapses fully). Feasible; open question Q11 |
 | Companion global hotkey (`GlobalHotkeys`) | No companion on Linux. Wino Assistant's own shortcuts use the GlobalShortcuts portal (VC-02, built 6 Dec 2026) |
-| Flatpak sandbox specifics (Secret portal, print portal, Background portal in a sandbox) | Waits for the packaging decision Q8; all APIs chosen are portal-aware |
+| Flatpak sandbox specifics | Packaged as a `.flatpak` file ([release guide](releases-linux.md#the-packages)): the keyring through `org.freedesktop.secrets`, autostart through the Background portal. Open: notification sounds (no libcanberra in the runtime), and the print portal was not checked in the sandbox |
 
 ## 5. Not on any platform
 

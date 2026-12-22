@@ -20,7 +20,7 @@ internal static class BackgroundPortal
 #if DEBUG
             if (Environment.GetEnvironmentVariable("WINO_FORCE_PORTAL") == "1") return true;
 #endif
-            return File.Exists("/.flatpak-info");
+            return LinuxSandbox.IsFlatpak;
         }
     }
 

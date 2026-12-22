@@ -336,7 +336,7 @@ Do not add such a script to the repository; each check is run ad hoc and reporte
 
 ## Known limitations
 
-- Beta only: unsigned amd64 packages (`.deb`, Arch, RPM) with no update check, no APT repository, no Flatpak and no arm64 build yet ([Linux release guide](../releases-linux.md#later)); all APIs chosen are portal-aware.
+- Beta only: unsigned amd64 packages (`.deb`, Arch, RPM and a Flatpak file) with no update check, no package repository, not on Flathub and no arm64 build yet ([Linux release guide](../releases-linux.md)). The Flatpak has no notification sounds; its other differences are in the release guide.
 - GNOME on Wayland and KDE Plasma on Wayland are the reference desktops; tiling compositors and Omarchy get the desktop profile above, other desktops behave as GNOME. Wayland clients cannot place windows, so only size and maximised state are restored. The reader and composer do not take Omarchy's colours. The tray icon needs a desktop with a StatusNotifierItem tray and the unread number one that reads LauncherEntry; stock GNOME Shell has neither. A tray that sends no activation token with a click cannot give the window the focus on Wayland. The desktop search is for GNOME Shell and KRunner only, works while the app runs, and was checked over D-Bus, not yet in a Shell session nor in KRunner's window. Do Not Disturb silences the app's sounds on Plasma only. Printing shows GTK's print dialog on every desktop.
 - Private keys of S/MIME certificates are protected by file permissions only (see System services).
 - Linux skips the features listed under "Skipped on Linux" in the [port plan](../linux-port-plan.md#4-skipped-on-linux); bugs found on Linux that live in shared code are open handoffs there.

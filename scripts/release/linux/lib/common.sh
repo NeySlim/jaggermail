@@ -12,7 +12,9 @@ INSTALL_DIR="usr/lib/jaggermail"
 DEB_ARCH="amd64"
 PKG_ARCH="x86_64"
 DOTNET_RID="linux-x64"
-PACKAGE_KINDS=(deb arch rpm)
+PACKAGE_KINDS=(deb arch rpm flatpak)
+# The GNOME runtime of the Flatpak: GTK, libadwaita, WebKitGTK, libsecret and the other libraries come from it.
+FLATPAK_RUNTIME_VERSION="51"
 # The native libraries an AOT publish must contain beside the executable.
 NATIVE_LIBRARIES=(libSkiaSharp.so libe_sqlite3.so libonnxruntime.so libonnxruntime_providers_shared.so)
 # The data folders the app reads from AppContext.BaseDirectory.
@@ -97,11 +99,15 @@ rpm_version() { debian_version "$1"; }
 
 rpm_file_name() { printf 'jaggermail-%s-1.%s.rpm' "$(rpm_version "$1")" "$PKG_ARCH"; }
 
+# The channel is the Flatpak branch. The file name has no "~", which a GitHub release would rename.
+flatpak_file_name() { printf 'jaggermail-%s-%s.flatpak' "$(arch_version "$1")" "$PKG_ARCH"; }
+
 package_file_name() {
   case "$1" in
     deb) deb_file_name "$2" ;;
     arch) arch_file_name "$2" ;;
     rpm) rpm_file_name "$2" ;;
+    flatpak) flatpak_file_name "$2" ;;
     *) fail "Unknown package kind: $1" ;;
   esac
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Linux beta of Jaggermail: one Native AOT publish, the Debian, Arch and RPM packages of it and the build
-# record.
+# Builds the Linux beta of Jaggermail: one Native AOT publish, the Debian, Arch, RPM and Flatpak packages of it and the
+# build record.
 # Run on Ubuntu 26.04 or in WSL2: bash scripts/release/linux/build-linux-release.sh [--non-interactive]
-# On Arch, which has no dpkg, pass --only arch.
+# On Arch, which has no dpkg, pass --only arch or --only arch,flatpak.
 # Needs no credentials. See docs/releases-linux.md.
 set -euo pipefail
 
@@ -35,10 +35,10 @@ Usage: build-linux-release.sh [options]
   --channel beta           Release channel (beta is the only channel now).
   --build-number <n>       Build number. Default: the UTC time as yyDDDHHMM, which always increases.
   --output-root <path>     Release root. Default: $WINO_RELEASES_ROOT or ~/Wino Releases.
-  --only <kinds>           Build only these packages, comma-separated from deb,arch,rpm. Default: all three.
+  --only <kinds>           Build only these packages, comma-separated from deb,arch,rpm,flatpak. Default: all four.
   --skip <kinds>           Build all packages except these.
   --publish-dir <dir>      Package this Native AOT publish instead of publishing.
-  --from-deb <deb>         Repackage an existing beta .deb: keep its version and build, add the Arch and RPM packages,
+  --from-deb <deb>         Repackage an existing beta .deb: keep its version and build, add the other packages,
                            and write the record and checksums again. The output is the build's folder under the
                            release root; it may be the folder that holds the .deb.
   --translate              Run translate_resources.py --apply before building, without asking.
@@ -126,6 +126,7 @@ if wants arch; then
   require_tools makepkg fakeroot bsdtar zstd
   [ "$(id -u)" -ne 0 ] || fail "makepkg refuses to run as root. Run this script as a normal user, or pass --skip arch."
 fi
+if wants flatpak; then require_tools flatpak; fi
 if wants rpm; then
   require_tools rpmbuild rpm bsdtar
   if [ "$SKIP_RPMLINT" -eq 0 ] && ! command -v rpmlint >/dev/null 2>&1; then
@@ -221,7 +222,7 @@ check_staged_root "$STAGE" deb
 write_stage_info "$STAGE"
 
 # ---------------------------------------------------------------- packages
-declare -A LINT=([deb]="not run" [arch]="not run" [rpm]="not run")
+declare -A LINT=([deb]="not run" [arch]="not run" [rpm]="not run" [flatpak]="not run")
 for kind in "${KINDS[@]}"; do
   step "Packaging $kind"
   ARGS=(--root "$STAGE" --build-number "$BUILD_NUMBER" --output "$DEST" --channel "$CHANNEL")
@@ -248,6 +249,9 @@ for kind in "${KINDS[@]}"; do
       bash "$SCRIPT_DIR/build-rpm.sh" "${ARGS[@]}" | tee "$DEST/package-rpm.log"
       if [ "$SKIP_RPMLINT" -eq 1 ]; then LINT[rpm]="skipped"; elif grep -q 'rpmlint passed' "$DEST/package-rpm.log"; then LINT[rpm]="passed"; fi
       ;;
+    flatpak)
+      bash "$SCRIPT_DIR/build-flatpak.sh" "${ARGS[@]}" | tee "$DEST/package-flatpak.log"
+      ;;
   esac
   [ -f "$DEST/$(package_file_name "$kind" "$CHANNEL")" ] || fail "The $kind package was not produced."
 done
@@ -265,6 +269,7 @@ for kind in "${KINDS[@]}"; do
     deb) version="$(debian_version "$CHANNEL")" ;;
     arch) version="$(arch_version "$CHANNEL")-1" ;;
     rpm) version="$(rpm_version "$CHANNEL")-1" ;;
+    flatpak) version="$(arch_version "$CHANNEL")" ;;
   esac
   PACKAGES_RECORD="$(jq -c --arg kind "$kind" --arg arch "$(package_arch_of "$kind")" --arg file "$name" \
     --arg version "$version" --arg lint "${LINT[$kind]}" \
@@ -303,6 +308,11 @@ for kind in "${KINDS[@]}"; do
     rpm)
       [ "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$file" 2>/dev/null)" = "$(rpm_version "$CHANNEL")-1" ] || fail "$name does not carry its version."
       distribution="$(bsdtar -xOf "$file" "./$INSTALL_DIR/distribution")"
+      ;;
+    flatpak)
+      # build-flatpak.sh read the bundle back and compared its files; a bundle is not an archive to extract here.
+      info "$name: checksums agree"
+      continue
       ;;
   esac
   [ "$(sed -n 's/^build=//p' <<<"$distribution")" = "$BUILD_NUMBER" ] || fail "The distribution file in $name does not name build $BUILD_NUMBER."
