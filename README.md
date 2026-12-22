@@ -30,13 +30,13 @@ Compared with Wino Mail at the commit this fork started from:
 | Outlook sign-in | Wino's Microsoft Entra application | Jaggermail's own |
 | Linux desktop | GTK 4 and libadwaita on freedesktop standards | The same, plus a tray icon, an unread number, GNOME Shell and KRunner search, and Plasma colors |
 | Names and logos | Wino's | Its own names and logos; on Linux, navigation icons sit on raised tiles in the Colorful style |
-| Releases and updates | Published packages, and an update check in the Linux app | Beta packages for Arch Linux, Ubuntu, Debian and Fedora, and no update check |
+| Releases and updates | Published packages, and an update check in the Linux app | Beta packages for Arch Linux, Ubuntu, Debian and Fedora, a Flatpak, and no update check |
 
 With your own provider, nothing is sent for automatic sorting or for the assistant before you agree to it, per feature, and the agreement says what is sent and where.
 
 ## Status
 
-This is a work in progress. The Linux app is released as beta packages for Arch Linux, Ubuntu, Debian and Fedora; everything else is built from source.
+This is a work in progress. The Linux app is released as beta packages for Arch Linux, Ubuntu, Debian and Fedora and as a Flatpak; everything else is built from source.
 
 | Platform | State in this fork |
 | --- | --- |
@@ -64,6 +64,12 @@ Fedora 43 or later, with the `.rpm` from the releases:
 sudo dnf install ./jaggermail-*.x86_64.rpm
 ```
 
+Any other distribution, with the `.flatpak` from the releases:
+
+```bash
+flatpak install --user ./jaggermail-*.flatpak
+```
+
 ## Linux integration
 
 - Tray icon with a menu, and an unread number on the task bar or dock
@@ -71,7 +77,7 @@ sudo dnf install ./jaggermail-*.x86_64.rpm
 - Plasma colors and accent, followed live, and sounds muted in Do Not Disturb
 - Credentials in the Secret Service (GNOME Keyring or KWallet)
 - AppStream metadata, a `.desktop` entry, `mailto` handling and native notifications
-- Packages for Debian and Ubuntu (`.deb`), Arch Linux (`.pkg.tar.zst`) and Fedora (`.rpm`), built by the scripts in `scripts/release/linux`
+- Packages for Debian and Ubuntu (`.deb`), Arch Linux (`.pkg.tar.zst`) and Fedora (`.rpm`), and a Flatpak, built by the scripts in `scripts/release/linux`
 
 ## Accounts
 
