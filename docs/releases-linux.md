@@ -30,6 +30,7 @@ required. Fedora has no WebP loader package, so the RPM does not recommend one.
 | Debian forky (testing) | `.deb` | Installed in a clean container, libraries resolved |
 | Arch Linux (current), Omarchy | `.pkg.tar.zst` | Installed in a clean container, libraries resolved; run on an Arch-based system with KDE Plasma 6 |
 | Fedora 43, 44 and 45 | `.rpm` | Installed with `dnf` in a clean container, `rpm -V` clean, libraries resolved |
+| Any distribution with Flatpak | `.flatpak` | Installed with `flatpak install --user` on a system without the GNOME runtime; run on KDE Plasma 6: keyring, tray icon, Plasma colours, GNOME Shell and KRunner search answered from the sandbox. Sign-in, file dialogs, printing and launch at sign-in were not checked in the sandbox |
 
 The Flatpak runs on the GNOME 51 runtime of Flathub, which Flatpak installs with it, so it does not depend on the
 system's GTK or glibc; it is the package for Debian 13, Fedora 42 and any distribution without a package of its own.
