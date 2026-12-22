@@ -166,7 +166,7 @@ The packages are not signed: share them only over a channel you trust, with thei
 - **Fedora:** `sudo dnf install ./jaggermail-<...>.x86_64.rpm`, or open it in Software. dnf installs an unsigned package
   named on its command line.
 - **Arch Linux and Omarchy:** `sudo pacman -U ./jaggermail-<...>-x86_64.pkg.tar.zst`. A local file is accepted without a
-  signature (`LocalFileSigLevel = Optional`).
+  signature (`LocalFileSigLevel = Optional`). From the AUR: `paru -S jaggermail-bin`.
 
 ## The AUR package
 
