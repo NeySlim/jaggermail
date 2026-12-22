@@ -37,8 +37,7 @@ public sealed record LinuxDesktopEnvironment(LinuxWindowStyle DetectedStyle, boo
     private static string? FindOmarchyCurrentFolder()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var state = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-        if (string.IsNullOrEmpty(state) || !Path.IsPathRooted(state)) state = Path.Combine(home, ".local", "state");
+        var state = LinuxSandbox.UserFolder("XDG_STATE_HOME", ".local", "state");
         string[] candidates = [Path.Combine(state, "omarchy", "current"), Path.Combine(home, ".config", "omarchy", "current")];
         foreach (var current in candidates)
         {

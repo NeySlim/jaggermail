@@ -13,7 +13,8 @@ public sealed record LinuxTrayMenuItem(string? Label, Action? Activated, string?
 /// Plasma, the AppIndicator extension of GNOME Shell, Cinnamon, Xfce and the bars of wlroots compositors read. Stock
 /// GNOME Shell has no host, so <see cref="IsHostAvailable"/> is false there and nothing is shown. The item owns the bus
 /// name <c>org.kde.StatusNotifierItem-&lt;pid&gt;-1</c>, because the watcher removes an item only when its name leaves
-/// the bus and the application's own connection stays. Main thread only.
+/// the bus and the application's own connection stays. A Flatpak sandbox lets the app own only names below its
+/// application id, so the name is <c>&lt;application id&gt;.StatusNotifierItem</c> there. Main thread only.
 /// </summary>
 public sealed class LinuxStatusNotifierItem
 {
@@ -90,7 +91,9 @@ public sealed class LinuxStatusNotifierItem
         </interface></node>
         """;
 
-    private readonly string _busName = $"org.kde.StatusNotifierItem-{Environment.ProcessId}-1";
+    private readonly string _busName = LinuxSandbox.IsFlatpak
+        ? LinuxAppIdentity.ApplicationId + ".StatusNotifierItem"
+        : $"org.kde.StatusNotifierItem-{Environment.ProcessId}-1";
     private readonly string _iconThemePath;
     private Gio.DBusConnection? _connection;
     private IReadOnlyList<LinuxTrayMenuItem> _menu = [];
@@ -105,9 +108,9 @@ public sealed class LinuxStatusNotifierItem
 
     public LinuxStatusNotifierItem()
     {
-        // A build that is not installed has its icons beside the executable only.
+        // A build that is not installed has its icons beside the executable only. The tray cannot read a sandbox's path.
         var icons = Path.Combine(AppContext.BaseDirectory, "icons");
-        _iconThemePath = Directory.Exists(icons) ? icons : string.Empty;
+        _iconThemePath = !LinuxSandbox.IsFlatpak && Directory.Exists(icons) ? icons : string.Empty;
     }
 
     /// <summary>A StatusNotifierWatcher is on the session bus, so some tray can show the icon.</summary>
