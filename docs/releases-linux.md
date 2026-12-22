@@ -25,15 +25,14 @@ required. Fedora has no WebP loader package, so the RPM does not recommend one.
 
 | System | Package | State |
 | --- | --- | --- |
-| Ubuntu 26.04 | `.deb` | Built and run (GTK 4.22, libadwaita 1.9) |
-| Ubuntu 25.10, Debian forky (testing) | `.deb` | Supported by their package versions, not run |
-| Arch Linux (current) | `.pkg.tar.zst` | Installed, `pacman -Qkk` clean, run under WSLg (GTK 4.24, libadwaita 1.10, OpenSSL 4.1) |
-| Omarchy 4.5 | `.pkg.tar.zst` | Installed, verified and removed in a VM |
-| Fedora 44 | `.rpm` | Installed with `dnf`, `rpm -V` clean, run under WSLg (GTK 4.22, libadwaita 1.9, glibc 2.43) |
-| Fedora 43, Fedora 45 | `.rpm` | Supported by their package versions (Fedora 43: GTK 4.20, libadwaita 1.8, glibc 2.42), not run |
+| Ubuntu 26.04, Ubuntu 26.10 | `.deb` | Installed in a clean container, libraries resolved |
+| Debian forky (testing) | `.deb` | Installed in a clean container, libraries resolved |
+| Arch Linux (current), Omarchy | `.pkg.tar.zst` | Installed in a clean container, libraries resolved; run on an Arch-based system with KDE Plasma 6 |
+| Fedora 43, 44 and 45 | `.rpm` | Installed with `dnf` in a clean container, `rpm -V` clean, libraries resolved |
 
-Fedora 42 and older lack GTK 4.20 and libadwaita 1.8. The .NET runtime in the executable loads OpenSSL 3 or 4 and the
-system's ICU by name, so new OpenSSL and ICU releases need no rebuild.
+Debian 13 (trixie) has GTK 4.18, so the `.deb` does not install there. Fedora 42 and older lack GTK 4.20 and
+libadwaita 1.8. The .NET runtime in the executable loads OpenSSL 3 or 4 and the system's ICU by name, so new OpenSSL
+and ICU releases need no rebuild.
 
 ## One-time setup
 
@@ -50,6 +49,19 @@ the `.deb` alone. The tools are `sudo pacman -S clang zlib fakeroot jq appstream
 `makepkg` (Ubuntu's package of pacman's build tool) refuses to run as root, so build as a normal user. `namcap` exists
 only on Arch: on Ubuntu the Arch package is not linted (`build.json` records `"not run"`); lint it on Arch with
 `namcap <package>` when its contents change.
+
+The publish must be linked against a glibc older than 2.43, or the executable binds `atan2f@GLIBC_2.43` and does
+not start on Fedora 43. `check_publish_dir` refuses a publish that needs more than glibc 2.38
+(`GLIBC_FLOOR` in `lib/common.sh`). On Ubuntu 26.04 (glibc 2.43) publish on Ubuntu 24.04 first, in a container or
+another machine, and package that folder:
+
+```sh
+dotnet publish src/Wino.Mail.Linux/Wino.Mail.Linux.csproj -c Release -r linux-x64 -p:WinoLinuxPublish=Aot \
+  -p:Version=<a.b.c> -o <publish folder>
+bash scripts/release/linux/build-linux-release.sh --publish-dir <publish folder>
+```
+
+`WINO_ALLOW_NEWER_GLIBC=1` accepts a newer glibc for a package of the build host only, such as `--only arch` on Arch.
 
 Install the .NET SDK that `global.json` selects into `~/.dotnet` (or on `PATH`). `lintian` is optional for the scripts,
 but a release should be linted: without it the build prints that the package was not linted and records

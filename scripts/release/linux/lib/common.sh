@@ -4,7 +4,9 @@
 PROJECT="$REPO_ROOT/src/Wino.Mail.Linux/Wino.Mail.Linux.csproj"
 MANIFEST="$REPO_ROOT/src/Wino.Mail.WinUI/Package.appxmanifest"
 # The packager of this fork, never the original author: WINO_PACKAGE_MAINTAINER, else the Git identity of the checkout.
-MAINTAINER="${WINO_PACKAGE_MAINTAINER:-$(git -C "$REPO_ROOT" config user.name) <$(git -C "$REPO_ROOT" config user.email)>}"
+MAINTAINER="${WINO_PACKAGE_MAINTAINER:-$(git -C "$REPO_ROOT" config user.name || true) <$(git -C "$REPO_ROOT" config user.email || true)>}"
+# The oldest glibc the packages declare (rpm/jaggermail.spec.in, arch/PKGBUILD.in); check_publish_dir holds a publish to it.
+GLIBC_FLOOR="2.38"
 APP_ID="app.jaggermail.Mail"
 INSTALL_DIR="usr/lib/jaggermail"
 DEB_ARCH="amd64"
@@ -19,6 +21,8 @@ DATA_FOLDERS=(Fonts Models Themes Assets/WhatsNew icons)
 step() { printf '\n==> %s\n' "$*"; }
 info() { printf '    %s\n' "$*"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
+
+[ "$MAINTAINER" != " <>" ] || fail "Set WINO_PACKAGE_MAINTAINER or the Git identity of the checkout: the packages name their packager."
 
 require_tools() {
   local tool
@@ -149,6 +153,26 @@ check_publish_dir() {
   [ -n "$(find "$dir/Assets/WhatsNew" -name '*.json' -print -quit)" ] || fail "$dir/Assets/WhatsNew has no release notes."
   [ -f "$dir/icons/hicolor/256x256/apps/$APP_ID.png" ] || fail "$dir/icons has no application icon."
   [ -f "$dir/$APP_ID.desktop" ] && [ -f "$dir/$APP_ID.metainfo.xml" ] || fail "$dir has no desktop file or metainfo."
+  check_glibc_floor "$dir"
+}
+
+# A publish linked on a newer glibc can bind newer symbol versions (atan2f@GLIBC_2.43), and the package then installs
+# but does not start on the older systems it declares. WINO_ALLOW_NEWER_GLIBC=1 accepts it for a package of this host.
+check_glibc_floor() {
+  local dir="$1" file needed newest=""
+  require_tools objdump
+  for file in "$dir/jaggermail" "${NATIVE_LIBRARIES[@]/#/$dir/}"; do
+    needed="$(objdump -T "$file" | grep -o 'GLIBC_[0-9.]*' | sort -V -u | tail -n 1 || true)"
+    [ -z "$needed" ] || newest="$(printf '%s\n%s\n' "$newest" "${needed#GLIBC_}" | sort -V | tail -n 1)"
+  done
+  [ -n "$newest" ] || fail "No glibc symbol version was found in $dir/jaggermail."
+  if [ "$(printf '%s\n%s\n' "$newest" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]; then
+    [ "${WINO_ALLOW_NEWER_GLIBC:-}" = "1" ] ||
+      fail "The publish needs glibc $newest, newer than $GLIBC_FLOOR. Publish on a system with an older glibc (Ubuntu 24.04), or set WINO_ALLOW_NEWER_GLIBC=1 for a package of this system only."
+    info "The publish needs glibc $newest: the packages run only where glibc is $newest or later."
+  else
+    info "glibc: the publish needs $newest (floor $GLIBC_FLOOR)"
+  fi
 }
 
 # One Native AOT publish of the Linux app. Never -p:PublishAot: it would reach the netstandard2.0 source generators.
