@@ -89,7 +89,7 @@ EXECUTABLE_SHA256="$(sha256_of "$ROOT/$INSTALL_DIR/jaggermail")"
 step "Building $PKG_NAME"
 BUILD_DIR="$STAGING/build"
 mkdir -p "$BUILD_DIR" "$STAGING/makepkg" "$STAGING/out"
-PKGDESC="Mail, calendar, contacts and To Do in one app ($CHANNEL)"
+PKGDESC="Mail, calendar, contacts and tasks for Microsoft 365, Gmail and IMAP ($CHANNEL)"
 sed -e "s#@MAINTAINER@#$MAINTAINER#" -e "s#@PKGVER@#$PKG_VERSION#" -e "s#@PKGDESC@#$PKGDESC#" \
   "$SCRIPT_DIR/arch/PKGBUILD.in" >"$BUILD_DIR/PKGBUILD"
 (
