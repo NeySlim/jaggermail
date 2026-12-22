@@ -98,7 +98,7 @@ CHANGELOG="* $(LC_ALL=C date -u -d "@$EPOCH" '+%a %b %d %Y') $MAINTAINER - $PKG_
 CHANGELOG="$CHANGELOG- Jaggermail $VERSION, $CHANNEL build $BUILD_NUMBER${COMMIT:+ from commit ${COMMIT:0:12}}."
 SPEC="$STAGING/jaggermail.spec"
 sed -e "s#@VERSION@#$PKG_VERSION#" -e "s#@MAINTAINER@#$MAINTAINER#" \
-    -e "s#@SUMMARY@#Mail, calendar, contacts and To Do in one app ($CHANNEL)#" "$SCRIPT_DIR/rpm/jaggermail.spec.in" |
+    -e "s#@SUMMARY@#Mail, calendar, contacts and tasks for Microsoft 365, Gmail and IMAP ($CHANNEL)#" "$SCRIPT_DIR/rpm/jaggermail.spec.in" |
   DESCRIPTION="${DESCRIPTION//%/%%}" CHANGELOG="${CHANGELOG//%/%%}" awk '
     $0 == "@DESCRIPTION@" { print ENVIRON["DESCRIPTION"]; next }
     $0 == "@CHANGELOG@" { print ENVIRON["CHANGELOG"]; next }

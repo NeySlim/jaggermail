@@ -9,5 +9,5 @@ Suggests: fonts-noto-cjk
 Section: mail
 Priority: optional
 Homepage: https://github.com/NeySlim/jaggermail
-Description: Mail, calendar, contacts and To Do in one app (beta)
+Description: Mail, calendar, contacts and tasks for Microsoft 365, Gmail and IMAP (beta)
 @DESCRIPTION@
