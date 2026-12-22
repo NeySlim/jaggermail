@@ -5,7 +5,7 @@
 <h1 align="center">Jaggermail</h1>
 
 <p align="center">
-  A native mail, calendar, contacts and tasks client. A fork of Wino Mail.
+  A native mail, calendar, contacts and tasks client for Microsoft 365, Gmail and open standards. A fork of Wino Mail.
 </p>
 
 ## What this is
@@ -30,19 +30,29 @@ Compared with Wino Mail at the commit this fork started from:
 | Outlook sign-in | Wino's Microsoft Entra application | Jaggermail's own |
 | Linux desktop | GTK 4 and libadwaita on freedesktop standards | The same, plus a tray icon, an unread number, GNOME Shell and KRunner search, and Plasma colors |
 | Names and logos | Wino's | Its own names and logos; on Linux, navigation icons sit on raised tiles in the Colorful style |
-| Releases and updates | Published packages, and an update check in the Linux app | No release and no update check: you build from source |
+| Releases and updates | Published packages, and an update check in the Linux app | A beta package for Arch Linux, and no update check |
 
 With your own provider, nothing is sent for automatic sorting or for the assistant before you agree to it, per feature, and the agreement says what is sent and where.
 
 ## Status
 
-This is a work in progress with no release and no published package. You build it from source.
+This is a work in progress. The Linux app is released as a beta package for Arch Linux; everything else is built from source.
 
 | Platform | State in this fork |
 | --- | --- |
 | Linux (amd64) | Developed and run here: GTK 4, libadwaita |
 | Windows 10 and 11 | Changed alongside Linux, built less often: WinUI 3 |
 | macOS, iOS, Android | Inherited from Wino Mail, not built or tested in this fork |
+
+## Install
+
+On Arch Linux and its derivatives, from the AUR:
+
+```bash
+paru -S jaggermail-bin
+```
+
+Or download the package from the [releases](https://github.com/NeySlim/jaggermail/releases) and install it with `sudo pacman -U`. For Debian, Ubuntu and Fedora, build the package from source: see [Build on Linux](#build-on-linux).
 
 ## Linux integration
 
@@ -55,9 +65,26 @@ This is a work in progress with no release and no published package. You build i
 
 ## Accounts
 
-Outlook and Microsoft 365, Gmail and Google Workspace, on-premises Exchange, any IMAP or POP3 server, and CalDAV and CardDAV for calendars, contacts and tasks.
+**Microsoft 365 (Office 365) and Outlook.com**, without IMAP and without an app password:
 
-Outlook signs in with Jaggermail's own Microsoft Entra application. Its publisher is not verified, so Microsoft says so on the consent screen.
+- Sign-in on Microsoft's own page, with your organization's multi-factor authentication
+- Mail, calendar, contacts and Microsoft To Do
+- Focused Inbox, categories, shared mailboxes and aliases
+- Meeting invitations answered from the message
+- On-premises Exchange, experimental: MAPI over HTTP, Exchange Web Services or ActiveSync
+
+**Gmail and Google Workspace**, through Google's own APIs:
+
+- Sign-in on Google's own page
+- Mail with labels, Google Calendar, Google Contacts and Google Tasks
+
+**Open standards**, for every other server:
+
+- IMAP, POP3 and SMTP for mail, with S/MIME signing and encryption
+- CalDAV for calendars and tasks, CardDAV for contacts
+- Server settings filled in for iCloud, Fastmail, Yahoo Mail, Infomaniak, mailbox.org, Posteo and others
+
+Microsoft accounts sign in with Jaggermail's own Microsoft Entra application. Its publisher is not verified: Microsoft says so on the consent screen, and an organization's administrator may have to approve it.
 
 The full feature list is in the [feature map](docs/feature-map.md) and the [feature guide](docs/feature-guide.md).
 
