@@ -30,13 +30,13 @@ Compared with Wino Mail at the commit this fork started from:
 | Outlook sign-in | Wino's Microsoft Entra application | Jaggermail's own |
 | Linux desktop | GTK 4 and libadwaita on freedesktop standards | The same, plus a tray icon, an unread number, GNOME Shell and KRunner search, and Plasma colors |
 | Names and logos | Wino's | Its own names and logos; on Linux, navigation icons sit on raised tiles in the Colorful style |
-| Releases and updates | Published packages, and an update check in the Linux app | A beta package for Arch Linux, and no update check |
+| Releases and updates | Published packages, and an update check in the Linux app | Beta packages for Arch Linux, Ubuntu, Debian and Fedora, and no update check |
 
 With your own provider, nothing is sent for automatic sorting or for the assistant before you agree to it, per feature, and the agreement says what is sent and where.
 
 ## Status
 
-This is a work in progress. The Linux app is released as a beta package for Arch Linux; everything else is built from source.
+This is a work in progress. The Linux app is released as beta packages for Arch Linux, Ubuntu, Debian and Fedora; everything else is built from source.
 
 | Platform | State in this fork |
 | --- | --- |
@@ -46,13 +46,23 @@ This is a work in progress. The Linux app is released as a beta package for Arch
 
 ## Install
 
-On Arch Linux and its derivatives, from the AUR:
+Arch Linux and its derivatives, from the AUR:
 
 ```bash
 paru -S jaggermail-bin
 ```
 
-Or download the package from the [releases](https://github.com/NeySlim/jaggermail/releases) and install it with `sudo pacman -U`. For Debian, Ubuntu and Fedora, build the package from source: see [Build on Linux](#build-on-linux).
+Ubuntu 26.04 or later and Debian testing, with the `.deb` from the [releases](https://github.com/NeySlim/jaggermail/releases):
+
+```bash
+sudo apt install ./jaggermail_*_amd64.deb
+```
+
+Fedora 43 or later, with the `.rpm` from the releases:
+
+```bash
+sudo dnf install ./jaggermail-*.x86_64.rpm
+```
 
 ## Linux integration
 
