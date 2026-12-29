@@ -65,6 +65,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
     private CancellationTokenSource? _calendarLoop;
     private CancellationTokenSource? _quotaLoop;
     private CancellationTokenSource? _mimeBackfillLoop;
+    private CancellationTokenSource? _connectivityLoop;
     private Task? _startupPass;
     private bool _hasAccounts;
     private bool _subscribed;
@@ -431,6 +432,8 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         if (_calendarLoop == null) RestartCalendarLoop();
         if (_quotaLoop == null) RestartQuotaLoop();
         if (_mimeBackfillLoop == null && _mimeBackfill != null && _platformCapabilities.LocalSearch) RestartMimeBackfillLoop();
+        // Not on mobile, where the system decides when the app runs.
+        if (_connectivityLoop == null && _platformCapabilities.ConfigurableSyncIntervals) StartConnectivityLoop();
     }
 
     // The intervals come from the coordinator: the user's settings where they are configurable, the defaults elsewhere.
@@ -496,6 +499,24 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         Track(() => RunLoopWithCleanupAsync(source, () => mimeBackfill.RunAsync(source.Token)));
     }
 
+    private void StartConnectivityLoop()
+    {
+        var source = _connectivityLoop = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        var watcher = new ConnectivityWatcher(_timeProvider);
+        Track(() => RunLoopWithCleanupAsync(source, () => watcher.RunAsync(reason => CatchUpAfterConnectivityChange(reason, source.Token), source.Token)));
+    }
+
+    private void CatchUpAfterConnectivityChange(string reason, CancellationToken cancellationToken)
+    {
+        Log.Information("Synchronizing now: {Reason}.", reason);
+
+        // A replaced listener catches up its own account; the pass covers the accounts without one.
+        foreach (var listener in _synchronizationManager.GetAllSynchronizers().OfType<ILiveChangeListener>().ToList())
+            listener.Reconnect();
+
+        Track(() => RunPassStepAsync(ExecuteAutoSynchronizationAsync, "connectivity mail", cancellationToken));
+    }
+
     private async Task RunLoopWithCleanupAsync(CancellationTokenSource source, Func<Task> operation)
     {
         try { await operation().ConfigureAwait(false); }
@@ -507,6 +528,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
                 if (ReferenceEquals(_calendarLoop, source)) _calendarLoop = null;
                 if (ReferenceEquals(_quotaLoop, source)) _quotaLoop = null;
                 if (ReferenceEquals(_mimeBackfillLoop, source)) _mimeBackfillLoop = null;
+                if (ReferenceEquals(_connectivityLoop, source)) _connectivityLoop = null;
             }
             source.Dispose();
         }
@@ -518,10 +540,12 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         _calendarLoop?.Cancel();
         _quotaLoop?.Cancel();
         _mimeBackfillLoop?.Cancel();
+        _connectivityLoop?.Cancel();
         _mailLoop = null;
         _calendarLoop = null;
         _quotaLoop = null;
         _mimeBackfillLoop = null;
+        _connectivityLoop = null;
     }
 
     public void Receive(NewMailSynchronizationRequested message)

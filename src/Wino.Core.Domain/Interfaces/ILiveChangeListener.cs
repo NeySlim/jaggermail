@@ -9,4 +9,10 @@ public interface ILiveChangeListener
 
     /// <summary>Stops listening and releases connections while the account needs attention.</summary>
     Task SuspendListeningAsync();
+
+    /// <summary>
+    /// Replaces the connection at once and catches up, because the one open now may be dead without an error (the
+    /// computer slept or changed networks). Listeners that notice by themselves do nothing.
+    /// </summary>
+    void Reconnect() { }
 }

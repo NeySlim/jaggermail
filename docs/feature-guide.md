@@ -193,6 +193,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ### Mail synchronization
 - **What:** Wino syncs mail on a schedule and when you refresh. IMAP accounts also listen with IDLE, and Exchange accounts with server notifications, so their new mail arrives at once.
   - Settings > Mail > Preferences > "Email sync interval" sets the schedule on Windows, macOS and Linux. On iPhone, iPad and Android the system decides when the app runs, and the intervals are fixed.
+  - Windows, macOS and Linux synchronize at once when the computer wakes up or the network comes back or changes.
   - Android has no Sync button; pull to refresh.
   - Per account, "Mail synchronization period" can be widened later; "Downloading older mail…" shows while it works.
 - **Where:**
