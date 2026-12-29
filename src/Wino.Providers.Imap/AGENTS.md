@@ -28,6 +28,7 @@ Run every change against a real server from a script: [Wino.Hosting](../Wino.Hos
 | Connection pool | 5 by default, 1 to 10 | `Integration/ImapClientPool.cs` |
 | New-message fetch | 200 per batch | `Synchronizers/ImapSync/UnifiedImapSynchronizer.cs` |
 | Parallel folder sync | 3 clients | `Synchronizers/ImapSynchronizer.cs` |
+| Folders beside the Inbox | live with NOTIFY, else a STATUS check on every mail interval; only changed folders synchronize | `Synchronizers/ImapSynchronizer.FolderChanges.cs` |
 | Full UID reconcile | every 12 hours | `Synchronizers/ImapSync/UnifiedImapSynchronizer.cs` |
 
 Many servers limit connections per account. Raising a limit here can lock a user out of their mailbox.

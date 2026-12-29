@@ -1238,6 +1238,7 @@ public partial class MailListPageViewModel : MailBaseViewModel,
                 AccountId = folder.MailAccountId,
                 Type = MailSynchronizationType.CustomFolders,
                 SynchronizationFolderIds = [folder.Id],
+                IncludeChangedFolders = true,
                 GroupedSynchronizationTrackingId = trackingSynchronizationId
             };
 

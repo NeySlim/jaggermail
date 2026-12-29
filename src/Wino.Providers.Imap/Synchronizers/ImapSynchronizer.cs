@@ -112,7 +112,7 @@ public partial class ImapSynchronizer : WinoSynchronizer<ImapRequest, ImapMessag
     private CancellationTokenSource _idleDoneCancellationTokenSource;
     private volatile bool _idleStopping;
     private Task _idleNotificationTask;
-    private bool _idleChangePending;
+    private bool _idleInboxChangePending;
     private int _lastIdleInboxCount = -1;
     private DateTime _lastIdleSyncRequestUtc = DateTime.MinValue;
     private readonly TimeSpan _idleSyncDebounceWindow = TimeSpan.FromSeconds(15);
@@ -1145,9 +1145,14 @@ IImapChangeProcessor imapChangeProcessor,
                 }
             }
 
+            await RefreshFolderWatchAsync().ConfigureAwait(false);
+
             if (options.Type != MailSynchronizationType.FoldersOnly)
             {
                 var synchronizationFolders = await _imapChangeProcessor.GetSynchronizationFoldersAsync(options).ConfigureAwait(false);
+                var remoteStates = options.IncludeChangedFolders
+                    ? await AddChangedFoldersAsync(synchronizationFolders, cancellationToken).ConfigureAwait(false)
+                    : [];
 
                 var totalFolders = synchronizationFolders.Count;
                 const int maxParallelFolderSyncClients = 3;
@@ -1223,6 +1228,8 @@ IImapChangeProcessor imapChangeProcessor,
                         {
                             folderDownloadedIds = folderResult.DownloadedMailIds;
                             await _imapChangeProcessor.UpdateFolderLastSyncDateAsync(folder.Id).ConfigureAwait(false);
+                            if (remoteStates.TryGetValue(folder.Id, out var remoteState))
+                                _synchronizedFolderStates[folder.Id] = remoteState;
                         }
 
                         lock (resultLock)
@@ -2018,13 +2025,14 @@ IImapChangeProcessor imapChangeProcessor,
                                string? reason,
                                Exception? exception = null,
                                bool alwaysPublish = false,
-                               bool writeLog = true)
+                               bool writeLog = true,
+                               bool watchesFolders = false)
     {
         var previous = Volatile.Read(ref _idleStatus);
-        var status = new ImapIdleStatus(state, reason, DateTimeOffset.UtcNow);
+        var status = new ImapIdleStatus(state, reason, DateTimeOffset.UtcNow) { WatchesFolders = watchesFolders };
         Volatile.Write(ref _idleStatus, status);
 
-        if (!alwaysPublish && previous.State == state && string.Equals(previous.Reason, reason, StringComparison.Ordinal))
+        if (!alwaysPublish && previous.State == state && previous.WatchesFolders == watchesFolders && string.Equals(previous.Reason, reason, StringComparison.Ordinal))
             return false;
 
         if (writeLog)
@@ -2090,6 +2098,7 @@ IImapChangeProcessor imapChangeProcessor,
 
             IImapClient idleClient = null;
             IMailFolder inboxFolder = null;
+            var folderWatch = new FolderWatch(RequestIdleFolderSynchronization);
             bool shouldReconnect = false;
             bool idleEndedWithDone = false;
             string reconnectReason = "connection lost";
@@ -2135,14 +2144,17 @@ IImapChangeProcessor imapChangeProcessor,
                 inboxFolder.MessageExpunged += IdleInboxChanged;
                 inboxFolder.MessagesVanished += IdleInboxChanged;
 
-                SetIdleStatus(ImapIdleState.Listening,
-                              reconnectAttempt == 0 ? "connected" : $"reconnected after {reconnectAttempt} attempts");
+                var listeningReason = reconnectAttempt == 0 ? "connected" : $"reconnected after {reconnectAttempt} attempts";
 
                 // Reconcile changes that arrived while this listener was disconnected.
                 if (reconnectAttempt > 0) RequestIdleChangeSynchronization();
 
                 while (!cancellationToken.IsCancellationRequested && !IsDisposing && !_idleStopping && idleClient.IsConnected)
                 {
+                    // Read again before every IDLE: the user may have changed which folders synchronize.
+                    var watchesFolders = await WatchFoldersAsync(idleClient, folderWatch, cancellationToken).ConfigureAwait(false);
+                    SetIdleStatus(ImapIdleState.Listening, watchesFolders ? listeningReason + ", other folders watched" : listeningReason, watchesFolders: watchesFolders);
+
                     using var idleDoneTokenSource = new CancellationTokenSource(TimeSpan.FromMinutes(9));
                     var started = DateTime.UtcNow;
                     lock (_idleDoneLock)
@@ -2223,6 +2235,8 @@ IImapChangeProcessor imapChangeProcessor,
                     inboxFolder.MessageExpunged -= IdleInboxChanged;
                     inboxFolder.MessagesVanished -= IdleInboxChanged;
                 }
+                folderWatch.Clear();
+                _watchedFolderIds = null;
                 // The socket is retired without UNSELECT or LOGOUT, except at shutdown, when the pool logs it out.
                 _clientPool.ReleaseIdleClient(isFaulted: shouldReconnect || !idleEndedWithDone);
             }
@@ -2295,12 +2309,19 @@ IImapChangeProcessor imapChangeProcessor,
         return TimeSpan.FromSeconds(backoffSeconds) + TimeSpan.FromMilliseconds(jitterMs);
     }
 
+    private bool HasPendingIdleChange => _idleInboxChangePending || _idleFolderCheckPending || _idleChangedFolderIds.Count > 0;
+
     private void RequestIdleChangeSynchronization()
+    {
+        lock (_idleDebounceLock) _idleInboxChangePending = true;
+        RequestIdleSynchronization();
+    }
+
+    private void RequestIdleSynchronization()
     {
         lock (_idleDebounceLock)
         {
             if (_idleStopping || IsDisposing || _idleLoopCancellationTokenSource == null) return;
-            _idleChangePending = true;
             _idleNotificationTask ??= Task.Run(FlushIdleChangesAsync);
         }
     }
@@ -2312,9 +2333,11 @@ IImapChangeProcessor imapChangeProcessor,
             while (true)
             {
                 TimeSpan delay;
+                bool inboxChanged;
+                MailSynchronizationOptions folderSynchronization;
                 lock (_idleDebounceLock)
                 {
-                    if (!_idleChangePending || _idleStopping || IsDisposing) return;
+                    if (!HasPendingIdleChange || _idleStopping || IsDisposing) return;
                     delay = _idleSyncDebounceWindow - (DateTime.UtcNow - _lastIdleSyncRequestUtc);
                 }
                 if (delay > TimeSpan.Zero)
@@ -2322,14 +2345,21 @@ IImapChangeProcessor imapChangeProcessor,
                 lock (_idleDebounceLock)
                 {
                     if (_idleStopping || IsDisposing) return;
-                    _idleChangePending = false;
+                    inboxChanged = _idleInboxChangePending;
+                    folderSynchronization = TakeIdleFolderSynchronization();
+                    _idleInboxChangePending = false;
                     _lastIdleSyncRequestUtc = DateTime.UtcNow;
                 }
-                Messenger.Send(new NewMailSynchronizationRequested(new MailSynchronizationOptions
+                if (inboxChanged)
                 {
-                    AccountId = Account.Id,
-                    Type = MailSynchronizationType.IMAPIdle
-                }));
+                    Messenger.Send(new NewMailSynchronizationRequested(new MailSynchronizationOptions
+                    {
+                        AccountId = Account.Id,
+                        Type = MailSynchronizationType.IMAPIdle
+                    }));
+                }
+                if (folderSynchronization != null)
+                    Messenger.Send(new NewMailSynchronizationRequested(folderSynchronization));
             }
         }
         catch (OperationCanceledException) { }
@@ -2339,7 +2369,7 @@ IImapChangeProcessor imapChangeProcessor,
             lock (_idleDebounceLock)
             {
                 _idleNotificationTask = null;
-                if (_idleChangePending && !_idleStopping && !IsDisposing)
+                if (HasPendingIdleChange && !_idleStopping && !IsDisposing)
                     _idleNotificationTask = Task.Run(FlushIdleChangesAsync);
             }
         }
@@ -2394,7 +2424,11 @@ IImapChangeProcessor imapChangeProcessor,
                 _idleLoopCancellationTokenSource?.Dispose();
                 _idleLoopCancellationTokenSource = null;
                 _idleLoopTask = null;
-                _idleChangePending = false;
+                lock (_idleDebounceLock)
+                {
+                    _idleInboxChangePending = false;
+                    TakeIdleFolderSynchronization();
+                }
             }
         }
         finally { _idleLifecycle.Release(); }
