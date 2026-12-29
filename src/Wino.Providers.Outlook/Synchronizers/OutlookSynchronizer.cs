@@ -1822,6 +1822,9 @@ IAuthenticator authenticator,
             if (options.Type != MailSynchronizationType.FoldersOnly)
             {
                 var synchronizationFolders = await _outlookChangeProcessor.GetSynchronizationFoldersAsync(options).ConfigureAwait(false);
+                var remoteStates = options.IncludeChangedFolders
+                    ? await AddChangedFoldersAsync(synchronizationFolders, cancellationToken).ConfigureAwait(false)
+                    : [];
 
                 _logger.Information(string.Format("{1} Folders: {0}", string.Join(",", synchronizationFolders.Select(a => a.FolderName)), synchronizationFolders.Count));
 
@@ -1844,6 +1847,8 @@ IAuthenticator authenticator,
                     {
                         var folderDownloadedMessageIds = await SynchronizeFolderAsync(folder, options.RangeBackfillTarget, cancellationToken).ConfigureAwait(false);
                         downloadedMessageIds.AddRange(folderDownloadedMessageIds);
+                        if (remoteStates.TryGetValue(folder.Id, out var remoteState))
+                            _synchronizedFolderStates[folder.Id] = remoteState;
 
                         // Local mail rules would move a shared mailbox's mail into the account's own folders.
                         if (isIncrementalSync && !options.RangeBackfillTarget.HasValue && !folder.IsInSharedMailbox)
