@@ -161,6 +161,16 @@ public sealed class SyncCoordinator : ISyncCoordinator,
         }
     }
 
+    public bool ShouldCheckFolders(Guid accountId)
+    {
+        lock (_gate)
+        {
+            return _coverage.TryGetValue(accountId, out var coverage)
+                && coverage is { IsCovered: true, Kind: LiveCoverageKind.ImapIdle }
+                && !(_idle.TryGetValue(accountId, out var idle) && idle.WatchesFolders);
+        }
+    }
+
     public ValueTask DisposeAsync()
     {
         lock (_gate)

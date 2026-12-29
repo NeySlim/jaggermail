@@ -33,6 +33,12 @@ public class MailSynchronizationOptions
     public bool ExcludeMustHaveFolders { get; set; }
 
     /// <summary>
+    /// Also synchronizes the enabled folders whose state on the server changed since they were last synchronized, such
+    /// as those a server rule files mail into. Providers without a cheap way to tell ignore it.
+    /// </summary>
+    public bool IncludeChangedFolders { get; set; }
+
+    /// <summary>
     /// When doing a linked inbox synchronization, we must ignore reporting completion to the caller for each folder.
     /// This Id will help tracking that. Id is unique, but this one can be the same for all sync requests
     /// inside the same linked inbox sync.
@@ -45,5 +51,5 @@ public class MailSynchronizationOptions
     /// </summary>
     public InitialSynchronizationRange? RangeBackfillTarget { get; set; }
 
-    public override string ToString() => $"Type: {Type}";
+    public override string ToString() => IncludeChangedFolders ? $"Type: {Type}, with changed folders" : $"Type: {Type}";
 }

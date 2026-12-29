@@ -1219,7 +1219,8 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
             return;
 
         // A full pass is due once per InboxSyncsPerFullSync intervals, measured in time so that accounts covered
-        // live (which skip their inbox ticks) still get it. Covered accounts skip everything else.
+        // live (which skip their inbox ticks) still get it. A covered account whose listener watches the Inbox only has
+        // its other folders checked; the rest of the covered accounts skip everything else.
         var now = _timeProvider.GetUtcNow();
         var fullPassDue = _lastFullFolderSyncUtc.TryGetValue(account.Id, out var lastFullPass)
             && now - lastFullPass >= _coordinator.MailSyncInterval * InboxSyncsPerFullSync;
@@ -1228,13 +1229,25 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         {
             // A covered account whose first pass failed would otherwise never start the clock of its full pass.
             _lastFullFolderSyncUtc.TryAdd(account.Id, now);
+            if (_coordinator.ShouldCheckFolders(account.Id))
+            {
+                await _synchronizationManager.SynchronizeMailAsync(new MailSynchronizationOptions
+                {
+                    AccountId = account.Id,
+                    Type = MailSynchronizationType.CustomFolders,
+                    SynchronizationFolderIds = [],
+                    ExcludeMustHaveFolders = true,
+                    IncludeChangedFolders = true
+                }, cancellationToken);
+            }
             return;
         }
 
         var options = new MailSynchronizationOptions
         {
             AccountId = account.Id,
-            Type = fullPassDue ? MailSynchronizationType.FullFolders : MailSynchronizationType.InboxOnly
+            Type = fullPassDue ? MailSynchronizationType.FullFolders : MailSynchronizationType.InboxOnly,
+            IncludeChangedFolders = !fullPassDue
         };
 
         var result = await _synchronizationManager.SynchronizeMailAsync(options, cancellationToken);

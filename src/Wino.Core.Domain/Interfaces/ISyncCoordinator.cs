@@ -23,6 +23,12 @@ public interface ISyncCoordinator : IAsyncDisposable
     /// </summary>
     bool ShouldRunTimerSync(Guid accountId);
 
+    /// <summary>
+    /// True when the timer tick must check the folders beside the Inbox of an account whose live listener watches the
+    /// Inbox only (IMAP IDLE on a server without NOTIFY).
+    /// </summary>
+    bool ShouldCheckFolders(Guid accountId);
+
     /// <summary>The mail loop interval: the user's setting where it is configurable, the default elsewhere. Never shorter than one minute.</summary>
     TimeSpan MailSyncInterval { get; }
 
