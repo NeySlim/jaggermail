@@ -43,6 +43,7 @@ public class SynchronizationManager : ISynchronizationManager, IRecipient<Accoun
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _accountSynchronizationCancellationSources = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _calendarSynchronizationLocks = new();
     private readonly ConcurrentDictionary<Guid, AccountSynchronizationProgress> _mailSynchronizationProgress = new();
+    private readonly ConcurrentDictionary<Guid, MailSyncHealth> _mailSyncHealth = new();
     private readonly ConcurrentDictionary<Guid, AccountSynchronizationProgress> _calendarSynchronizationProgress = new();
     private readonly ConcurrentDictionary<Guid, AccountSynchronizationProgress> _contactSynchronizationProgress = new();
     private readonly ConcurrentDictionary<Guid, AccountSynchronizationProgress> _taskSynchronizationProgress = new();
@@ -308,6 +309,35 @@ public class SynchronizationManager : ISynchronizationManager, IRecipient<Accoun
     /// <returns>Synchronization result</returns>
     public async Task<MailSynchronizationResult> SynchronizeMailAsync(MailSynchronizationOptions options,
                                                                       CancellationToken cancellationToken = default)
+    {
+        var result = await SynchronizeMailCoreAsync(options, cancellationToken).ConfigureAwait(false);
+        RecordMailSyncHealth(options, result);
+        return result;
+    }
+
+    public MailSyncHealth GetMailSyncHealth(Guid accountId)
+        => _mailSyncHealth.TryGetValue(accountId, out var health) ? health : MailSyncHealth.Unknown;
+
+    /// <summary>Only passes that fetch mail count: a rejected action or a failed profile picture says nothing about them.</summary>
+    private void RecordMailSyncHealth(MailSynchronizationOptions options, MailSynchronizationResult result)
+    {
+        if (options.Type is not (MailSynchronizationType.FullFolders or MailSynchronizationType.InboxOnly
+            or MailSynchronizationType.CustomFolders or MailSynchronizationType.IMAPIdle)) return;
+        if (result.CompletedState == SynchronizationCompletedState.Canceled) return;
+
+        var now = DateTimeOffset.UtcNow;
+        var error = result.CompletedState == SynchronizationCompletedState.Failed
+            ? result.AllIssues.FirstOrDefault(issue => !string.IsNullOrWhiteSpace(issue.Message))?.Message ?? result.Exception?.Message
+            : null;
+        var health = _mailSyncHealth.AddOrUpdate(options.AccountId, _ => Next(MailSyncHealth.Unknown), (_, previous) => Next(previous));
+
+        _messenger.Send(new MailSyncHealthChanged(options.AccountId, health));
+
+        MailSyncHealth Next(MailSyncHealth previous)
+            => result.CompletedState == SynchronizationCompletedState.Failed ? previous.Failed(now, error) : previous.Succeeded(now);
+    }
+
+    private async Task<MailSynchronizationResult> SynchronizeMailCoreAsync(MailSynchronizationOptions options, CancellationToken cancellationToken)
     {
         if (options.Type == MailSynchronizationType.ExecuteRequests && HasPendingUndoAction(options.AccountId))
         {
@@ -1938,6 +1968,7 @@ public class SynchronizationManager : ISynchronizationManager, IRecipient<Accoun
             {
                 await DestroySynchronizerAsync(accountId).ConfigureAwait(false);
                 _accountsWithDeferredRequests.TryRemove(accountId, out _);
+                _mailSyncHealth.TryRemove(accountId, out _);
             }
             catch (Exception ex)
             {

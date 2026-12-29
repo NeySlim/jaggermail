@@ -1361,6 +1361,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **What:**
   - A folder that doesn't sync shows "Disabled Folder: This folder is disabled for synchronization."; turn it back on in "Customize folder list" / "Synchronize".
   - "Can't find what you are looking for? Try online search." searches the server.
-- **Where:** The message list, Settings > General > Notifications, and the account's Mail page.
+  - After three failed synchronizations in a row, the account's row in the folder list says "Not synchronizing since …" in place of its address (Linux, iPad and Android; on Linux the tooltip gives the reason). The account page shows the state with "Last synchronized: …", or "New mail arrives live" while the server reports mail as it comes in (Windows, macOS and Linux).
+- **Where:** The message list, the folder list, the account page, Settings > General > Notifications, and the account's Mail page.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailListPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/NotificationSettingsPage.xaml`
+- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailListPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/NotificationSettingsPage.xaml`, `src/Wino.Core.Domain/Models/Synchronization/MailSyncHealth.cs`, `src/Wino.Mail.ViewModels/Data/MailSyncHealthText.cs`

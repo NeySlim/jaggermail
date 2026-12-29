@@ -44,6 +44,11 @@ public interface ISynchronizationManager
     bool IsAccountSynchronizing(Guid accountId);
 
     /// <summary>
+    /// How the account's mail passes went since the app started. Changes are published as <c>MailSyncHealthChanged</c>.
+    /// </summary>
+    MailSyncHealth GetMailSyncHealth(Guid accountId);
+
+    /// <summary>
     /// Gets the latest centralized synchronization progress snapshot for the given account and category.
     /// </summary>
     AccountSynchronizationProgress GetSynchronizationProgress(Guid accountId, SynchronizationProgressCategory category);

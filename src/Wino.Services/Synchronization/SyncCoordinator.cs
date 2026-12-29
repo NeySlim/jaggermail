@@ -161,6 +161,11 @@ public sealed class SyncCoordinator : ISyncCoordinator,
         }
     }
 
+    public bool IsLive(Guid accountId)
+    {
+        lock (_gate) return _coverage.TryGetValue(accountId, out var coverage) && coverage.IsCovered;
+    }
+
     public bool ShouldCheckFolders(Guid accountId)
     {
         lock (_gate)

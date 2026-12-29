@@ -54,6 +54,7 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
     IRecipient<LanguageChanged>,
     IRecipient<AccountLayoutChanged>,
     IRecipient<AccountSynchronizationProgressUpdatedMessage>,
+    IRecipient<MailSyncHealthChanged>,
     IRecipient<NavigateAppPreferencesRequested>,
     IRecipient<AccountFolderConfigurationUpdated>,
     IRecipient<AccountRemovedMessage>,
@@ -265,6 +266,9 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
         }
 
         accountMenuItem.ApplySynchronizationProgress(progress);
+
+        if (accountMenuItem is AccountMenuItem single)
+            single.ApplySynchronizationHealth(_synchronizationManager.GetMailSyncHealth(single.AccountId), PreferencesService.MailTimeFormatPreference);
     }
 
     private async Task LoadAccountsAsync()
@@ -2425,6 +2429,13 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
         });
     }
 
+    public async void Receive(MailSyncHealthChanged message)
+        => await ExecuteUIThread(() =>
+        {
+            if (MenuItems.GetSpecificAccountMenuItem(message.AccountId) is AccountMenuItem accountMenuItem)
+                accountMenuItem.ApplySynchronizationHealth(message.Health, PreferencesService.MailTimeFormatPreference);
+        });
+
     public async void Receive(PreferenceChangedMessage message)
     {
         if (message.PropertyName != nameof(IPreferencesService.MailFolderNavigationStyle) || MenuItems == null)
@@ -2472,6 +2483,7 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
         Messenger.Register<LanguageChanged>(this);
         Messenger.Register<AccountLayoutChanged>(this);
         Messenger.Register<AccountSynchronizationProgressUpdatedMessage>(this);
+        Messenger.Register<MailSyncHealthChanged>(this);
         Messenger.Register<NavigateAppPreferencesRequested>(this);
         Messenger.Register<AccountFolderConfigurationUpdated>(this);
         Messenger.Register<MailSnoozeChanged>(this);
@@ -2495,6 +2507,7 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
         Messenger.Unregister<LanguageChanged>(this);
         Messenger.Unregister<AccountLayoutChanged>(this);
         Messenger.Unregister<AccountSynchronizationProgressUpdatedMessage>(this);
+        Messenger.Unregister<MailSyncHealthChanged>(this);
         Messenger.Unregister<NavigateAppPreferencesRequested>(this);
         Messenger.Unregister<AccountFolderConfigurationUpdated>(this);
         Messenger.Unregister<MailSnoozeChanged>(this);

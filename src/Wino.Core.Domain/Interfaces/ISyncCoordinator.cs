@@ -23,6 +23,9 @@ public interface ISyncCoordinator : IAsyncDisposable
     /// </summary>
     bool ShouldRunTimerSync(Guid accountId);
 
+    /// <summary>True while a live listener reports the account's new mail as it arrives.</summary>
+    bool IsLive(Guid accountId);
+
     /// <summary>
     /// True when the timer tick must check the folders beside the Inbox of an account whose live listener watches the
     /// Inbox only (IMAP IDLE on a server without NOTIFY).

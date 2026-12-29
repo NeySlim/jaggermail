@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
+using Wino.Core.Domain.Extensions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Messaging.Client.Navigation;
 using Wino.Core.Domain.Messaging.UI;
@@ -29,7 +30,7 @@ namespace Wino.Mail.ViewModels.AccountSettings;
 /// The page of one account: who it is, which apps it provides, and the way to its sign-in, troubleshooting and removal.
 /// Every change here applies at once.
 /// </summary>
-public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<AccountUpdatedMessage>
+public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<AccountUpdatedMessage>, IRecipient<MailSyncHealthChanged>
 {
     private static readonly TimeSpan NameSaveDelay = TimeSpan.FromMilliseconds(600);
 
@@ -41,8 +42,12 @@ public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<Acc
     private readonly IWinoLogger _logger;
     private readonly IMailProviderRegistry _providers;
     private readonly AccountAppChangeCoordinator _appChanges;
+    private readonly ISyncCoordinator _syncCoordinator;
+    private readonly IPreferencesService _preferencesService;
+    private readonly IFolderService _folderService;
 
     private bool _isLoading;
+    private DateTimeOffset? _storedLastSynchronizationUtc;
     private CancellationTokenSource? _nameSaveCancellation;
 
     public AccountHubPageViewModel(
@@ -55,7 +60,10 @@ public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<Acc
         INewThemeService themeService,
         IWinoLogger logger,
         IMailProviderRegistry providers,
-        AccountAppChangeCoordinator appChanges) : base(messenger)
+        AccountAppChangeCoordinator appChanges,
+        ISyncCoordinator syncCoordinator,
+        IPreferencesService preferencesService,
+        IFolderService folderService) : base(messenger)
     {
         _dialogService = dialogService;
         _accountService = accountService;
@@ -65,6 +73,9 @@ public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<Acc
         _logger = logger;
         _providers = providers;
         _appChanges = appChanges;
+        _syncCoordinator = syncCoordinator;
+        _preferencesService = preferencesService;
+        _folderService = folderService;
 
         AvailableColors = themeService.GetAvailableAccountColors().Select(hex => new AppColorViewModel(hex)).ToList();
 
@@ -177,11 +188,32 @@ public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<Acc
             ? Translator.AccountHub_SyncNeedsAttention
             : _synchronizationManager.IsAccountSynchronizing(Account.Id)
                 ? Translator.AccountHub_SyncRunning
-                : Translator.AccountHub_SyncUpToDate;
+                : MailHealth.IsFailing
+                    ? Translator.AccountHub_SyncFailing
+                    : Translator.AccountHub_SyncUpToDate;
 
-    public string SyncStatusDetail => Account?.IsLocalOnly == true
-        ? Translator.AccountHub_SyncLocalOnly
-        : Translator.AccountHub_SyncDetail;
+    public string SyncStatusDetail
+    {
+        get
+        {
+            if (Account?.IsLocalOnly == true)
+                return Translator.AccountHub_SyncLocalOnly;
+
+            // The time is that of the mail passes.
+            if (Account is not { IsMailAccessGranted: true })
+                return Translator.AccountHub_SyncDetail;
+
+            var health = MailHealth;
+            if (!NeedsAttention && !health.IsFailing && _syncCoordinator.IsLive(Account.Id))
+                return Translator.AccountHub_SyncLive;
+
+            return (health.LastSuccessUtc ?? _storedLastSynchronizationUtc) is { } last
+                ? MailSyncHealthText.LastSynchronized(last, _preferencesService.MailTimeFormatPreference)
+                : Translator.AccountHub_SyncDetail;
+        }
+    }
+
+    private MailSyncHealth MailHealth => Account == null ? MailSyncHealth.Unknown : _synchronizationManager.GetMailSyncHealth(Account.Id);
 
     /// <summary>Protocol logs exist for the accounts that talk to IMAP, POP3 and SMTP servers.</summary>
     public bool IsTroubleshootingVisible => Account is { IsLocalOnly: false, ServerInformation: not null } && !Traits.ServesModesFromProvider;
@@ -244,11 +276,13 @@ public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<Acc
     {
         base.RegisterRecipients();
         Messenger.Register<AccountUpdatedMessage>(this);
+        Messenger.Register<MailSyncHealthChanged>(this);
     }
 
     protected override void UnregisterRecipients()
     {
         Messenger.Unregister<AccountUpdatedMessage>(this);
+        Messenger.Unregister<MailSyncHealthChanged>(this);
         base.UnregisterRecipients();
     }
 
@@ -260,11 +294,27 @@ public partial class AccountHubPageViewModel : CoreBaseViewModel, IRecipient<Acc
         _ = ExecuteUIThread(() => ApplyAccount(message.Account, refreshIdentity: false));
     }
 
+    public void Receive(MailSyncHealthChanged message)
+    {
+        if (Account?.Id != message.AccountId)
+            return;
+
+        _ = ExecuteUIThread(() =>
+        {
+            OnPropertyChanged(nameof(SyncStatusTitle));
+            OnPropertyChanged(nameof(SyncStatusDetail));
+        });
+    }
+
     private async Task LoadAsync(Guid accountId)
     {
         var account = await _accountService.GetAccountAsync(accountId);
         if (account == null)
             return;
+
+        // Until the first pass of this run ends, the last one of the previous run counts.
+        var inbox = await _folderService.GetSpecialFolderByAccountIdAsync(accountId, SpecialFolderType.Inbox);
+        _storedLastSynchronizationUtc = inbox?.LastSynchronizedDate is { } stored ? new DateTimeOffset(stored.AsStoredUtc()) : null;
 
         await ExecuteUIThread(() => ApplyAccount(account, refreshIdentity: true));
     }

@@ -207,7 +207,7 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 | [Logs and diagnostics](feature-guide.md#logs-and-diagnostics) | Turn on logs and share them with support. | yes | yes | yes | yes | yes | yes |
 | [Per-account protocol logs](feature-guide.md#per-account-protocol-logs) | Points to protocol diagnostics under Accounts. | yes | yes | yes | yes | yes | yes |
 | [Sign-in problems and app passwords](feature-guide.md#sign-in-problems-and-app-passwords) | App passwords, provider setup hints and certificate prompts. | yes | yes | yes | yes | yes | yes |
-| [Sync problems](feature-guide.md#sync-problems) | Disabled folders, disconnected live updates, online search. | yes | yes | yes | yes | yes | yes |
+| [Sync problems](feature-guide.md#sync-problems) | Disabled folders, accounts that stopped synchronizing, disconnected live updates, online search. | yes | yes | yes | yes | yes | yes |
 ## Unconfirmed
 
 The guide does not confirm these cells, or marks them unverified:
