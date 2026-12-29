@@ -1789,7 +1789,7 @@ IImapChangeProcessor imapChangeProcessor,
         folder.IsSystemFolder = isSystemFolder;
         folder.IsSynchronizationEnabled = isSystemFolder;
         folder.IsSticky = isSystemFolder;
-        folder.ShowUnreadCount = isSystemFolder && role != SpecialFolderType.Deleted;
+        folder.ShowUnreadCount = role != SpecialFolderType.Deleted;
     }
 
     private static bool HasFolderRoleMetadata(MailItemFolder folder, SpecialFolderType role)
@@ -1799,7 +1799,7 @@ IImapChangeProcessor imapChangeProcessor,
                folder.IsSystemFolder == isSystemFolder &&
                folder.IsSynchronizationEnabled == isSystemFolder &&
                folder.IsSticky == isSystemFolder &&
-               folder.ShowUnreadCount == (isSystemFolder && role != SpecialFolderType.Deleted);
+               folder.ShowUnreadCount == (role != SpecialFolderType.Deleted);
     }
 
     public override async Task<List<MailCopy>> OnlineSearchAsync(RemoteMailSearchCriteria criteria, List<IMailItemFolder> folders, CancellationToken cancellationToken = default)
