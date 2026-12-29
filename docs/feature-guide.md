@@ -193,6 +193,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ### Mail synchronization
 - **What:** Wino syncs mail on a schedule and when you refresh. IMAP accounts also listen with IDLE, and Exchange accounts with server notifications, so their new mail arrives at once.
   - Settings > Mail > Preferences > "Email sync interval" sets the schedule on Windows, macOS and Linux. On iPhone, iPad and Android the system decides when the app runs, and the intervals are fixed.
+  - Windows, macOS and Linux synchronize at once when the computer wakes up or the network comes back or changes.
   - Android has no Sync button; pull to refresh.
   - Per account, "Mail synchronization period" can be widened later; "Downloading older mail…" shows while it works.
 - **Where:**
@@ -239,7 +240,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 ### Folders to synchronize
 - **What:** "Folders to synchronize" chooses "Only system folders" or "All folders" for an account, and folders the server creates later follow it. Changing it resets the "Synchronize" choices of the account's own folders; containers, shared mailboxes and shared IMAP folders keep theirs.
 - **Where:** Windows and Linux: (account) > Mail > "Folders and organization" > "Folder Configuration", a drop-down. macOS: Settings > (account) > Mail > "Folder Configuration", a pop-up on the "Folders to synchronize" row. iPhone and iPad: Settings > (account) > Mail > "Folders", the "Folders to synchronize" row at the top. Android: (account) > Mail, the "Folders to synchronize" row above "Synchronize"; it opens a choice dialog.
-- **Needs:** Not for POP3, which only downloads the Inbox. Until it is changed, IMAP accounts use "Only system folders" and Outlook, Gmail and Exchange accounts "All folders". Gmail synchronizes changes for the whole mailbox, so on Gmail the choice mainly decides which folders the first download covers. On IMAP, mail that a server rule files into a synchronized folder arrives live when the server supports NOTIFY, otherwise at the next mail interval; refreshing any folder checks the others too.
+- **Needs:** Not for POP3, which only downloads the Inbox. Until it is changed, IMAP accounts use "Only system folders" and Outlook, Gmail and Exchange accounts "All folders". Gmail synchronizes changes for the whole mailbox, so on Gmail the choice mainly decides which folders the first download covers. On IMAP, mail that a server rule files into a synchronized folder arrives live when the server supports NOTIFY, otherwise at the next mail interval; on Outlook it arrives at the next mail interval. Refreshing any folder checks the others too.
 - **Code:** `src/Wino.Core.Domain/Extensions/FolderSynchronizationModeExtensions.cs`, `FolderService.InsertFolderAsync` and `ApplyFolderSynchronizationModeAsync` in `src/Wino.Services/FolderService.cs`, `src/Wino.Mail.ViewModels/AccountSettings/AccountMailSettingsPageViewModel.cs`, `src/Wino.Mail.WinUI/Views/Account/AccountMailSettingsPage.xaml`, `src/Wino.Mail.MacOS/Views/Settings/AccountPages/AccountMailPageViewController.cs`, `src/Wino.Mail.UIKit/Views/Settings/AccountDetailsPageViewController.cs`, `src/Wino.Mail.Android/Views/Settings/Accounts/AccountMailPageFragment.cs`, `src/Wino.Mail.Linux/Views/Settings/Accounts/AccountMailSettingsPage.cs`
 
 ### Virtual folders
@@ -1360,6 +1361,7 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
 - **What:**
   - A folder that doesn't sync shows "Disabled Folder: This folder is disabled for synchronization."; turn it back on in "Customize folder list" / "Synchronize".
   - "Can't find what you are looking for? Try online search." searches the server.
-- **Where:** The message list, Settings > General > Notifications, and the account's Mail page.
+  - After three failed synchronizations in a row, the account's row in the folder list says "Not synchronizing since …" in place of its address (Linux, iPad and Android; on Linux the tooltip gives the reason). The account page shows the state with "Last synchronized: …", or "New mail arrives live" while the server reports mail as it comes in (Windows, macOS and Linux).
+- **Where:** The message list, the folder list, the account page, Settings > General > Notifications, and the account's Mail page.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailListPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/NotificationSettingsPage.xaml`
+- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailListPage.xaml`, `src/Wino.Mail.WinUI/Views/Settings/NotificationSettingsPage.xaml`, `src/Wino.Core.Domain/Models/Synchronization/MailSyncHealth.cs`, `src/Wino.Mail.ViewModels/Data/MailSyncHealthText.cs`

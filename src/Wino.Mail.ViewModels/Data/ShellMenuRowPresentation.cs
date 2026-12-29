@@ -152,7 +152,7 @@ public static class ShellMenuRowPresentation
                 return row with
                 {
                     Title = account.AccountName ?? string.Empty,
-                    Subtitle = account.AccountAddress,
+                    Subtitle = account is AccountMenuItem { SynchronizationFailure.Length: > 0 } failing ? failing.SynchronizationFailure : account.AccountAddress,
                     IsExpanded = account is AccountMenuItem { IsTreeNode: true } treeAccount ? treeAccount.IsExpanded : null,
                     UnreadCount = account.UnreadItemCount,
                     AccountIcon = account.Account is not { } mailAccount

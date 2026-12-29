@@ -1,4 +1,8 @@
 {
+  "AccountHub_SyncFailing": "Synchronisation en échec",
+  "AccountHub_SyncLive": "Nouveau courrier reçu en direct",
+  "MailSync_FailingSinceFormat": "Plus synchronisé depuis {0}",
+  "MailSync_LastSynchronizedFormat": "Dernière synchronisation : {0}",
   "SettingsBackupRestore_Description_Device": "Sauvegardez vos comptes et vos paramètres dans un fichier sur cet appareil, puis restaurez-les.",
   "SettingsBackupRestore_BackupDescription": "Enregistrez vos comptes et paramètres dans un fichier.",
   "SettingsBackupRestore_RestoreDescription": "Restaurez vos comptes et paramètres à partir d'un fichier.",

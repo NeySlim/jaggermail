@@ -747,6 +747,15 @@ internal sealed partial class ShellSidebarView : IDisposable
                     UsesAccountIcon = true,
                     Tooltip = account.AccountAddress
                 };
+                if (account is AccountMenuItem { SynchronizationFailure.Length: > 0 } failing)
+                {
+                    // The row says so in either layout; the reason is in the tooltip.
+                    extras = extras with
+                    {
+                        CompactAccount = false,
+                        Tooltip = string.Join('\n', new[] { account.AccountAddress, failing.SynchronizationFailure, failing.SynchronizationFailureDetail }.Where(line => !string.IsNullOrWhiteSpace(line)))
+                    };
+                }
                 if (item is AccountMenuItem { IsTreeNode: true })
                 {
                     // An expanded tree account shows its selected folder; only a collapsed one that holds it carries the bar.

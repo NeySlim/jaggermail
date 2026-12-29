@@ -110,6 +110,8 @@ public partial class ImapSynchronizer : WinoSynchronizer<ImapRequest, ImapMessag
     private readonly SemaphoreSlim _idleLifecycle = new(1, 1);
     private readonly object _idleDoneLock = new();
     private CancellationTokenSource _idleDoneCancellationTokenSource;
+    // Ends the current connection attempt, IDLE or backoff, and connects again.
+    private CancellationTokenSource _idleConnectionCancellationTokenSource;
     private volatile bool _idleStopping;
     private Task _idleNotificationTask;
     private bool _idleInboxChangePending;
@@ -1997,6 +1999,12 @@ IImapChangeProcessor imapChangeProcessor,
         await SuspendNetworkAccessAsync().ConfigureAwait(false);
     }
 
+    void ILiveChangeListener.Reconnect()
+    {
+        _clientPool.RetireAvailableConnections();
+        lock (_idleDoneLock) _idleConnectionCancellationTokenSource?.Cancel();
+    }
+
     public async Task StartIdleClientAsync()
     {
         // Local accounts with mail off have no server; an IDLE loop would fail to connect and flag the account.
@@ -2080,6 +2088,23 @@ IImapChangeProcessor imapChangeProcessor,
             {
                 _logger.Debug(ex, "Could not record the stopped IMAP IDLE state of {AccountName}.", Account.Name);
             }
+
+            lock (_idleDoneLock)
+            {
+                _idleConnectionCancellationTokenSource?.Dispose();
+                _idleConnectionCancellationTokenSource = null;
+            }
+        }
+    }
+
+    /// <summary>The token of one connection and the backoff after it, which <c>Reconnect</c> ends without ending the loop.</summary>
+    private CancellationToken BeginIdleConnection(CancellationToken cancellationToken)
+    {
+        lock (_idleDoneLock)
+        {
+            _idleConnectionCancellationTokenSource?.Dispose();
+            _idleConnectionCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            return _idleConnectionCancellationTokenSource.Token;
         }
     }
 
@@ -2089,6 +2114,8 @@ IImapChangeProcessor imapChangeProcessor,
 
         while (!cancellationToken.IsCancellationRequested && !IsDisposing && !_idleStopping)
         {
+            var connectionToken = BeginIdleConnection(cancellationToken);
+
             // Resumed by SynchronizerFactory once the attention is cleared.
             if (Account.IsNetworkAccessBlocked())
             {
@@ -2106,7 +2133,7 @@ IImapChangeProcessor imapChangeProcessor,
 
             try
             {
-                idleClient = await _clientPool.GetIdleClientAsync(cancellationToken).ConfigureAwait(false);
+                idleClient = await _clientPool.GetIdleClientAsync(connectionToken).ConfigureAwait(false);
 
                 if (idleClient == null)
                 {
@@ -2136,7 +2163,7 @@ IImapChangeProcessor imapChangeProcessor,
 
                 inboxFolder = idleClient.Inbox;
 
-                await inboxFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
+                await inboxFolder.OpenAsync(FolderAccess.ReadOnly, connectionToken).ConfigureAwait(false);
 
                 _lastIdleInboxCount = inboxFolder.Count;
                 inboxFolder.CountChanged += IdleInboxCountChanged;
@@ -2152,7 +2179,7 @@ IImapChangeProcessor imapChangeProcessor,
                 while (!cancellationToken.IsCancellationRequested && !IsDisposing && !_idleStopping && idleClient.IsConnected)
                 {
                     // Read again before every IDLE: the user may have changed which folders synchronize.
-                    var watchesFolders = await WatchFoldersAsync(idleClient, folderWatch, cancellationToken).ConfigureAwait(false);
+                    var watchesFolders = await WatchFoldersAsync(idleClient, folderWatch, connectionToken).ConfigureAwait(false);
                     SetIdleStatus(ImapIdleState.Listening, watchesFolders ? listeningReason + ", other folders watched" : listeningReason, watchesFolders: watchesFolders);
 
                     using var idleDoneTokenSource = new CancellationTokenSource(TimeSpan.FromMinutes(9));
@@ -2166,7 +2193,7 @@ IImapChangeProcessor imapChangeProcessor,
                     {
                         try
                         {
-                            await idleClient.IdleAsync(idleDoneTokenSource.Token, cancellationToken).ConfigureAwait(false);
+                            await idleClient.IdleAsync(idleDoneTokenSource.Token, connectionToken).ConfigureAwait(false);
                         }
                         catch (ImapCommandException ex)
                         {
@@ -2247,6 +2274,13 @@ IImapChangeProcessor imapChangeProcessor,
                 break;
             }
 
+            if (connectionToken.IsCancellationRequested)
+            {
+                reconnectReason = "connection replaced";
+                reconnectException = null;
+                reconnectAttempt = 0;
+            }
+
             reconnectAttempt++;
             var reconnectDelay = GetIdleReconnectDelay(reconnectAttempt);
 
@@ -2264,7 +2298,12 @@ IImapChangeProcessor imapChangeProcessor,
 
             try
             {
-                await Task.Delay(reconnectDelay, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(reconnectDelay, connectionToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Reconnect was asked for: no backoff.
+                reconnectAttempt = 1;
             }
             catch (OperationCanceledException)
             {

@@ -10,6 +10,7 @@ using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Folders;
 using Wino.Core.Domain.Models.Synchronization;
 using Wino.Core.Domain.Models.Navigation;
+using Wino.Mail.ViewModels.Data;
 using Wino.Mail.ViewModels.MenuItems.Contracts;
 
 namespace Wino.Mail.ViewModels.MenuItems;
@@ -42,6 +43,14 @@ public partial class AccountMenuItem : MenuItemBase<MailAccount, MenuItemBase<IM
     /// </summary>
     [ObservableProperty]
     public partial string SynchronizationStatus { get; set; } = string.Empty;
+
+    /// <summary>Since when automatic synchronization fails, or empty while it works.</summary>
+    [ObservableProperty]
+    public partial string SynchronizationFailure { get; set; } = string.Empty;
+
+    /// <summary>The last error behind <see cref="SynchronizationFailure"/>.</summary>
+    [ObservableProperty]
+    public partial string SynchronizationFailureDetail { get; set; } = string.Empty;
 
     /// <summary>Whether the Mail pane shows every account as a tree, with this account's folders in <see cref="TreeItems"/>.</summary>
     [ObservableProperty]
@@ -131,6 +140,12 @@ public partial class AccountMenuItem : MenuItemBase<MailAccount, MenuItemBase<IM
         TotalItemsToSync = progress.TotalUnits;
         RemainingItemsToSync = progress.RemainingUnits;
         SynchronizationStatus = progress.Status ?? string.Empty;
+    }
+
+    public void ApplySynchronizationHealth(MailSyncHealth health, TimeFormatPreference timeFormat)
+    {
+        SynchronizationFailureDetail = health.IsFailing ? health.LastError ?? string.Empty : string.Empty;
+        SynchronizationFailure = MailSyncHealthText.Failure(health, timeFormat);
     }
 
     public void UpdateAccount(MailAccount account)
