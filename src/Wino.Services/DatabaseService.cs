@@ -494,6 +494,20 @@ WHERE ImapUid > 0 AND COALESCE(ImapUidValidity, 0) = 0
                 .ConfigureAwait(false);
         }
 
+        if (!mailCopyColumns.Any(c => c.Name == nameof(MailCopy.IsForwarded)))
+        {
+            await Connection
+                .ExecuteAsync($"ALTER TABLE {nameof(MailCopy)} ADD COLUMN {nameof(MailCopy.IsForwarded)} INTEGER NOT NULL DEFAULT 0")
+                .ConfigureAwait(false);
+        }
+
+        if (!mailCopyColumns.Any(c => c.Name == nameof(MailCopy.ForwardReferenceUniqueId)))
+        {
+            await Connection
+                .ExecuteAsync($"ALTER TABLE {nameof(MailCopy)} ADD COLUMN {nameof(MailCopy.ForwardReferenceUniqueId)} TEXT NULL")
+                .ConfigureAwait(false);
+        }
+
         var mailItemFolderColumns = await Connection.GetTableInfoAsync(nameof(MailItemFolder)).ConfigureAwait(false);
 
         // Nullable on purpose: a null keeps following the account's notification scope, so every folder

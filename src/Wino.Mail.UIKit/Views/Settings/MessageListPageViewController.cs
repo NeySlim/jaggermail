@@ -157,6 +157,8 @@ public sealed class MessageListPageViewController(MessageListPageViewModel viewM
             AccessibleDateText = content.AccessibleDateText,
             IsUnread = content.IsUnread,
             IsFlagged = content.IsFlagged,
+            IsAnswered = content.IsAnswered,
+            IsForwarded = content.IsForwarded,
             IsPinned = content.IsPinned,
             IsDraft = content.IsDraft,
             IsBusy = content.IsBusy,

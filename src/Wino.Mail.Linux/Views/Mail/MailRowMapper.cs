@@ -37,6 +37,8 @@ internal static class MailRowMapper
                     : row.SourceItem is MailItemViewModel { OutsideViewedFolderName.Length: > 0 } outside ? outside.OutsideViewedFolderName : string.Empty,
             IsUnread = content.IsUnread,
             IsFlagged = content.IsFlagged,
+            IsAnswered = content.IsAnswered,
+            IsForwarded = content.IsForwarded,
             IsPinned = content.IsPinned,
             IsDraft = content.IsDraft,
             IsServerScheduledSend = content.IsServerScheduledSend,

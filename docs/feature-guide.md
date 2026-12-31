@@ -271,9 +271,10 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - Resize the list (Windows: "Resize message list").
   - Open the date jump list (Windows).
   - See where a message of an expanded conversation lives: a message from another folder (Sent, Archive, Deleted) shows that folder's name next to its time (all platforms).
+  - See the state of a conversation at a glance: a conversation you answered, where your newest reply is newer than the other party's newest mail, shows a reply badge, and a message you forwarded from this device shows a forward badge. The forward badge stays on the device. With threading off, rows show their own forward badge and no answered badge. Windows shows the forward badge; its answered badge is not implemented yet.
 - **Where:** All platforms: Mail.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailListPage.xaml`, `src/Wino.Mail.ViewModels/MailListPageViewModel.cs`
+- **Code:** `src/Wino.Mail.WinUI/Views/Mail/MailListPage.xaml`, `src/Wino.Mail.ViewModels/MailListPageViewModel.cs`, `src/Wino.Mail.ViewModels/Collections/MailRowPresentation.cs`
 
 ### Message list settings
 - **What:** These are all on the Message List page:

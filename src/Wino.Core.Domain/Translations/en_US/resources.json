@@ -1100,6 +1100,8 @@
   "MailIgnore_InfoTitle": "Conversation ignored",
   "MailIgnore_InfoMessage": "New replies are archived and marked as read.",
   "MailIgnore_RowTooltip": "Ignored conversation",
+  "MailRow_Answered": "Answered",
+  "MailRow_Forwarded": "Forwarded",
   "MailOperation_LightEditor": "Light",
   "MailOperation_MarkAsJunk": "Mark as junk",
   "MailOperation_MarkAsRead": "Mark as read",

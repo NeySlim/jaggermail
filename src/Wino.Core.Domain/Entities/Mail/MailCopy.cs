@@ -118,6 +118,12 @@ public class MailCopy
     public bool IsFlagged { get; set; }
 
     /// <summary>
+    /// Whether this mail was forwarded from this device. Set when a forward of it is sent; like
+    /// <see cref="IsPinned"/> it stays on the device and never reaches the server.
+    /// </summary>
+    public bool IsForwarded { get; set; }
+
+    /// <summary>
     /// Whether this mail should stay pinned to the top locally.
     /// </summary>
     public bool IsPinned { get; set; }
@@ -150,6 +156,12 @@ public class MailCopy
     public DateTime? LastDraftSyncAttemptUtc { get; set; }
 
     public string LastDraftSyncError { get; set; }
+
+    /// <summary>
+    /// Unique id of the mail a forward draft forwards. Kept on the draft so the forwarded mail can
+    /// carry <see cref="IsForwarded"/> once the send is confirmed; the draft is gone by then.
+    /// </summary>
+    public Guid? ForwardReferenceUniqueId { get; set; }
 
     /// <summary>
     /// Whether this mail is only created locally.

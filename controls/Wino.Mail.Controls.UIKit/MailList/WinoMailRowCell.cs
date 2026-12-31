@@ -44,6 +44,8 @@ public class WinoMailRowCell : UITableViewCell
     private readonly WinoIconView _flagGlyph;
     private readonly WinoIconView _snoozeGlyph;
     private readonly WinoIconView _ignoredGlyph;
+    private readonly WinoIconView _answeredGlyph;
+    private readonly WinoIconView _forwardedGlyph;
     private readonly UIActivityIndicatorView _busy;
     private readonly UIStackView _line2;
     private readonly UIButton _chevron;
@@ -150,6 +152,8 @@ public class WinoMailRowCell : UITableViewCell
         _flagGlyph = new WinoIconView(WinoIconGlyph.Flag, WinoMailRowPhoneMetrics.IndicatorSize, WinoStyle.Hex(0xE74C3C)) { Hidden = true };
         _snoozeGlyph = new WinoIconView(WinoIconGlyph.Clock, WinoMailRowPhoneMetrics.IndicatorSize, WinoStyle.SecondaryText) { Hidden = true };
         _ignoredGlyph = new WinoIconView(WinoIconGlyph.Ignore, WinoMailRowPhoneMetrics.IndicatorSize, WinoStyle.SecondaryText) { Hidden = true };
+        _answeredGlyph = new WinoIconView(WinoIconGlyph.Reply, WinoMailRowPhoneMetrics.IndicatorSize, WinoStyle.SecondaryText) { Hidden = true };
+        _forwardedGlyph = new WinoIconView(WinoIconGlyph.Forward, WinoMailRowPhoneMetrics.IndicatorSize, WinoStyle.SecondaryText) { Hidden = true };
         _busy = new UIActivityIndicatorView(UIActivityIndicatorViewStyle.Medium) { HidesWhenStopped = true, TranslatesAutoresizingMaskIntoConstraints = false };
         _busy.Transform = CGAffineTransform.MakeScale(0.6f, 0.6f);
         WinoLayout.Size(_busy, 12, 12);
@@ -175,7 +179,7 @@ public class WinoMailRowCell : UITableViewCell
         _chevron.OnPrimaryAction(this, static cell => cell.ThreadToggleRequested?.Invoke(cell, EventArgs.Empty));
         _subject = WinoStyle.Label(string.Empty, WinoMailRowMeasure.Font(WinoMailRowPhoneMetrics.SubjectPointSize));
         WinoLayout.Priorities(_subject, UILayoutConstraintAxis.Horizontal, 1, 200);
-        _indicators = WinoLayout.HStack(4, _compactTiles, _busy, _pinGlyph, _snoozeGlyph, _ignoredGlyph, _attachmentGlyph, _flagGlyph, _unreadDot);
+        _indicators = WinoLayout.HStack(4, _compactTiles, _busy, _pinGlyph, _snoozeGlyph, _ignoredGlyph, _answeredGlyph, _forwardedGlyph, _attachmentGlyph, _flagGlyph, _unreadDot);
         _indicators.Alignment = UIStackViewAlignment.Center;
         WinoLayout.Priorities(_indicators, UILayoutConstraintAxis.Horizontal, 1000, 1000);
         _line2 = WinoLayout.HStack(4, _chevron, _subject, _indicators);
@@ -455,6 +459,8 @@ public class WinoMailRowCell : UITableViewCell
         _flagGlyph.PointSize = WinoStyle.ScaledIcon(WinoMailRowPhoneMetrics.IndicatorSize, TraitCollection);
         _snoozeGlyph.PointSize = WinoStyle.ScaledIcon(WinoMailRowPhoneMetrics.IndicatorSize, TraitCollection);
         _ignoredGlyph.PointSize = WinoStyle.ScaledIcon(WinoMailRowPhoneMetrics.IndicatorSize, TraitCollection);
+        _answeredGlyph.PointSize = WinoStyle.ScaledIcon(WinoMailRowPhoneMetrics.IndicatorSize, TraitCollection);
+        _forwardedGlyph.PointSize = WinoStyle.ScaledIcon(WinoMailRowPhoneMetrics.IndicatorSize, TraitCollection);
         _avatar.Image = model.Picture;
         _avatar.SetIdentity(string.IsNullOrWhiteSpace(model.Sender) ? model.SenderAddress : model.Sender,
             string.IsNullOrWhiteSpace(model.SenderAddress) ? model.Sender : model.SenderAddress);
@@ -472,6 +478,8 @@ public class WinoMailRowCell : UITableViewCell
         _flagGlyph.Hidden = !model.IsFlagged;
         _snoozeGlyph.Hidden = string.IsNullOrEmpty(model.SnoozeText);
         _ignoredGlyph.Hidden = string.IsNullOrEmpty(model.IgnoredText);
+        _answeredGlyph.Hidden = !model.IsAnswered;
+        _forwardedGlyph.Hidden = !model.IsForwarded;
         if (model.IsBusy) _busy.StartAnimating();
         else _busy.StopAnimating();
 

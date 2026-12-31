@@ -31,6 +31,12 @@ public sealed record WinoMailRowModel
     public string AccessibleDateText { get; init; } = string.Empty;
     public bool IsUnread { get; init; }
     public bool IsFlagged { get; init; }
+
+    /// <summary>The conversation is answered: the user's newest reply is newer than the other party's newest mail. Thread rows only.</summary>
+    public bool IsAnswered { get; init; }
+
+    /// <summary>A message of the row was forwarded from this device.</summary>
+    public bool IsForwarded { get; init; }
     public bool IsPinned { get; init; }
     public bool IsDraft { get; init; }
     /// <summary>The server holds the message until its send time; the row shows <see cref="ScheduledLabel"/> before the sender.</summary>

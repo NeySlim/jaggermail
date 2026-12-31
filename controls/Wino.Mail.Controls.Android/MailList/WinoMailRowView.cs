@@ -85,6 +85,10 @@ public class WinoMailRowView : FrameLayout
         p.Ignored.GlyphSize = 14;
         p.Snoozed.Icon = WinoIconGlyph.Clock;
         p.Snoozed.GlyphSize = 14;
+        p.Answered.Icon = WinoIconGlyph.Reply;
+        p.Answered.GlyphSize = 14;
+        p.Forwarded.Icon = WinoIconGlyph.Forward;
+        p.Forwarded.GlyphSize = 14;
         p.Attachment.Icon = WinoIconGlyph.Attachment;
         p.Attachment.GlyphSize = 14;
         p.Flag.Icon = WinoIconGlyph.Flag;
@@ -138,6 +142,8 @@ public class WinoMailRowView : FrameLayout
         public readonly WinoIconView Pin = root.Require<WinoIconView>(Resource.Id.wino_row_pin);
         public readonly WinoIconView Ignored = root.Require<WinoIconView>(Resource.Id.wino_row_ignored);
         public readonly WinoIconView Snoozed = root.Require<WinoIconView>(Resource.Id.wino_row_snoozed);
+        public readonly WinoIconView Answered = root.Require<WinoIconView>(Resource.Id.wino_row_answered);
+        public readonly WinoIconView Forwarded = root.Require<WinoIconView>(Resource.Id.wino_row_forwarded);
         public readonly WinoIconView Attachment = root.Require<WinoIconView>(Resource.Id.wino_row_attachment);
         public readonly WinoIconView Flag = root.Require<WinoIconView>(Resource.Id.wino_row_flag);
         public readonly WinoIconView Busy = root.Require<WinoIconView>(Resource.Id.wino_row_busy);
@@ -252,6 +258,8 @@ public class WinoMailRowView : FrameLayout
         Show(p.Pin, old?.IsPinned, model.IsPinned);
         Show(p.Ignored, old?.IsIgnored, model.IsIgnored);
         Show(p.Snoozed, old?.IsSnoozed, model.IsSnoozed);
+        Show(p.Answered, old?.IsAnswered, model.IsAnswered);
+        Show(p.Forwarded, old?.IsForwarded, model.IsForwarded);
         Show(p.Attachment, old?.HasAttachments, model.HasAttachments);
         Show(p.Flag, old?.IsFlagged, model.IsFlagged);
         Show(p.Busy, old?.IsBusy, model.IsBusy);

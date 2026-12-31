@@ -19,6 +19,12 @@ public sealed record WinoMailRowModel
     public string ConversationFolderText { get; init; } = string.Empty;
     public bool IsUnread { get; init; }
     public bool IsFlagged { get; init; }
+
+    /// <summary>The conversation is answered: the user's newest reply is newer than the other party's newest mail. Thread rows only.</summary>
+    public bool IsAnswered { get; init; }
+
+    /// <summary>A message of the row was forwarded from this device.</summary>
+    public bool IsForwarded { get; init; }
     public bool IsPinned { get; init; }
     public bool IsDraft { get; init; }
 

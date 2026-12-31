@@ -33,6 +33,7 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CreationDate))]
     [NotifyPropertyChangedFor(nameof(IsFlagged))]
+    [NotifyPropertyChangedFor(nameof(IsForwarded))]
     [NotifyPropertyChangedFor(nameof(IsPinned))]
     [NotifyPropertyChangedFor(nameof(FromName))]
     [NotifyPropertyChangedFor(nameof(IsFocused))]
@@ -261,6 +262,12 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
     {
         get => MailCopy.IsFlagged;
         set => SetProperty(MailCopy.IsFlagged, value, MailCopy, (u, n) => u.IsFlagged = n);
+    }
+
+    public bool IsForwarded
+    {
+        get => MailCopy.IsForwarded;
+        set => SetProperty(MailCopy.IsForwarded, value, MailCopy, (u, n) => u.IsForwarded = n);
     }
 
     public bool IsPinned
@@ -654,6 +661,7 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
             changedFlags |= SetIfChanged(MailCopy.Importance, source.Importance, value => MailCopy.Importance = value, MailCopyChangeFlags.Importance);
             changedFlags |= SetIfChanged(MailCopy.IsRead, source.IsRead, value => MailCopy.IsRead = value, MailCopyChangeFlags.IsRead);
             changedFlags |= SetIfChanged(MailCopy.IsFlagged, source.IsFlagged, value => MailCopy.IsFlagged = value, MailCopyChangeFlags.IsFlagged);
+            changedFlags |= SetIfChanged(MailCopy.IsForwarded, source.IsForwarded, value => MailCopy.IsForwarded = value, MailCopyChangeFlags.IsForwarded);
             changedFlags |= SetIfChanged(MailCopy.IsPinned, source.IsPinned, value => MailCopy.IsPinned = value, MailCopyChangeFlags.IsPinned);
             changedFlags |= SetIfChanged(MailCopy.IsFocused, source.IsFocused, value => MailCopy.IsFocused = value, MailCopyChangeFlags.IsFocused);
             changedFlags |= SetIfChanged(MailCopy.FileId, source.FileId, value => MailCopy.FileId = value, MailCopyChangeFlags.FileId);
@@ -760,6 +768,9 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
 
         if ((changedFlags & MailCopyChangeFlags.IsFlagged) != 0)
             Queue(nameof(IsFlagged));
+
+        if ((changedFlags & MailCopyChangeFlags.IsForwarded) != 0)
+            Queue(nameof(IsForwarded));
 
         if ((changedFlags & MailCopyChangeFlags.IsPinned) != 0)
             Queue(nameof(IsPinned));

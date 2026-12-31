@@ -27,6 +27,8 @@ public sealed class WinoMailRow : IDisposable
     private readonly Gtk.Label _pin;
     private readonly Gtk.Label _ignored;
     private readonly Gtk.Label _snoozed;
+    private readonly Gtk.Label _answered;
+    private readonly Gtk.Label _forwarded;
     private readonly Gtk.Label _attachment;
     private readonly Gtk.Label _flag;
     private readonly Adw.Spinner _busy;
@@ -104,6 +106,10 @@ public sealed class WinoMailRow : IDisposable
         WinoA11y.LabelWithTooltip(_ignored, Translator.MailIgnore_RowTooltip);
         _snoozed = Glyph(WinoIconGlyph.Clock, 14, "dim-label");
         _snoozed.SetCanTarget(true);
+        _answered = Glyph(WinoIconGlyph.Reply, 14, "dim-label");
+        _answered.SetTooltipText(Translator.MailRow_Answered);
+        _forwarded = Glyph(WinoIconGlyph.Forward, 14, "dim-label");
+        _forwarded.SetTooltipText(Translator.MailRow_Forwarded);
         _attachment = Glyph(WinoIconGlyph.Attachment, 14, WinoCssClass.MailAttachment);
         _flag = Glyph(WinoIconGlyph.Flag, 14, WinoCssClass.MailFlag);
         _busy = Adw.Spinner.New();
@@ -117,6 +123,8 @@ public sealed class WinoMailRow : IDisposable
         indicators.Append(_pin);
         indicators.Append(_ignored);
         indicators.Append(_snoozed);
+        indicators.Append(_answered);
+        indicators.Append(_forwarded);
         indicators.Append(_attachment);
         indicators.Append(_flag);
         indicators.Append(_busy);
@@ -292,6 +300,8 @@ public sealed class WinoMailRow : IDisposable
             _snoozed.SetVisible(model.SnoozeText.Length > 0);
             if (model.SnoozeText.Length > 0) WinoA11y.LabelWithTooltip(_snoozed, model.SnoozeText);
         }
+        if (all || previous.IsAnswered != model.IsAnswered) _answered.SetVisible(model.IsAnswered);
+        if (all || previous.IsForwarded != model.IsForwarded) _forwarded.SetVisible(model.IsForwarded);
         if (all || previous.HasAttachments != model.HasAttachments) _attachment.SetVisible(model.HasAttachments);
         if (all || previous.IsFlagged != model.IsFlagged) _flag.SetVisible(model.IsFlagged);
         if (all || previous.IsBusy != model.IsBusy) _busy.SetVisible(model.IsBusy);
