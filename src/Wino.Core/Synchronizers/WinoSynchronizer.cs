@@ -589,6 +589,7 @@ public abstract class WinoSynchronizer<TBaseRequest, TMessageType, TCalendarEven
                     LogTracedRequests("provider-batch-completed", requestCopies);
                     ReportScheduledSendAttempts(requestCopies, null);
                     ReportSendAttempts(requestCopies, null);
+                    ReportForwardedReferences(requestCopies);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -960,6 +961,19 @@ public abstract class WinoSynchronizer<TBaseRequest, TMessageType, TCalendarEven
         {
             if (request.Item is { } mail)
                 Messenger.Send(new MailSendAttempted(mail.UniqueId, Account.Id, exception == null && request.IsUiChangeApplied));
+        }
+    }
+
+    // Only on the completed-batch path: a send whose bundle failed was reverted, so IsUiChangeApplied
+    // separates the sends that ran from the ones a handled failure rolled back.
+    private void ReportForwardedReferences(IEnumerable<IRequestBase> requests)
+    {
+        foreach (var request in requests.OfType<SendDraftRequest>())
+        {
+            if (!request.IsUiChangeApplied) continue;
+            if (request.Item?.ForwardReferenceUniqueId is not { } referenceUniqueId) continue;
+
+            Messenger.Send(new MailForwardSent(referenceUniqueId, Account.Id));
         }
     }
 

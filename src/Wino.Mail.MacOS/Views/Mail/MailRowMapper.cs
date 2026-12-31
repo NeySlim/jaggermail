@@ -64,6 +64,8 @@ internal static class MailRowMapper
             AccessibleDateText = content.AccessibleDateText,
             IsUnread = content.IsUnread,
             IsFlagged = content.IsFlagged,
+            IsAnswered = content.IsAnswered,
+            IsForwarded = content.IsForwarded,
             IsPinned = content.IsPinned,
             IsDraft = content.IsDraft,
             IsServerScheduledSend = content.IsServerScheduledSend,

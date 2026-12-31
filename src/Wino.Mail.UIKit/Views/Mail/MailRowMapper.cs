@@ -60,6 +60,8 @@ public static class MailRowMapper
             ConversationFolderText = content.ConversationFolderText,
             IsUnread = content.IsUnread,
             IsFlagged = content.IsFlagged,
+            IsAnswered = content.IsAnswered,
+            IsForwarded = content.IsForwarded,
             IsPinned = content.IsPinned,
             IsDraft = content.IsDraft,
             IsServerScheduledSend = content.IsServerScheduledSend,

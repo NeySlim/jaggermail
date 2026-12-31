@@ -28,6 +28,7 @@ using Wino.Core.Domain.Presentation;
 using Wino.Core.Domain.Models.MailItem;
 using Wino.Mail.Contracts.Intelligence;
 using Wino.Services.Extensions;
+using Wino.Core.Domain.Messaging.Server;
 using Wino.Core.Domain.Messaging.UI;
 using Wino.Services.Interfaces;
 using Wino.Services.Models.MailItem;
@@ -99,6 +100,9 @@ public partial class MailService : BaseDatabaseService, IMailService
         _mailCategoryService = mailCategoryService;
         _intelligenceAccess = intelligenceAccess;
         _localIntelligenceStore = localIntelligenceStore;
+
+        // Registered at construction so a send confirmed before the first list opens is still marked.
+        messenger.Register<MailService, MailForwardSent>(this, static (service, message) => service.Receive(message));
     }
 
     private bool StoresMessageInSeveralFolders(MailAccount account)
@@ -164,6 +168,12 @@ public partial class MailService : BaseDatabaseService, IMailService
                 copy.ThreadId = MailHeaderExtensions.SplitMessageIds(copy.References).FirstOrDefault() ?? copy.InReplyTo;
         }
 
+        if (draftCreationOptions.Reason == DraftCreationReason.Forward &&
+            draftCreationOptions.ReferencedMessage?.MailCopy is { } forwardReference)
+        {
+            copy.ForwardReferenceUniqueId = forwardReference.UniqueId;
+        }
+
         var isMimeSaved = await _mimeFileService
             .SaveMimeMessageAsync(copy.FileId, createdDraftMimeMessage, composerAccount.Id)
             .ConfigureAwait(false);
@@ -184,6 +194,35 @@ public partial class MailService : BaseDatabaseService, IMailService
         ReportUIChange(new DraftCreated(copy, composerAccount));
 
         return (copy, createdDraftMimeMessage.GetBase64MimeMessage());
+    }
+
+    private void Receive(MailForwardSent message) => _ = MarkForwardedAsync(message);
+
+    private async Task MarkForwardedAsync(MailForwardSent message)
+    {
+        try
+        {
+            var updated = await Connection.ExecuteAsync(
+                "UPDATE MailCopy SET IsForwarded = 1 WHERE UniqueId = ? AND FolderId IN (SELECT Id FROM MailItemFolder WHERE MailAccountId = ?)",
+                message.ForwardedMailUniqueId, message.AccountId).ConfigureAwait(false);
+
+            if (updated == 0)
+                return;
+
+            var forwarded = await Connection.FindWithQueryAsync<MailCopy>(
+                "SELECT MailCopy.* FROM MailCopy INNER JOIN MailItemFolder ON MailCopy.FolderId = MailItemFolder.Id WHERE MailCopy.UniqueId = ? AND MailItemFolder.MailAccountId = ?",
+                message.ForwardedMailUniqueId, message.AccountId).ConfigureAwait(false);
+
+            if (forwarded == null)
+                return;
+
+            ReportUIChange(new MailUpdatedMessage(forwarded, EntityUpdateSource.Server, MailCopyChangeFlags.IsForwarded));
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(ex, "Failed to mark mail {MailUniqueId} as forwarded for account {AccountId}.",
+                message.ForwardedMailUniqueId, message.AccountId);
+        }
     }
 
     public async Task<List<MailCopy>> GetMailsByFolderIdAsync(Guid folderId)

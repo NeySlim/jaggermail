@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Models.MailItem;
 using global::Wino.Mail.Controls.MailListView;
+using Wino.Mail.ViewModels.Collections;
 using Wino.Mail.ViewModels.Data;
 using Wino.Mail.WinUI.Helpers;
 using WinRT;
@@ -70,6 +71,8 @@ public sealed partial class ThreadedMailListView : WinoMailListView
             mails.Any(item => !item.IsRead) ? Translator.Accessibility_MailItemReadState_Unread : Translator.Accessibility_MailItemReadState_Read
         };
         if (mails.Any(item => item.IsFlagged)) details.Add(Translator.Accessibility_MailItemFlagged);
+        if (MailRowPresentation.IsAnsweredConversation(mails)) details.Add(Translator.MailRow_Answered);
+        if (mails.Any(item => item.IsForwarded)) details.Add(Translator.MailRow_Forwarded);
         if (mails.Any(item => item.HasAttachments)) details.Add(Translator.Accessibility_MailItemHasAttachments);
         if ((mails.FirstOrDefault(static item => item.IsSnoozed) ?? mails.FirstOrDefault(static item => item.HasTimeIndicator)) is { } timed)
             details.Add(timed.SnoozeIndicatorText);

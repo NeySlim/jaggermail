@@ -15,7 +15,7 @@ namespace Wino.Mail.ViewModels.Collections;
 
 /// <summary>
 /// The text and state a native mail row shows, before any platform colour or image is attached.
-/// Thread heads aggregate their leaves (unread, flagged, attachments).
+/// Thread heads aggregate their leaves (unread, flagged, answered, forwarded, attachments).
 /// </summary>
 public sealed record MailRowContent(
     WinoMailRowKind Kind,
@@ -39,7 +39,9 @@ public sealed record MailRowContent(
     string AccessibilityText,
     string SnoozeText = "",
     string ConversationFolderText = "",
-    bool IsServerScheduledSend = false);
+    bool IsServerScheduledSend = false,
+    bool IsAnswered = false,
+    bool IsForwarded = false);
 
 /// <summary>
 /// Shared presentation rules for native mail lists and readers: thread aggregation, sender and subject
@@ -116,6 +118,36 @@ public static class MailRowPresentation
                string.Equals(mail.FromAddress.Trim(), accountAddress.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// True when the user answered the conversation and nothing newer waits for an answer: the user's
+    /// newest mail is newer than the other party's newest mail. A conversation the user started alone
+    /// has no answer, and a single mail has no conversation, so both stay false.
+    /// </summary>
+    public static bool IsAnsweredConversation(IEnumerable<MailItemViewModel> leaves)
+    {
+        ArgumentNullException.ThrowIfNull(leaves);
+
+        MailItemViewModel? newestOwn = null;
+        MailItemViewModel? newestOther = null;
+
+        foreach (var leaf in leaves)
+        {
+            if (leaf?.MailCopy == null) continue;
+
+            if (IsOwnMail(leaf.MailCopy))
+            {
+                if (newestOwn == null || leaf.MailCopy.CreationDate > newestOwn.MailCopy.CreationDate) newestOwn = leaf;
+            }
+            else if (newestOther == null || leaf.MailCopy.CreationDate > newestOther.MailCopy.CreationDate)
+            {
+                newestOther = leaf;
+            }
+        }
+
+        return newestOwn != null && newestOther != null &&
+               newestOwn.MailCopy.CreationDate > newestOther.MailCopy.CreationDate;
+    }
+
     /// <summary>True when a detailed row needs the extra tile line (categories or intelligence tiles).</summary>
     public static bool HasTiles(MailListRow row)
         => Leaves(row).Any(static leaf => leaf.HasCategories || leaf.HasRowIntelligenceTiles);
@@ -129,6 +161,8 @@ public static class MailRowPresentation
         var leaves = Leaves(row);
         bool unread = leaves.Any(static leaf => !leaf.IsRead);
         bool flagged = leaves.Any(static leaf => leaf.IsFlagged);
+        bool answered = IsAnsweredConversation(leaves);
+        bool forwarded = leaves.Any(static leaf => leaf.IsForwarded);
         bool hasAttachments = leaves.Any(static leaf => leaf.HasAttachments);
         int threadCount = row.IsThreadHead ? row.LeafItems.Count : 0;
 
@@ -140,6 +174,8 @@ public static class MailRowPresentation
         var accessible = new List<string> { sender, accessibleSubject, accessibleDate };
         if (unread) accessible.Add(Translator.Accessibility_MailItemReadState_Unread);
         if (flagged) accessible.Add(Translator.FilteringOption_Flagged);
+        if (answered) accessible.Add(Translator.MailRow_Answered);
+        if (forwarded) accessible.Add(Translator.MailRow_Forwarded);
         if (hasAttachments) accessible.Add(Translator.SearchBar_HasAttachments);
         if (item.IsDraft) accessible.Add(Translator.Draft);
         if (threadCount > 1) accessible.Add(threadCount.ToString(Culture));
@@ -175,7 +211,9 @@ public static class MailRowPresentation
             string.Join(", ", accessible.Where(static part => !string.IsNullOrWhiteSpace(part))),
             snoozeText,
             conversationFolder,
-            item.IsServerScheduledSend);
+            item.IsServerScheduledSend,
+            answered,
+            forwarded);
     }
 
     /// <summary>"[Scheduled]", the tag a row shows before the sender for a message the server holds until its send time.</summary>
