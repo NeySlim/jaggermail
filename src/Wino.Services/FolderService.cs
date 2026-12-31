@@ -141,6 +141,7 @@ public class FolderService : BaseDatabaseService, IFolderService
         folder.ShowUnreadCount = configurationOverride.ShowUnreadCount;
         folder.IsCountedInAccountTotal = configurationOverride.IsCountedInAccountTotal;
         folder.IsJumpListEnabled = configurationOverride.IsJumpListEnabled;
+        folder.NotifyOnNewMail = configurationOverride.NotifyOnNewMail;
 
         await Connection.DeleteAsync<FolderConfigurationOverride>(configurationOverride.Id).ConfigureAwait(false);
 
@@ -1530,6 +1531,18 @@ public class FolderService : BaseDatabaseService, IFolderService
         if (localFolder != null)
         {
             localFolder.IsJumpListEnabled = isEnabled;
+
+            await UpdateFolderAsync(localFolder).ConfigureAwait(false);
+        }
+    }
+
+    public async Task ChangeFolderNotificationStateAsync(Guid folderId, bool? notifyOnNewMail)
+    {
+        var localFolder = await GetFolderAsync(folderId);
+
+        if (localFolder != null)
+        {
+            localFolder.NotifyOnNewMail = notifyOnNewMail;
 
             await UpdateFolderAsync(localFolder).ConfigureAwait(false);
         }

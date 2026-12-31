@@ -12,7 +12,8 @@ public interface IContextMenuItemService
     /// <param name="canRenameAndDelete">False for a folder another user shares without a known RFC 4314 x right.</param>
     /// <param name="canCreateSubFolder">False for a folder another user shares without a known RFC 4314 k right.</param>
     /// <param name="canEmpty">False for a folder whose known RFC 4314 rights lack t or e, which deleting its mail needs.</param>
-    IEnumerable<FolderOperationMenuItem> GetFolderContextMenuActions(bool isSticky, bool isSystemFolder, bool canRenameAndDelete = true, bool canCreateSubFolder = true, bool canEmpty = true);
+    /// <param name="notificationState">What the folder offers about new-mail notifications; null offers nothing.</param>
+    IEnumerable<FolderOperationMenuItem> GetFolderContextMenuActions(bool isSticky, bool isSystemFolder, bool canRenameAndDelete = true, bool canCreateSubFolder = true, bool canEmpty = true, FolderNotificationMenuState? notificationState = null);
 
     /// <summary>
     /// The actions of the node of a shared mailbox added to the account. Rename changes only the local name; there is no

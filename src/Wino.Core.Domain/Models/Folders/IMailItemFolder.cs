@@ -44,6 +44,7 @@ public interface IMailItemFolder
     bool IsSelectable { get; }
     bool ShowUnreadCount { get; set; }
     bool IsCountedInAccountTotal { get; set; }
+    bool? NotifyOnNewMail { get; set; }
 
     bool ContainsSpecialFolderType(SpecialFolderType type);
 }

@@ -96,6 +96,9 @@ internal sealed class SnapshotFolder
     public int Order { get; set; }
     public bool ShowUnreadCount { get; set; }
     public bool IsJumpListEnabled { get; set; }
+
+    /// <summary>Null in snapshots written before the column existed; such an import leaves the folder following its account.</summary>
+    public bool? NotifyOnNewMail { get; set; }
 }
 
 internal sealed class SnapshotTemplate

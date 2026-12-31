@@ -1141,12 +1141,14 @@ Last checked against `main` at `abf1ae3c7` (version 2.2.17). Anything marked `(u
   - "Default reminder", "Default snooze duration".
   - Per-account overrides ("Use defaults" / "Customise").
   - "Reset notification settings".
+  - Each folder chooses on its own, over "Notify for": its context menu in the folder list offers "Notify on new mail" or "Stop notifying". While the folder's choice differs from "Notify for", "Follow account notification settings" brings it back to the account. Junk and Trash folders stay silent under "Notify for" unless the folder opts in; a folder that opts in notifies for all its new mail, even outside the Focused inbox.
 - **Where:**
   - All platforms: Settings > General > Notifications.
   - Per account: (account) > Mail > "Notifications".
+  - All platforms: the folder's context menu in the folder list.
   - Android uses one notification channel per account, plus calendar and alert channels.
 - **Needs:** Nothing.
-- **Code:** `src/Wino.Mail.WinUI/Views/Settings/NotificationSettingsPage.xaml`, `src/Wino.Mail.ViewModels/Common/NotificationSettingsPageViewModel.cs`
+- **Code:** `src/Wino.Mail.WinUI/Views/Settings/NotificationSettingsPage.xaml`, `src/Wino.Mail.ViewModels/Common/NotificationSettingsPageViewModel.cs`, `src/Wino.Core.Domain/Models/Notifications/NotificationContentRules.cs`
 
 ### Snooze notifications and quiet hours
 - **What:** "Snooze all notifications" for 30 minutes, 1 hour, 2 hours, "Rest of the day", "Until tomorrow, 8:00" or "Until I turn it back on". "Quiet hours" set a daily window ("Quiet from", "to", "Repeat on"). "Snooze automatically while presenting" waits while you share your screen (Windows and macOS).

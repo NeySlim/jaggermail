@@ -21,7 +21,7 @@ public class ContextMenuItemService(
     ISenderBlockService senderBlocks = null,
     IMailFollowUpService followUps = null) : IContextMenuItemService
 {
-    public virtual IEnumerable<FolderOperationMenuItem> GetFolderContextMenuActions(bool isSticky, bool isSystemFolder, bool canRenameAndDelete = true, bool canCreateSubFolder = true, bool canEmpty = true)
+    public virtual IEnumerable<FolderOperationMenuItem> GetFolderContextMenuActions(bool isSticky, bool isSystemFolder, bool canRenameAndDelete = true, bool canCreateSubFolder = true, bool canEmpty = true, FolderNotificationMenuState? notificationState = null)
     {
         var pinGroup = new List<FolderOperationMenuItem>
         {
@@ -38,6 +38,18 @@ public class ContextMenuItemService(
             editGroup.Add(FolderOperationMenuItem.Create(FolderOperation.CreateSubFolder, !isSystemFolder));
 
         editGroup.Add(FolderOperationMenuItem.Create(FolderOperation.MarkAllAsRead));
+
+        // The folder's own notification choice: the menu offers the opposite of what the folder does now,
+        // and going back to the account's scope while the choice differs from it.
+        if (notificationState is { } notifications)
+        {
+            editGroup.Add(FolderOperationMenuItem.Create(notifications.WillNotify
+                ? FolderOperation.TurnOffNotifications
+                : FolderOperation.TurnOnNotifications));
+
+            if (notifications.DiffersFromAccount)
+                editGroup.Add(FolderOperationMenuItem.Create(FolderOperation.FollowAccountNotificationSettings));
+        }
 
         var removeGroup = new List<FolderOperationMenuItem>();
 
