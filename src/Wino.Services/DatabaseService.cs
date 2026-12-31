@@ -494,6 +494,26 @@ WHERE ImapUid > 0 AND COALESCE(ImapUidValidity, 0) = 0
                 .ConfigureAwait(false);
         }
 
+        var mailItemFolderColumns = await Connection.GetTableInfoAsync(nameof(MailItemFolder)).ConfigureAwait(false);
+
+        // Nullable on purpose: a null keeps following the account's notification scope, so every folder
+        // stored before the column existed keeps notifying exactly as the scope decided.
+        if (!mailItemFolderColumns.Any(c => c.Name == nameof(MailItemFolder.NotifyOnNewMail)))
+        {
+            await Connection
+                .ExecuteAsync($"ALTER TABLE {nameof(MailItemFolder)} ADD COLUMN {nameof(MailItemFolder.NotifyOnNewMail)} INTEGER NULL")
+                .ConfigureAwait(false);
+        }
+
+        var folderConfigurationOverrideColumns = await Connection.GetTableInfoAsync(nameof(FolderConfigurationOverride)).ConfigureAwait(false);
+
+        if (!folderConfigurationOverrideColumns.Any(c => c.Name == nameof(FolderConfigurationOverride.NotifyOnNewMail)))
+        {
+            await Connection
+                .ExecuteAsync($"ALTER TABLE {nameof(FolderConfigurationOverride)} ADD COLUMN {nameof(FolderConfigurationOverride.NotifyOnNewMail)} INTEGER NULL")
+                .ConfigureAwait(false);
+        }
+
         var accountColumns = await Connection.GetTableInfoAsync(nameof(MailAccount)).ConfigureAwait(false);
 
         if (!accountColumns.Any(c => c.Name == nameof(MailAccount.CreatedAt)))

@@ -5,6 +5,7 @@ using Wino.Core.Domain.Entities.Calendar;
 using Wino.Core.Domain.Entities.Mail;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Extensions;
+using Wino.Core.Domain.Models.Folders;
 
 namespace Wino.Core.Domain.Models.Notifications;
 
@@ -24,18 +25,41 @@ public static class NotificationContentRules
     /// <summary>More new mails than this in one batch show one "N new messages" summary instead.</summary>
     public const int MaxIndividualMailNotifications = 3;
 
+    /// <summary>Whether the folder belongs to a shared mailbox or is a folder another user shares.</summary>
+    public static bool IsSharedFolder(IMailItemFolder? folder)
+        => folder is not null && (folder.IsInSharedMailbox || folder.Scope != MailFolderScope.Personal);
+
     /// <summary>
-    /// Whether a new mail is in the folders the settings cover. A shared mailbox (Outlook) or a folder another user
-    /// shares (IMAP) is covered only while shared mailboxes are included, and then like the user's own folders: its
-    /// Inbox as an inbox, its other folders as custom folders.
+    /// Whether a new mail is in the folders the settings cover. The folder's own notification choice wins over
+    /// the account's scope. A shared mailbox (Outlook) or a folder another user shares (IMAP) is covered only
+    /// while shared mailboxes are included, and then like the user's own folders: its Inbox as an inbox, its
+    /// other folders as custom folders.
     /// </summary>
     public static bool IsWithinNotificationScope(MailCopy mailItem, EffectiveMailNotificationSettings settings)
     {
         var folder = mailItem.AssignedFolder;
-        var sharedFolder = folder is not null && (folder.IsInSharedMailbox || folder.Scope != MailFolderScope.Personal) ? folder : null;
+
+        if (folder is not null && folder.NotifyOnNewMail is { } choice)
+            return choice && (!IsSharedFolder(folder) || settings.IncludeSharedMailboxes);
+
+        if (!IsFolderWithinNotificationScope(folder, settings))
+            return false;
+
+        // The focused inbox scope also depends on the message: only its focused mail notifies.
+        return settings.Scope != MailNotificationScope.FocusedInboxOnly || mailItem.IsFocused;
+    }
+
+    /// <summary>
+    /// What the account's scope decides about a folder alone, without its own choice and without a message:
+    /// Junk and Trash take no notification from the scope, and the focused inbox scope counts its Inbox as in
+    /// scope because a folder cannot know which message is focused.
+    /// </summary>
+    public static bool IsFolderWithinNotificationScope(IMailItemFolder? folder, EffectiveMailNotificationSettings settings)
+    {
+        var sharedFolder = IsSharedFolder(folder) ? folder : null;
 
         if (sharedFolder is not null && !settings.IncludeSharedMailboxes) return false;
-        if (settings.Scope == MailNotificationScope.AllFolders) return true;
+        if (settings.Scope == MailNotificationScope.AllFolders) return !IsDefaultSilentFolder(folder);
 
         bool isInbox;
         bool isCustomFolder;
@@ -56,11 +80,15 @@ public static class NotificationContentRules
         return settings.Scope switch
         {
             MailNotificationScope.InboxOnly => isInbox,
-            MailNotificationScope.FocusedInboxOnly => isInbox && mailItem.IsFocused,
+            MailNotificationScope.FocusedInboxOnly => isInbox,
             MailNotificationScope.InboxAndCustomFolders => isInbox || isCustomFolder,
             _ => true
         };
     }
+
+    /// <summary>Junk and Trash notify from the account's scope only when the folder's own choice says so.</summary>
+    private static bool IsDefaultSilentFolder(IMailItemFolder? folder)
+        => folder?.RoleInMailbox is SpecialFolderType.Junk or SpecialFolderType.Deleted;
 
     /// <summary>Windows AddMailNotificationText: as much as the account's privacy level allows.</summary>
     public static MailNotificationText ComposeMailText(MailCopy mailItem, MailNotificationContent content)

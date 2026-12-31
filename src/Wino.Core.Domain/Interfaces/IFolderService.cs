@@ -136,6 +136,11 @@ public interface IFolderService
     Task ChangeFolderCountedInAccountTotalStateAsync(Guid folderId, bool isCounted);
     Task ChangeFolderJumpListStateAsync(Guid folderId, bool isEnabled);
 
+    /// <summary>
+    /// Sets the folder's own new-mail notification choice; null lets the account's notification scope decide.
+    /// </summary>
+    Task ChangeFolderNotificationStateAsync(Guid folderId, bool? notifyOnNewMail);
+
     Task<List<MailItemFolder>> GetSynchronizationFoldersAsync(MailSynchronizationOptions options);
 
     /// <summary>

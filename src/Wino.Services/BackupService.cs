@@ -1102,7 +1102,8 @@ public sealed class BackupService : IBackupService
                     Order = folder.Order,
                     ShowUnreadCount = folder.ShowUnreadCount,
                     IsCountedInAccountTotal = folder.ShowUnreadCount,
-                    IsJumpListEnabled = folder.IsJumpListEnabled
+                    IsJumpListEnabled = folder.IsJumpListEnabled,
+                    NotifyOnNewMail = folder.NotifyOnNewMail
                 }).ConfigureAwait(false);
 
                 continue;
@@ -1113,6 +1114,7 @@ public sealed class BackupService : IBackupService
             localFolder.Order = folder.Order;
             localFolder.ShowUnreadCount = folder.ShowUnreadCount;
             localFolder.IsJumpListEnabled = folder.IsJumpListEnabled;
+            localFolder.NotifyOnNewMail = folder.NotifyOnNewMail;
 
             await _folderService.UpdateFolderAsync(localFolder).ConfigureAwait(false);
 
@@ -1224,7 +1226,8 @@ public sealed class BackupService : IBackupService
                     IsHidden = a.IsHidden,
                     Order = a.Order,
                     ShowUnreadCount = a.ShowUnreadCount,
-                    IsJumpListEnabled = a.IsJumpListEnabled
+                    IsJumpListEnabled = a.IsJumpListEnabled,
+                    NotifyOnNewMail = a.NotifyOnNewMail
                 })
                 .ToList()
         };

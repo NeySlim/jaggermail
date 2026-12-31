@@ -442,5 +442,8 @@
   "VoiceResult_Moved": "Déplacé vers **{1}** : **{0}**",
   "VoiceResult_MarkedJunk": "Déplacé vers les indésirables : **{0}**",
   "VoiceResult_DraftsSent": "Envoyé : **{0}**",
-  "VoiceResult_DraftsSkipped": "Ignoré : {0}"
+  "VoiceResult_DraftsSkipped": "Ignoré : {0}",
+  "FolderOperation_TurnOnNotifications": "Notifier les nouveaux messages",
+  "FolderOperation_TurnOffNotifications": "Ne pas notifier",
+  "FolderOperation_FollowAccountNotificationSettings": "Suivre les paramètres de notification du compte"
 }

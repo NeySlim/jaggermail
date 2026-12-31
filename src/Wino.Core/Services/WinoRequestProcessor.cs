@@ -339,6 +339,20 @@ public class WinoRequestProcessor : IWinoRequestProcessor
                 await _folderService.ChangeStickyStatusAsync(folder.Id, operation == FolderOperation.Pin);
                 break;
 
+            case FolderOperation.TurnOnNotifications:
+            case FolderOperation.TurnOffNotifications:
+            case FolderOperation.FollowAccountNotificationSettings:
+                // A local choice, like the pin: no server call, so no request is queued.
+                bool? notifyOnNewMail = operation switch
+                {
+                    FolderOperation.TurnOnNotifications => true,
+                    FolderOperation.TurnOffNotifications => false,
+                    _ => null
+                };
+
+                await _folderService.ChangeFolderNotificationStateAsync(folder.Id, notifyOnNewMail);
+                break;
+
             case FolderOperation.Rename:
                 var newFolderName = request.NewFolderName;
 

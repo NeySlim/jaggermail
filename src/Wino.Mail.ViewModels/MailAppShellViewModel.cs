@@ -24,6 +24,7 @@ using Wino.Core.Domain.Models.Folders;
 using Wino.Core.Domain.Models.Launch;
 using Wino.Core.Domain.Models.MailItem;
 using Wino.Core.Domain.Models.Navigation;
+using Wino.Core.Domain.Models.Notifications;
 using Wino.Core.Domain.Models.Synchronization;
 using Wino.Core.Domain.Translations;
 using Wino.Core.Requests.Folder;
@@ -232,7 +233,35 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
         var canCreateSubFolder = sharedFolders.All(sharedFolder => sharedFolder.HasKnownRight('k'));
         var canEmpty = folder.HandlingFolders.All(handlingFolder => handlingFolder.MyRights == null || (handlingFolder.HasKnownRight('t') && handlingFolder.HasKnownRight('e')));
 
-        return _contextMenuItemService.GetFolderContextMenuActions(folder.IsSticky, folder.IsSystemFolder, canRenameAndDelete, canCreateSubFolder, canEmpty);
+        return _contextMenuItemService.GetFolderContextMenuActions(folder.IsSticky, folder.IsSystemFolder, canRenameAndDelete, canCreateSubFolder, canEmpty,
+            ResolveFolderNotificationState(folder));
+    }
+
+    /// <summary>
+    /// What the folder's menu offers about new-mail notifications. Null omits the entries: a merged folder spans
+    /// accounts with their own scopes, and the account's notification or shared-mailbox switch decides first.
+    /// </summary>
+    private FolderNotificationMenuState? ResolveFolderNotificationState(IBaseFolderMenuItem folder)
+    {
+        if (folder is not IFolderMenuItem { ParentAccount: { } account })
+            return null;
+
+        if (folder.HandlingFolders?.FirstOrDefault() is not { } handlingFolder)
+            return null;
+
+        var settings = NotificationSettingsResolver.ResolveMail(PreferencesService, account.Preferences);
+
+        if (!settings.IsEnabled)
+            return null;
+
+        // The account's shared-mailbox switch gates shared folders before any folder choice.
+        if (NotificationContentRules.IsSharedFolder(handlingFolder) && !settings.IncludeSharedMailboxes)
+            return null;
+
+        var scopeVerdict = NotificationContentRules.IsFolderWithinNotificationScope(handlingFolder, settings);
+        var choice = handlingFolder.NotifyOnNewMail;
+
+        return new FolderNotificationMenuState(choice ?? scopeVerdict, choice.HasValue && choice != scopeVerdict);
     }
 
     /// <summary>The container of a shared mailbox added to the account, when the menu item is that mailbox's node.</summary>
@@ -1042,6 +1071,23 @@ public partial class MailAppShellViewModel : MailBaseViewModel,
                 var folderPrepRequest = new FolderOperationPreperationRequest(operation, realFolder);
 
                 await _requestCoordinator.ExecuteFolderOperationAsync(folderPrepRequest);
+            }
+        }
+
+        // The menu reads the folder entities when it opens, so the new choice lands on them at once.
+        if (operation is FolderOperation.TurnOnNotifications or FolderOperation.TurnOffNotifications or FolderOperation.FollowAccountNotificationSettings)
+        {
+            bool? notifyOnNewMail = operation switch
+            {
+                FolderOperation.TurnOnNotifications => true,
+                FolderOperation.TurnOffNotifications => false,
+                _ => null
+            };
+
+            foreach (var folder in folderMenuItem.HandlingFolders)
+            {
+                if (folder is MailItemFolder realFolder)
+                    realFolder.NotifyOnNewMail = notifyOnNewMail;
             }
         }
 

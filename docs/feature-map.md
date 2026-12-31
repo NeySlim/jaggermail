@@ -162,7 +162,7 @@ Values: `yes`, `partial`, `no`, and `?` when the guide does not confirm it (see 
 
 | Feature | What it is | Windows | macOS | iPhone | iPad | Android | Linux |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Mail, calendar and To Do notifications](feature-guide.md#mail-calendar-and-to-do-notifications) | Alerts for new mail, events and task reminders. | yes | yes | yes | yes | yes | yes |
+| [Mail, calendar and To Do notifications](feature-guide.md#mail-calendar-and-to-do-notifications) | Alerts for new mail, events and task reminders; each folder can choose on its own. | yes | yes | yes | yes | yes | yes |
 | [Snooze notifications and quiet hours](feature-guide.md#snooze-notifications-and-quiet-hours) | Pause notifications or set a daily quiet window. | yes | yes | partial | partial | partial | partial |
 | [Hide notification content](feature-guide.md#hide-notification-content) | Show only a message count for an account. | yes | yes | yes | yes | yes | yes |
 

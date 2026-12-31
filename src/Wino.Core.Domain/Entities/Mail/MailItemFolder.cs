@@ -130,6 +130,13 @@ public class MailItemFolder : IMailItemFolder
     /// </summary>
     public bool IsCountedInAccountTotal { get; set; }
 
+    /// <summary>
+    /// The folder's own choice about new-mail notifications: null follows the account's notification
+    /// scope, true always notifies and false never notifies. Rows stored before this column existed
+    /// read as null, so they keep following the scope.
+    /// </summary>
+    public bool? NotifyOnNewMail { get; set; }
+
     public bool IsJumpListEnabled { get; set; }
 
     // User-defined ordering within its navigation section (Pinned / Categories / More).
